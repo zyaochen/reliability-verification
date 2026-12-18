@@ -1,0 +1,121 @@
+{
+  "type": "state_machine",
+  "title": "二值熔断器的开关震荡环 vs Little 定律 Vegas/AIMD 连续负反馈环",
+  "subtitle": "上行：半开熔断只能在 0% 与 100% 流量之间剧烈跳变；下行：Vegas 每 250ms 由排队估测 est_q 连续微调并发限额",
+  "width": 1140,
+  "row_height": 175,
+  "states": [
+    {
+      "id": "cb_closed",
+      "label": "熔断 CLOSED",
+      "sub": "全量放行 (limit=120)",
+      "row": 0,
+      "col": 0,
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "cb_open",
+      "label": "熔断 OPEN",
+      "sub": "彻底断流 3.0s (Goodput=0)",
+      "row": 0,
+      "col": 1,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "cb_half",
+      "label": "半开惊群放闸",
+      "sub": "到期全放 / 5探测误判恢复",
+      "row": 0,
+      "col": 2,
+      "tone": "red",
+      "icon": "clock"
+    },
+    {
+      "id": "v_add",
+      "label": "Vegas 加性增",
+      "sub": "est_q < 2.5 → L ← min(60, L+1.5)",
+      "row": 1,
+      "col": 0,
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "v_hold",
+      "label": "死区稳态收敛",
+      "sub": "2.5 ≤ est_q ≤ 5.0 → L 保持不变",
+      "row": 1,
+      "col": 1,
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "v_mul",
+      "label": "Vegas 乘性减",
+      "sub": "est_q > 5.0 → L ← max(8, 0.88·L)",
+      "row": 1,
+      "col": 2,
+      "tone": "purple",
+      "icon": "clock"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "cb_closed",
+      "to": "cb_open",
+      "label": "500ms 窗错率 > 25%",
+      "tone": "red",
+      "curve": 28
+    },
+    {
+      "from": "cb_open",
+      "to": "cb_half",
+      "label": "冷却 3.0s 到期",
+      "tone": "amber",
+      "curve": 28
+    },
+    {
+      "from": "cb_half",
+      "to": "cb_closed",
+      "label": "放闸重撞队列上限",
+      "tone": "red",
+      "curve": 62
+    },
+    {
+      "from": "v_add",
+      "to": "v_hold",
+      "label": "队列进入 [2.5, 5.0]",
+      "tone": "green",
+      "curve": 32
+    },
+    {
+      "from": "v_hold",
+      "to": "v_add",
+      "label": "容量恢复 est_q < 2.5",
+      "tone": "blue",
+      "curve": 32
+    },
+    {
+      "from": "v_hold",
+      "to": "v_mul",
+      "label": "容量跌落 est_q > 5.0",
+      "tone": "purple",
+      "curve": 32
+    },
+    {
+      "from": "v_mul",
+      "to": "v_hold",
+      "label": "排空回落至死区",
+      "tone": "green",
+      "curve": 32
+    }
+  ],
+  "guards_title": "连续负反馈不变量（Vegas / AIMD 核心约束）",
+  "guards": [
+    "Little 定律排队估测：est_q = L · (1 - minRTT / P50_RTT)，仅靠 RTT 膨胀即可在超时发生前感知过载",
+    "死区缓冲 [α=2.5, β=5.0]：允许极浅排队吃满残余容量（240.81 / 250 = 96.3%），同时避免每 250ms 抖动",
+    "下限保护与基线锚定：L ∈ [8, 60] 防止彻底饿死，sample_min=P5 缓慢追踪真实无排队基线（需防长期持续排队引起漂移）"
+  ],
+  "note": "二值熔断器适合下游完全失联（Blackout）的快速止血；面对部分容量跌落（Brownout），唯有连续并发控制器能精确贴合剩余产能。"
+}

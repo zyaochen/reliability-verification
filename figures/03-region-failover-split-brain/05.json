@@ -1,0 +1,90 @@
+{
+  "type": "matrix_diff",
+  "title": "主流云与数据库跨区域容灾系统的仲裁、自隔离与防脑裂机制对照矩阵",
+  "subtitle": "对照 RegionFailover.tla 的三段式契约：独立 Witness 仲裁、旧主 SelfFence 与新主单调任期校验",
+  "width": 1160,
+  "name_col_title": "系统 / 方案",
+  "name_col_width": 172,
+  "columns": [
+    "仲裁平面（Witness / Quorum）",
+    "旧主隔离机制（SelfFence）",
+    "单调任期 / 代际护栏",
+    "工程局限与典型失守风险"
+  ],
+  "col_weights": [1.0, 1.0, 0.95, 1.05],
+  "rows": [
+    {
+      "name": "Google Cloud Spanner",
+      "subtitle": "多区域 Witness 副本",
+      "badge": "强一致标杆",
+      "tone": "green",
+      "cells": [
+        "双数据区 + 第三独立区域部署仅投票不存数据的 Witness 副本",
+        "依托 TrueTime 有界误差窗口，旧 Leader 租约物理过期自动停写",
+        "每个 Paxos 分片独立维护单调 Ballot/Term，新主必过多数派",
+        "跨区域写延迟受光速 RTT 约束，需要三地物理拓扑与定制时钟"
+      ]
+    },
+    {
+      "name": "Route 53 ARC",
+      "subtitle": "AWS 恢复控制器",
+      "badge": "路由控制面",
+      "tone": "blue",
+      "cells": [
+        "5 个地理隔离集群运行 Raft 多数派，专门承载区域路由开关状态",
+        "通过 Safety Rule 断言全局至少保留 N 个生效区、禁止双区同关",
+        "控制面状态更新走强一致共识版本号，摆脱数据面所在区域依赖",
+        "仅治理入口流量路由，不替代底层存储的跨区数据主从防双写"
+      ]
+    },
+    {
+      "name": "Aurora Global DB",
+      "subtitle": "跨区存储复制",
+      "badge": "半自动分界",
+      "tone": "teal",
+      "cells": [
+        "主区与辅区异步存储层复制，默认不部署跨区自动切主仲裁器",
+        "计划内 Switchover 先冻结旧主写入再等待日志追平后移交",
+        "非计划 Failover 须人工或外部编排确认，解绑为独立集群",
+        "若外挂无仲裁脚本自动触发非计划切主，瞬间退化为双主脑裂"
+      ]
+    },
+    {
+      "name": "Patroni + DCS",
+      "subtitle": "PostgreSQL 高可用",
+      "badge": "Watchdog 自锁",
+      "tone": "purple",
+      "cells": [
+        "etcd / Consul / ZooKeeper 跨三站点部署多数派 DCS 存 Leader Key",
+        "主库连不上 DCS 时强制降级只读，超时未续期触发内核 Watchdog 硬重启",
+        "DCS 维护全局单调 Revision 与 PostgreSQL Timeline 严格递增",
+        "若把 DCS 全放主区或关闭 Linux Softdog，分区时旧主继续接写"
+      ]
+    },
+    {
+      "name": "Pacemaker + STONITH",
+      "subtitle": "经典双机/跨城集群",
+      "badge": "带外硬隔离",
+      "tone": "amber",
+      "cells": [
+        "Corosync 配合第三地 QDevice 仲裁服务打破双节点偶票僵局",
+        "晋升前经带外 IPMI / Redfish / PDU 物理断电或切断存储通道",
+        "CIB 配置纪元 epoch 与 fencing 历史确保被隔离节点不擅自回流",
+        "若带外管理网与业务网同路故障，STONITH 卡死导致无法自动切主"
+      ]
+    },
+    {
+      "name": "纯双区心跳自切",
+      "subtitle": "无 Witness 反模式",
+      "badge": "Buggy 等价物",
+      "tone": "red",
+      "cells": [
+        "无第三站点仲裁，备区仅凭跨区直连心跳超时判定主区死亡",
+        "无强制 SelfFence 约束，主区对跨区断链无感知仍全量接写",
+        "无全局单调任期交接，两侧均自认合法主区（regEpoch 停在 1）",
+        "跨洋光缆闪断数秒即可在 5 步内触发双主脑裂与数据分叉"
+      ]
+    }
+  ],
+  "note": "对比可见：无论底层是数据库、路由控制面还是集群软件，凡实现安全自动切主者，无一例外同时闭合了「第三方仲裁」「旧主硬隔离」与「单调任期」三环。"
+}

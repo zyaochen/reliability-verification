@@ -1,0 +1,117 @@
+{
+  "type": "log_tape",
+  "title": "同一崩溃缝隙下的纸带对照：盲目重入翻倍扣款 vs WAL 优先级重放与幂等去重",
+  "subtitle": "对比 EnableIdempotentLog = FALSE（重复扣款）与 TRUE（前置缝隙幂等去重 + 补偿期 WAL 锁定方向）的状态演变",
+  "width": 1140,
+  "panels": [
+    {
+      "label": "场景 A · Buggy（EnableIdempotentLog = FALSE）：S4 崩溃丢应答，S7 重复扣款",
+      "replicas": [
+        {
+          "label": "Orchestrator",
+          "role": "无持久 WAL",
+          "tone": "red",
+          "icon": "crash",
+          "entries": [
+            { "idx": 1, "cmd": "Init", "state": "uncommitted" },
+            { "idx": 2, "cmd": "ChargeSent", "state": "uncommitted" },
+            { "idx": 3, "cmd": "wait Ack", "state": "ghost" },
+            { "idx": 4, "cmd": "Crashed", "state": "conflict" },
+            { "idx": 5, "cmd": "Init(盲重)", "state": "conflict" },
+            { "idx": 6, "cmd": "ChargeSent", "state": "conflict" },
+            { "idx": 7, "cmd": "Ack(dup)", "state": "conflict" }
+          ]
+        },
+        {
+          "label": "Payment DB",
+          "role": "idemStore={}",
+          "tone": "slate",
+          "icon": "server",
+          "entries": [
+            { "idx": 1, "cmd": "charge=0", "state": "empty" },
+            { "idx": 2, "cmd": "charge=0", "state": "empty" },
+            { "idx": 3, "cmd": "charge=1", "state": "committed" },
+            { "idx": 4, "cmd": "charge=1", "state": "committed" },
+            { "idx": 5, "cmd": "charge=1", "state": "committed" },
+            { "idx": 6, "cmd": "charge=1", "state": "committed" },
+            { "idx": 7, "cmd": "charge=2", "state": "conflict" }
+          ]
+        }
+      ],
+      "callout": "第 3 步扣款已生效但第 4 步编排器宕机；第 5–7 步盲目从 Init 重跑，下游无幂等表导致 chargeCount = 2 违背不变量。"
+    },
+    {
+      "label": "场景 B · Fixed（EnableIdempotentLog = TRUE）：扣款后落日志前崩溃，靠 idemStore 去重",
+      "replicas": [
+        {
+          "label": "WAL + Orch",
+          "role": "durableLog",
+          "tone": "blue",
+          "icon": "crown",
+          "entries": [
+            { "idx": 1, "cmd": "Init", "state": "committed" },
+            { "idx": 2, "cmd": "ChargeSent", "state": "uncommitted" },
+            { "idx": 3, "cmd": "WAL={}", "state": "ghost" },
+            { "idx": 4, "cmd": "Crashed", "state": "ghost" },
+            { "idx": 5, "cmd": "Replay:Init", "state": "uncommitted" },
+            { "idx": 6, "cmd": "RetrySend", "state": "uncommitted" },
+            { "idx": 7, "cmd": "ChargeLog", "state": "committed" }
+          ]
+        },
+        {
+          "label": "Payment DB",
+          "role": "含 idemStore",
+          "tone": "green",
+          "icon": "server",
+          "entries": [
+            { "idx": 1, "cmd": "key:无", "state": "empty" },
+            { "idx": 2, "cmd": "key:无", "state": "empty" },
+            { "idx": 3, "cmd": "chg=1+key", "state": "committed" },
+            { "idx": 4, "cmd": "chg=1+key", "state": "committed" },
+            { "idx": 5, "cmd": "chg=1+key", "state": "committed" },
+            { "idx": 6, "cmd": "命中key", "state": "committed" },
+            { "idx": 7, "cmd": "chg=1(稳)", "state": "committed" }
+          ]
+        }
+      ],
+      "callout": "第 4 步崩溃时 WAL 仍为空，但第 3 步已将 charge_key 与扣款同事务落盘；第 6 步重试命中幂等表，不增 chargeCount 并补回 ChargeAck。"
+    },
+    {
+      "label": "场景 C · Fixed（补偿期崩溃重入）：WAL 锁定 ReserveFailed 方向，防止退款后倒流提交",
+      "replicas": [
+        {
+          "label": "WAL + Orch",
+          "role": "优先级重放",
+          "tone": "purple",
+          "icon": "clock",
+          "entries": [
+            { "idx": 1, "cmd": "ChargeLog", "state": "committed" },
+            { "idx": 2, "cmd": "ResFailLog", "state": "committed" },
+            { "idx": 3, "cmd": "CompSent", "state": "uncommitted" },
+            { "idx": 4, "cmd": "Crashed", "state": "ghost" },
+            { "idx": 5, "cmd": "Replay:Comp", "state": "committed" },
+            { "idx": 6, "cmd": "RefundLog", "state": "committed" },
+            { "idx": 7, "cmd": "Aborted", "state": "committed" }
+          ]
+        },
+        {
+          "label": "Payment DB",
+          "role": "refund_key",
+          "tone": "teal",
+          "icon": "server",
+          "entries": [
+            { "idx": 1, "cmd": "chg=1", "state": "committed" },
+            { "idx": 2, "cmd": "inv=0", "state": "committed" },
+            { "idx": 3, "cmd": "ref=1+key", "state": "committed" },
+            { "idx": 4, "cmd": "ref=1+key", "state": "committed" },
+            { "idx": 5, "cmd": "命中refKey", "state": "committed" },
+            { "idx": 6, "cmd": "ref=1(稳)", "state": "committed" },
+            { "idx": 7, "cmd": "净扣=0", "state": "committed" }
+          ]
+        }
+      ],
+      "callout": "ReserveFailed 优先级高于 ChargeLogged：崩溃重入后锁定 Compensating 方向，refund_key 阻止重复退款，终态严守 charge-refund=0。"
+    }
+  ],
+  "note": "Fixed 配置（SagaCompensationFixed.cfg）在 MaxCrashes=4 下穷举全部 181 个生成状态（126 个唯一状态、深度 19），上述两类缝隙交错均 0 违背通过。"
+}

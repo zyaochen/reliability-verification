@@ -1,0 +1,80 @@
+{
+  "type": "decision_tree",
+  "title": "可靠性验证方法选型决策树：单测、TLA+、纯 stdlib DES 与 DST 的投入边界",
+  "subtitle": "从待验证风险的失效机理出发，按「并发交错 / 连续动力学 / 实现级确定性」逐级路由，避免工具错配",
+  "width": 1100,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "核心风险是否涉及多节点并发交错、崩溃恢复或协议级安全不变量？",
+      "tone": "amber"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "核心风险是否由排队拥塞、反馈时延、重试放大或资源争用相变驱动？",
+      "tone": "amber"
+    },
+    {
+      "id": "tla",
+      "kind": "choice",
+      "label": "第一层：TLA+ / TLC 双配置状态机",
+      "detail": "1–3 天写百行规约；秒级证明脑裂、僵尸写、自锁与双写回归（VER-01..07, 14, 16）",
+      "tone": "blue"
+    },
+    {
+      "id": "des",
+      "kind": "choice",
+      "label": "第二层：纯 stdlib DES 离散事件仿真",
+      "detail": "1–2 天建优先队列模型；量化 P99 拐点、滞回环与扩缩稳定窗（VER-08..15）",
+      "tone": "teal"
+    },
+    {
+      "id": "unit",
+      "kind": "choice",
+      "label": "基础层：单测 + 属性测试（PBT）",
+      "detail": "单机确定性算法、编解码边界与局部状态机，自动收缩反例（Hypothesis / QuickCheck）",
+      "tone": "slate"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "该协议是否进入高频迭代核心底座（存储/共识/调度），需防规约与实现长期漂移？",
+      "tone": "amber"
+    },
+    {
+      "id": "dst",
+      "kind": "choice",
+      "label": "第三层：DST 确定性仿真 + Trace 校验 + CI 三锁",
+      "detail": "抽象时钟/PRNG/I/O，PR 轻量种子 + 夜间千种子猎雷 + Jepsen 发版审计（VER-16）",
+      "tone": "green"
+    },
+    {
+      "id": "pr_tla",
+      "kind": "choice",
+      "label": "轻量闭环：规约归档 + CI 跑 TLC/DES + 混沌演练",
+      "detail": "变更协议前先跑双配置 .cfg，上线后用 Game Day 验证真实环境假设",
+      "tone": "purple"
+    },
+    {
+      "id": "anti",
+      "kind": "anti_pattern",
+      "label": "高发反模式：用真实时钟混沌替代设计证明 / 只写规约不锁 CI",
+      "detail": "前者抓到难复现且成本高；后者一次热修旁路即让抽屉里的 TLA+ 证明失效",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {"from": "q1", "to": "tla", "label": "是（Safety / 协议）", "tone": "blue"},
+    {"from": "q1", "to": "q2", "label": "否", "tone": "slate"},
+    {"from": "q2", "to": "des", "label": "是（Dynamics / 相变）", "tone": "teal"},
+    {"from": "q2", "to": "unit", "label": "否（单机局部逻辑）", "tone": "slate"},
+    {"from": "tla", "to": "q3", "label": "设计已证安全", "tone": "blue"},
+    {"from": "des", "to": "pr_tla", "label": "参数阈值入配置门禁", "tone": "teal"},
+    {"from": "q3", "to": "dst", "label": "是（底座高频演进）", "tone": "green"},
+    {"from": "q3", "to": "pr_tla", "label": "否（中低频变更）", "tone": "purple"},
+    {"from": "unit", "to": "anti", "label": "切忌越界替代", "tone": "red"}
+  ],
+  "note": "工程投入边界：单测/PBT（小时级）→ TLA+/DES（1–3 天）→ DST 架构抽象（数周至数月，须在系统初期预留确定性 I/O 接口）。"
+}

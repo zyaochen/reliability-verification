@@ -1,0 +1,49 @@
+{
+  "type": "evolution_chain",
+  "title": "从纯互斥锁到存储端单调 Fencing Token：三代防僵尸写方案的演进与代价",
+  "subtitle": "为什么每一代只补齐应用侧的修补都会在异步停顿面前留下新的正确性缝隙",
+  "width": 1080,
+  "cols": 3,
+  "steps": [
+    {
+      "era": "第一代 · 租约化",
+      "title": "带 TTL 的分布式租约锁",
+      "tone": "slate",
+      "problem": "传统无超时互斥锁在持锁节点宕机后永久占锁，整个系统丧失活性（Liveness）。",
+      "breakthrough": "Gray & Cheriton (1989) 提出带到期时间的租约，节点失联满 TTL 后自动回收锁权。",
+      "new_pain": "把安全性绑定在有界停顿与物理时钟假设上：一旦 GC 停顿或网络卡顿超过 TTL，旧主未死但锁已易主。",
+      "paper": "Gray & Cheriton, SOSP 1989"
+    },
+    {
+      "era": "第二代 · 客户端自查",
+      "title": "客户端发写前自查剩余租期",
+      "tone": "amber",
+      "problem": "旧主从停顿苏醒后浑然不知租约已过期，直接向存储发出陈旧写入。",
+      "breakthrough": "客户端在真正落盘前二次检查本地单调时钟与锁状态，看似能提前拦住过期写入。",
+      "new_pain": "检查（Check）与落盘（Use）之间存在不可消除的 TOCTOU 异步窗：报文发出后在内核队列或交换机滞留同样引发乱序覆盖。",
+      "paper": "Kleppmann, 2016 (GC & Network Delay)"
+    },
+    {
+      "era": "第三代 · 存储端栅栏",
+      "title": "单调 Fencing Token + 存储水位校验",
+      "tone": "green",
+      "problem": "只要安全判据留在客户端或锁服务侧，异步网络总能把旧主的在途报文排到新主之后。",
+      "breakthrough": "共识锁服务每次发租约递增颁发全局单调令牌；存储端原子维护 maxToken，无条件拒收 tok < maxToken。",
+      "new_pain": "存储层必须承担状态校验职责（持久化水位、支持原子 CAS/条件写），跨多存储分片需统一单调域。",
+      "paper": "Chubby Sequencer (OSDI 2006) / LeaseFencing.tla"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "传统测试为什么抓不到",
+      "text": "单元测试与压测通常在低 GC 压力与毫秒级局域网下运行，几乎不可能恰好构造出「发写前停顿→租约易主→新主落盘→旧包迟到」的 9 步并发交错。",
+      "tone": "red"
+    },
+    {
+      "title": "形式化验证的切入点",
+      "text": "在 TLA+ 中不依赖真实墙钟与概率运气，而是用非确定性调度穷举全部交错：只要 EnableFencing = FALSE，TLC 仅生成 218 个状态便能稳定给出 9 步最短反例。",
+      "tone": "blue"
+    }
+  ],
+  "note": "数据口径对应 labs/tla/LeaseFencing.tla：Buggy 模式在 218 个生成状态内发现 9 步反例，Fixed 模式穷举 803 个生成状态（421 个唯一状态）零违背。"
+}

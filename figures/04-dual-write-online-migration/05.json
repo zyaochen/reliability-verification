@@ -1,0 +1,90 @@
+{
+  "type": "matrix_diff",
+  "title": "主流数据库与在线迁移引擎的防数据回退机制对照矩阵",
+  "subtitle": "对照 DualWriteMigrationFixed.cfg 的单调版本守卫语义，拆解六类工业方案如何封堵回填与实时写竞态",
+  "width": 1160,
+  "name_col_title": "方案 / 引擎",
+  "name_col_width": 210,
+  "columns": [
+    "防回退核心原语",
+    "写路径侵入度",
+    "删除与墓碑处理",
+    "典型失效缝隙"
+  ],
+  "col_weights": [1.3, 0.9, 1.1, 1.3],
+  "rows": [
+    {
+      "name": "PostgreSQL 条件 Upsert",
+      "subtitle": "ON CONFLICT ... DO UPDATE WHERE",
+      "badge": "行级 CAS",
+      "tone": "green",
+      "cells": [
+        "目标表 WHERE target.ver < EXCLUDED.ver 原子条件更新",
+        "中（所有写与回填须带单调 ver 列）",
+        "需改硬删为软删墓碑 + 递增 ver",
+        "绕过 DAO 的裸 SQL 或触发器漏递增 ver"
+      ]
+    },
+    {
+      "name": "MySQL 8 条件 Upsert",
+      "subtitle": "ON DUPLICATE KEY + IF()",
+      "badge": "行级 CAS",
+      "tone": "blue",
+      "cells": [
+        "列赋值内嵌 IF(ver < new_row.ver, ...) 或条件 UPDATE",
+        "中（注意多列更新求值顺序陷阱）",
+        "须保留逻辑删除标志与版本号",
+        "无 WHERE 过滤时易写错列求值顺序导致半行覆盖"
+      ]
+    },
+    {
+      "name": "DynamoDB 条件写",
+      "subtitle": "ConditionExpression",
+      "badge": "云原生 CAS",
+      "tone": "teal",
+      "cells": [
+        "attribute_not_exists(pk) OR ver < :incoming",
+        "低至中（SDK 必填条件表达式）",
+        "写 TTL 墓碑项或高版本 deleted 标记",
+        "ConditionalCheckFailed 未区分陈旧丢弃与真故障"
+      ]
+    },
+    {
+      "name": "Debezium 增量快照",
+      "subtitle": "Signal Table 水位线",
+      "badge": "CDC 水位",
+      "tone": "purple",
+      "cells": [
+        "高低水位线窗口内，以日志流覆盖同主键快照行",
+        "低（免改业务双写代码，只读 WAL/Binlog）",
+        "原生捕获 DELETE 日志事件按 LSN 保序",
+        "源库无主键表或信号表权限缺失导致窗口失效"
+      ]
+    },
+    {
+      "name": "Vitess VReplication",
+      "subtitle": "MoveTables + VDiff",
+      "badge": "托管迁移",
+      "tone": "amber",
+      "cells": [
+        "单点一致快照 GTID + VStream 增量追赶 + VDiff 校验",
+        "低（切读切写由 VTGate 统一路由）",
+        "Binlog ROW 格式完整回放删改事件",
+        "大事务长锁拖垮追赶延迟，跳过 VDiff 直接切读"
+      ]
+    },
+    {
+      "name": "GitHub gh-ost",
+      "subtitle": "无触发器 Binlog 迁移",
+      "badge": "同库 DDL",
+      "tone": "slate",
+      "cells": [
+        "单协程串行化应用区间拷贝与 Binlog 事件流，且拷贝用 INSERT IGNORE",
+        "零（仅针对同实例 MySQL 表结构变更）",
+        "Binlog DELETE 事件直接重放至影子表",
+        "无法跨异构数据库引擎，切表瞬间仍需短促元数据锁"
+      ]
+    }
+  ],
+  "note": "表中应用层条件 Upsert 直接映射 DualWriteMigrationFixed.cfg 的 Max(newVer[k], v)；CDC 路线则通过单一有序日志消除双写分支。"
+}

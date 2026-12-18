@@ -1,0 +1,63 @@
+{
+  "type": "decision_tree",
+  "title": "跨区域自动切主架构选型决策树：何时启用全自动 Witness 切换，何时退守人工确认",
+  "subtitle": "依据故障域独立性、旧主硬隔离能力与 RPO/RTO 目标，避开无仲裁自动切主的脑裂陷阱",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "是否具备与双区电力/光缆/BGP\n完全解耦的第三站点 Witness？",
+      "tone": "amber"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "旧主失去 Witness 连通时，能否\n在租期满前完成硬 SelfFence 停写？",
+      "tone": "amber"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "业务能否承受跨区人工确认\n带来的分钟级 RTO 窗口？",
+      "tone": "amber"
+    },
+    {
+      "id": "c_auto",
+      "kind": "recommend",
+      "label": "全自动 Witness 任期切主",
+      "detail": "对照 RegionFailoverFixed.cfg：第三站颁单调任期 + 旧主 Watchdog/数据面硬栅栏自隔离，兼顾秒级 RTO 与零脑裂。",
+      "tone": "green"
+    },
+    {
+      "id": "c_proxy",
+      "kind": "recommend",
+      "label": "数据面栅栏 + 半自动切换",
+      "detail": "旧主自身难硬隔离时，把 Witness 任期校验下沉到入口网关与外部存储条件写，切断僵尸主区的有效写路径。",
+      "tone": "teal"
+    },
+    {
+      "id": "c_manual",
+      "kind": "recommend",
+      "label": "人工多源核验后切换",
+      "detail": "缺少独立第三站时，严禁自动切主；通过带外遥测、骨干网告警与人工双签确认主区不可用后再执行单向晋升。",
+      "tone": "blue"
+    },
+    {
+      "id": "a_blind",
+      "kind": "antipattern",
+      "label": "反模式：双区无仲裁盲目自切",
+      "detail": "等价于 UseWitnessQuorum = FALSE，跨区专线闪断即在 5 步内触发双主脑裂，事后数据手工调和耗时远超人工切换。",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {"from": "q1", "to": "q2", "label": "具备独立第三站", "tone": "green"},
+    {"from": "q1", "to": "q3", "label": "仅双区无第三站", "tone": "blue"},
+    {"from": "q2", "to": "c_auto", "label": "可强硬自隔离", "tone": "green"},
+    {"from": "q2", "to": "c_proxy", "label": "旧主难硬自锁", "tone": "teal"},
+    {"from": "q3", "to": "c_manual", "label": "可容忍人工核验", "tone": "blue"},
+    {"from": "q3", "to": "a_blind", "label": "强上全自动切主", "tone": "red"}
+  ],
+  "note": "工程铁律：没有独立第三故障域与可证明的旧主隔离手段时，把自动化降级为「自动告警 + 人工核验」永远优于无仲裁自动切主。"
+}

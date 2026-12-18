@@ -1,0 +1,77 @@
+{
+  "type": "log_tape",
+  "title": "同一 9 步交错序列在存储端的状态纸带对照：盲目覆盖与单调水位拒写",
+  "subtitle": "追踪 S1–S9 关键状态点上 lockToken、pendingWrite、storageVal 与 maxToken 的演进分叉",
+  "width": 1100,
+  "panels": [
+    {
+      "label": "场景 A · LeaseFencingBuggy.cfg（EnableFencing = FALSE）：S9 盲目应用旧令牌导致数据静默回退",
+      "replicas": [
+        {
+          "label": "LockService",
+          "role": "lockToken / leaseHolder",
+          "tone": "amber",
+          "icon": "clock",
+          "entries": [
+            {"idx": "S1", "term": 0, "cmd": "holder=none", "state": "empty"},
+            {"idx": "S2", "term": 1, "cmd": "holder=c1", "state": "committed"},
+            {"idx": "S4", "term": 1, "cmd": "holder=none", "state": "ghost"},
+            {"idx": "S6", "term": 2, "cmd": "holder=c2", "state": "committed"},
+            {"idx": "S8", "term": 2, "cmd": "holder=c2", "state": "committed"},
+            {"idx": "S9", "term": 2, "cmd": "holder=c2", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Storage (Buggy)",
+          "role": "storageVal / maxToken",
+          "tone": "red",
+          "icon": "server",
+          "entries": [
+            {"idx": "S1", "term": 0, "cmd": "val=0 max=0", "state": "empty"},
+            {"idx": "S2", "term": 0, "cmd": "val=0 max=0", "state": "empty"},
+            {"idx": "S4", "term": 0, "cmd": "c1停顿 p=1", "state": "uncommitted"},
+            {"idx": "S6", "term": 0, "cmd": "c2拿租 p1=1", "state": "uncommitted"},
+            {"idx": "S8", "term": 2, "cmd": "val=2 max=2", "state": "committed"},
+            {"idx": "S9", "term": 1, "cmd": "val=1 max=2", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "S9 处 Storage 盲目接受 c1 的 tok=1，storageVal 从 2 倒退回 1，违背 NoStaleWrite（218 生成状态 / 167 唯一状态 / 深度 9）"
+    },
+    {
+      "label": "场景 B · LeaseFencingFixed.cfg（EnableFencing = TRUE）：S9 命中 tok < maxToken 原地拦截",
+      "replicas": [
+        {
+          "label": "LockService",
+          "role": "lockToken / leaseHolder",
+          "tone": "amber",
+          "icon": "clock",
+          "entries": [
+            {"idx": "S1", "term": 0, "cmd": "holder=none", "state": "empty"},
+            {"idx": "S2", "term": 1, "cmd": "holder=c1", "state": "committed"},
+            {"idx": "S4", "term": 1, "cmd": "holder=none", "state": "ghost"},
+            {"idx": "S6", "term": 2, "cmd": "holder=c2", "state": "committed"},
+            {"idx": "S8", "term": 2, "cmd": "holder=c2", "state": "committed"},
+            {"idx": "S9", "term": 2, "cmd": "holder=c2", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Storage (Fixed)",
+          "role": "storageVal / maxToken",
+          "tone": "green",
+          "icon": "server",
+          "entries": [
+            {"idx": "S1", "term": 0, "cmd": "val=0 max=0", "state": "empty"},
+            {"idx": "S2", "term": 0, "cmd": "val=0 max=0", "state": "empty"},
+            {"idx": "S4", "term": 0, "cmd": "c1停顿 p=1", "state": "uncommitted"},
+            {"idx": "S6", "term": 0, "cmd": "c2拿租 p1=1", "state": "uncommitted"},
+            {"idx": "S8", "term": 2, "cmd": "val=2 max=2", "state": "committed"},
+            {"idx": "S9", "term": 2, "cmd": "拒写 val=2", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "S9 处满足 1 < 2，清零 pendingWrite[\"c1\"] 且保持 storageVal=2；TLC 穷举 803 生成状态 / 421 唯一状态（深度 13）全部 PASS"
+    }
+  ],
+  "note": "场景 B 中所有可达交错（含多次连续 GC 停顿与 3 轮租约轮转 MaxToken=3）均被 TLC 穷举验证无一例外。"
+}

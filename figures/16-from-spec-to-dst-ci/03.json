@@ -1,0 +1,134 @@
+{
+  "type": "spacetime",
+  "title": "CIWorkflowBuggy.cfg 5 步最短反例：紧急 Hotfix 绕过三锁将未验证 v2 推上生产",
+  "subtitle": "TLC 仅生成 54 个状态（41 唯一状态，深度 5）即在状态 5 捕获 prodVer=2 ∉ verifiedReleases={1}",
+  "width": 1140,
+  "lane_height": 106,
+  "nodes": [
+    {
+      "id": "dev",
+      "label": "协议研发",
+      "role": "修改核心代码",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "gates",
+      "label": "TLA+ & DST 门禁",
+      "role": "Spec/TLC/种子库",
+      "tone": "teal",
+      "icon": "clock"
+    },
+    {
+      "id": "pr",
+      "label": "PR 评审与合并",
+      "role": "分支保护策略",
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "prod",
+      "label": "生产发布集群",
+      "role": "校验 prodVer",
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "prod",
+      "t": 0.9,
+      "label": "S1 Init: prodVer=1 ∈ {1}",
+      "tone": "green",
+      "kind": "commit",
+      "pos": "above"
+    },
+    {
+      "node": "gates",
+      "t": 1.6,
+      "label": "停滞: spec=1, tlc=1, dst=1",
+      "tone": "slate",
+      "kind": "event",
+      "pos": "above"
+    },
+    {
+      "node": "pr",
+      "t": 4.4,
+      "label": "S3 ApprovePR → Approved",
+      "tone": "amber",
+      "kind": "event",
+      "pos": "below"
+    },
+    {
+      "node": "pr",
+      "t": 7.4,
+      "label": "S4 HotfixBypassMerge → Merged",
+      "tone": "red",
+      "kind": "event",
+      "pos": "above"
+    },
+    {
+      "node": "prod",
+      "t": 9.4,
+      "label": "S5 违背: prodVer=2 ∉ {1}",
+      "tone": "red",
+      "kind": "crash",
+      "pos": "below"
+    }
+  ],
+  "messages": [
+    {
+      "from": "dev",
+      "to": "pr",
+      "t1": 2.4,
+      "t2": 3.4,
+      "label": "S2 EditProtocolCode(codeVer=2)",
+      "label_pos": 0.28,
+      "tone": "blue",
+      "mono": true
+    },
+    {
+      "from": "pr",
+      "to": "gates",
+      "t1": 5.5,
+      "t2": 6.4,
+      "label": "EnforceGate=FALSE 跳过三锁",
+      "tone": "red",
+      "style": "drop"
+    },
+    {
+      "from": "pr",
+      "to": "prod",
+      "t1": 7.8,
+      "t2": 9.0,
+      "label": "S5 DeployToProd(v2)",
+      "label_pos": 0.65,
+      "tone": "red",
+      "mono": true
+    }
+  ],
+  "callouts": [
+    {
+      "node": "gates",
+      "t": 1.6,
+      "text": "代码升至 v2 后 codeAligned=FALSE，但 Spec/TLC/DST 全停在 v1",
+      "side": "bottom",
+      "tone": "blue"
+    },
+    {
+      "node": "pr",
+      "t": 6.0,
+      "text": "人工评审通过不等于机器证明，应急旁路直接放行合并",
+      "side": "bottom",
+      "tone": "amber"
+    },
+    {
+      "node": "prod",
+      "t": 9.4,
+      "text": "verifiedReleases 仍只有 {1}，v2 落盘即击穿 NoUnverifiedRelease",
+      "side": "bottom",
+      "tone": "red"
+    }
+  ],
+  "note": "严格对应 python3 labs/tla/run_tlc.py --spec CIWorkflow.tla --config CIWorkflowBuggy.cfg 实跑 5 步最短反例（returncode=12）。"
+}

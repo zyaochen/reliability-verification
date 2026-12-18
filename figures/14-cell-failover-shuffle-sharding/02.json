@@ -1,0 +1,145 @@
+{
+  "type": "spacetime",
+  "title": "CellRoutingBuggy.cfg 5 步最短反例：异步路由收敛窗如何制造跨 Cell 双写",
+  "subtitle": "EnableEpochDrain=FALSE 时，r1 已同步 cell2、r2 仍缓存 cell1，两单元并行接纳租户 t1 写入击穿 ExclusiveTenantRouting",
+  "width": 1080,
+  "lane_height": 90,
+  "nodes": [
+    {
+      "id": "ctrl",
+      "label": "控制面 Ctrl",
+      "role": "权威路由表",
+      "tone": "purple",
+      "icon": "crown"
+    },
+    {
+      "id": "r1",
+      "label": "路由器 r1",
+      "role": "先拉取新表",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "r2",
+      "label": "路由器 r2",
+      "role": "缓存滞后",
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "cell1",
+      "label": "Cell 1（旧）",
+      "role": "未加围栏",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "cell2",
+      "label": "Cell 2（新）",
+      "role": "提前开写",
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "ctrl",
+      "t": 0.4,
+      "label": "S1 Init: c1, e=1",
+      "tone": "slate",
+      "pos": "above"
+    },
+    {
+      "node": "ctrl",
+      "t": 2.8,
+      "label": "S2 StartMigration(t1,c2)",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "cell2",
+      "t": 3.5,
+      "label": "c2 直接开写 (e=2)",
+      "tone": "red",
+      "pos": "below"
+    },
+    {
+      "node": "r1",
+      "t": 5.3,
+      "label": "S3 SyncRouter(r1)→c2",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "cell2",
+      "t": 7.5,
+      "label": "S4 activeWrite[c2]=TRUE",
+      "tone": "blue",
+      "pos": "below"
+    },
+    {
+      "node": "cell1",
+      "t": 9.4,
+      "kind": "crash",
+      "label": "S5 activeWrite[c1]=TRUE (违背)",
+      "tone": "red",
+      "pos": "below"
+    }
+  ],
+  "messages": [
+    {
+      "from": "ctrl",
+      "to": "cell2",
+      "t1": 2.8,
+      "t2": 3.5,
+      "label": "open cell2 (未关 cell1)",
+      "tone": "red",
+      "style": "dashed",
+      "label_pos": 0.55
+    },
+    {
+      "from": "ctrl",
+      "to": "r1",
+      "t1": 4.1,
+      "t2": 5.3,
+      "label": "Sync(c2, e=2)",
+      "tone": "blue",
+      "label_pos": 0.5
+    },
+    {
+      "from": "r1",
+      "to": "cell2",
+      "t1": 6.1,
+      "t2": 7.5,
+      "label": "S4 BeginWrite(r1,t1)",
+      "tone": "blue",
+      "label_pos": 0.42
+    },
+    {
+      "from": "r2",
+      "to": "cell1",
+      "t1": 8.0,
+      "t2": 9.4,
+      "label": "S5 BeginWrite(r2,t1) e=1",
+      "tone": "red",
+      "label_pos": 0.48
+    }
+  ],
+  "callouts": [
+    {
+      "node": "cell2",
+      "t": 3.5,
+      "text": "Buggy 捷径：未先关 cell1 且未等排空，直接打开 cell2，双单元同时处于 Accepting 状态。",
+      "side": "bottom",
+      "tone": "amber"
+    },
+    {
+      "node": "r2",
+      "t": 8.0,
+      "text": "异步拉取收敛窗：r1 已切到 epoch=2，r2/r3 仍持 epoch=1 旧缓存，向 cell1 写入照单全收。",
+      "side": "bottom",
+      "tone": "red"
+    }
+  ],
+  "note": "严格对应 spec/tla_verified.json 中 CellRoutingBuggy.cfg 实跑反例（states_generated=71, distinct_states=36, depth=5, returncode=12）：S5 时刻 activeWrite[cell1][t1]=activeWrite[cell2][t1]=TRUE，Cardinality=2>1。"
+}

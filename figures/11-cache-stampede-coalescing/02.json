@@ -1,0 +1,96 @@
+{
+  "type": "state_machine",
+  "title": "缓存防惊群三条路线的事件状态机：无锁穿透、单飞阻塞与 XFetch 异步早刷新",
+  "subtitle": "对照 tools/sim.py cache_stampede：三种策略在缓存命中区与过期临界区的分支与并发约束",
+  "width": 1120,
+  "row_height": 220,
+  "states": [
+    {
+      "id": "hit",
+      "label": "缓存命中态 Cache Hit",
+      "sub": "now < expiry · 前台直返 1.0ms",
+      "row": 0,
+      "col": 0,
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "early_bg",
+      "label": "XFetch 后台单飞刷新",
+      "sub": "前台仍返旧值 1.0ms · 后台 1 槽回源",
+      "row": 0,
+      "col": 1,
+      "tone": "teal",
+      "icon": "clock"
+    },
+    {
+      "id": "sf_wait",
+      "label": "Singleflight 同步合并态",
+      "sub": "仅 1 领航回源 · 62–88 请求阻塞等待",
+      "row": 1,
+      "col": 0,
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "stampede",
+      "label": "同步 TTL 惊群穿透态",
+      "sub": "无锁齐射 59–81 并发 · DB 排队 71 深",
+      "row": 1,
+      "col": 1,
+      "tone": "red",
+      "icon": "crash"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "hit",
+      "to": "early_bg",
+      "label": "XFetch 抽中 now-Δβln(u)≥expiry",
+      "tone": "teal",
+      "curve": 45
+    },
+    {
+      "from": "early_bg",
+      "to": "hit",
+      "label": "DB 完成 → expiry=now+TTL（零硬过期）",
+      "tone": "green",
+      "curve": 45
+    },
+    {
+      "from": "hit",
+      "to": "sf_wait",
+      "label": "now≥expiry（Singleflight 领航占位）",
+      "tone": "blue",
+      "curve": 55
+    },
+    {
+      "from": "sf_wait",
+      "to": "hit",
+      "label": "领航回填 → 批量唤醒（P999=99.7ms）",
+      "tone": "blue",
+      "curve": 55
+    },
+    {
+      "from": "hit",
+      "to": "stampede",
+      "label": "now≥expiry（Naive 无锁穿透）",
+      "tone": "red",
+      "curve": -25
+    },
+    {
+      "from": "stampede",
+      "to": "hit",
+      "label": "首响应写回 TTL，残余队列仍拖至 982ms",
+      "tone": "amber",
+      "style": "dashed",
+      "curve": -45
+    }
+  ],
+  "guards": [
+    "XFetch 概率早刷新不等式：t_now - Δ·β·ln(u) ≥ t_expiry，单次触发率 P(r)=exp(-r/(Δ·β))，叠加 inflight 单飞标志保证后台并发 ≤ 1。",
+    "Singleflight 单机合并不变量：同一进程内对同一 Key 仅放行 1 笔 DB 查询，但无锁分布式拓扑下 N 台应用节点会放大为 N 并发领航。",
+    "惊群规模近似界：首响应下界 E[min S_i]=80+40/c=84ms，叠加入槽偏移 E[T_open]≈89ms，单轮穿透量 E[N_herd] ≈ λ·E[T_open]。"
+  ],
+  "note": "三种路线本质上是在「DB 峰值回源」「前台尾延迟」与「数据短时陈旧度」三者间做显式权衡。"
+}

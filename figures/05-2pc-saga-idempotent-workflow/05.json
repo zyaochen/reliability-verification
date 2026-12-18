@@ -1,0 +1,90 @@
+{
+  "type": "matrix_diff",
+  "title": "工业级跨服务事务与持久化工作流实现对照：2PC、Outbox、Temporal、Step Functions 与 Restate",
+  "subtitle": "把 SagaCompensation.tla 的「持久日志 + 下游幂等」双守卫映射到六类主流生产系统的真实契约与盲区",
+  "width": 1200,
+  "name_col_title": "方案 / 工业系统",
+  "name_col_width": 188,
+  "columns": [
+    "持久进度载体（对应 durableLog）",
+    "崩溃重入与阻塞窗特性",
+    "下游副作用去重（对应 idemStore）",
+    "典型工程代价与隐藏盲区"
+  ],
+  "col_weights": [1.05, 1.08, 1.08, 1.15],
+  "rows": [
+    {
+      "name": "PostgreSQL / MySQL XA",
+      "subtitle": "经典数据库 2PC",
+      "badge": "单点协调阻塞",
+      "tone": "red",
+      "cells": [
+        "参与者本地 WAL 持久化 PREPARED 事务记录，外部 TM 写协调日志",
+        "TM 崩溃后参与者陷入阻塞窗，长持行锁与 MVCC 快照，需人工介入",
+        "协议层原生保证同库原子提交，无需业务层编写补偿逻辑",
+        "PostgreSQL 官方明确警告：未决 PREPARED 事务会阻止 VACUUM 推进并耗尽连接"
+      ]
+    },
+    {
+      "name": "Google Spanner",
+      "subtitle": "2PC over Paxos",
+      "badge": "高可用协调者",
+      "tone": "blue",
+      "cells": [
+        "协调者组与参与者组均为多副本 Paxos 状态机，提交记录跨机房复制",
+        "消除协调者单点宕机阻塞；仍受跨地域两轮 RTT 与分布式锁争用延迟约束",
+        "内核统一保证跨分片外部一致性，免去业务层幂等与补偿代码",
+        "仅限单一分布式数据库边界内，无法把外部支付网关或第三方 REST API 纳入 2PC"
+      ]
+    },
+    {
+      "name": "Outbox + Debezium",
+      "subtitle": "本地事务 + CDC",
+      "badge": "单跳原子发件",
+      "tone": "teal",
+      "cells": [
+        "业务表更新与 outbox 事件表在同一本地 ACID 事务提交，CDC 读 binlog/WAL",
+        "消除「写库成功但发 MQ 失败」撕裂；消息层提供至少一次（At-Least-Once）投递",
+        "消费端必须在本地事务中维护去重表（event_id 唯一约束）防止重放重复执行",
+        "只解决单跳事件发布原子性，多步逆序补偿仍需上层编排状态机管理"
+      ]
+    },
+    {
+      "name": "Temporal",
+      "subtitle": "事件溯源持久化执行",
+      "badge": "确定性重放",
+      "tone": "green",
+      "cells": [
+        "服务端持久化追加式 Event History，Worker 崩溃后重放历史恢复精确执行栈",
+        "Activity 超时或 Worker 宕机自动按策略重派，彻底消除编排器内存丢进度",
+        "Activity 默认至少一次执行；下游必须使用业务幂等键（如 WorkflowID+ActivityID）",
+        "Workflow 代码严禁非确定性调用（系统时钟/随机数/直连 I/O），升级须做版本分支"
+      ]
+    },
+    {
+      "name": "AWS Step Functions",
+      "subtitle": "托管状态机编排",
+      "badge": "标准 vs 快速",
+      "tone": "amber",
+      "cells": [
+        "Standard 工作流持久化每步状态转换，内置 Catch/Retry 显式声明补偿分支",
+        "托管服务接管崩溃恢复；Express 模式仅至少一次语义，无去重保证",
+        "Task 超时重调下游 Lambda/API 时，须在下游实现基于执行令牌的幂等表",
+        "状态载荷存在体积上限（256 KB），复杂补偿逻辑易使 ASL JSON 定义膨胀难测"
+      ]
+    },
+    {
+      "name": "Restate",
+      "subtitle": "日志化 RPC 运行时",
+      "badge": "日志内联副作用",
+      "tone": "purple",
+      "cells": [
+        "服务调用与 ctx.run 结果按顺序写入持久 Journal，故障时按索引确定性回放",
+        "Virtual Objects 按 Key 串行化并发请求，消除同一订单上的并发重入竞争",
+        "Journal 仅记录已完成应答；若在外部副作用生效后、写回 Journal 前宕机仍需下游幂等",
+        "引入独立运行时与代理链路，团队需运维日志存储集群并遵循 SDK 确定性边界"
+      ]
+    }
+  ],
+  "note": "所有支持崩溃恢复的持久化工作流引擎本质上都在提供可靠的 durableLog，但跨越进程与网络调用外部系统时，均无法替代下游侧的原子 idemStore。"
+}

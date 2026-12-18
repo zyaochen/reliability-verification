@@ -1,0 +1,75 @@
+{
+  "type": "log_tape",
+  "title": "同一毒丸配置 v2 在 Buggy 与 Fixed 状态纸带上的分叉：穿透失守与金丝雀自愈",
+  "subtitle": "对比 S1–S5 穿透路径与开启 EnableCanaryGate 后的熔断、回滚至 lastGoodVer 及 v3 单调修复波次",
+  "width": 1120,
+  "panels": [
+    {
+      "label": "场景 A · ConfigRolloutBuggy.cfg（EnableCanaryGate = FALSE）：S5 毒丸穿透至 cell_a 跌破多数派",
+      "replicas": [
+        {
+          "label": "ControlPlane",
+          "role": "phase / targetVer",
+          "tone": "blue",
+          "icon": "crown",
+          "entries": [
+            {"idx": "S1", "term": 1, "cmd": "Idle lg=1", "state": "committed"},
+            {"idx": "S2", "term": 2, "cmd": "Staged Poison", "state": "uncommitted"},
+            {"idx": "S3", "term": 2, "cmd": "Rolling p=F", "state": "uncommitted"},
+            {"idx": "S4", "term": 2, "cmd": "Rolling p=F", "state": "uncommitted"},
+            {"idx": "S5", "term": 2, "cmd": "Rolling p=F", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "4-Cell Fleet",
+          "role": "canary / a,b,c",
+          "tone": "red",
+          "icon": "server",
+          "entries": [
+            {"idx": "S1", "term": 1, "cmd": "4/4 Healthy", "state": "committed"},
+            {"idx": "S2", "term": 1, "cmd": "4/4 Healthy", "state": "committed"},
+            {"idx": "S3", "term": 1, "cmd": "4/4 Healthy", "state": "committed"},
+            {"idx": "S4", "term": 2, "cmd": "canary挂 3/4", "state": "uncommitted"},
+            {"idx": "S5", "term": 2, "cmd": "a也挂 2/4", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "S5 处 PushFleetCell(\"cell_a\") 绕过 canaryPassed=FALSE，HealthyCells 跌至 {cell_b, cell_c}（2 < 3），违背 NoGlobalOutage（28 生成状态 / 22 唯一状态 / 深度 5）"
+    },
+    {
+      "label": "场景 B · ConfigRolloutFixed.cfg（EnableCanaryGate = TRUE）：S5 强制熔断回滚并单调递增至 v3",
+      "replicas": [
+        {
+          "label": "ControlPlane",
+          "role": "phase / targetVer",
+          "tone": "blue",
+          "icon": "crown",
+          "entries": [
+            {"idx": "S1", "term": 1, "cmd": "Idle lg=1", "state": "committed"},
+            {"idx": "S4", "term": 2, "cmd": "PushCanary", "state": "uncommitted"},
+            {"idx": "S5", "term": 2, "cmd": "Halt->Halted", "state": "ghost"},
+            {"idx": "S6", "term": 2, "cmd": "Rollback(c)", "state": "committed"},
+            {"idx": "S7", "term": 2, "cmd": "Finish->Idle", "state": "committed"},
+            {"idx": "S8", "term": 3, "cmd": "Publish Good", "state": "committed"}
+          ]
+        },
+        {
+          "label": "4-Cell Fleet",
+          "role": "canary / a,b,c",
+          "tone": "green",
+          "icon": "server",
+          "entries": [
+            {"idx": "S1", "term": 1, "cmd": "4/4 Healthy", "state": "committed"},
+            {"idx": "S4", "term": 2, "cmd": "canary挂 3/4", "state": "uncommitted"},
+            {"idx": "S5", "term": 2, "cmd": "Fleet锁定 3/4", "state": "committed"},
+            {"idx": "S6", "term": 1, "cmd": "canary回v1 4/4", "state": "committed"},
+            {"idx": "S7", "term": 1, "cmd": "4/4 Healthy", "state": "committed"},
+            {"idx": "S8", "term": 3, "cmd": "单调推v3 4/4", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "S5 处 PushFleetCell 全被守卫锁死，唯一出路是 HaltOnCanaryFail -> RollbackCell(\"canary\") -> FinishWave；TLC 穷举 162 生成状态 / 127 唯一状态（深度 25）零违背"
+    }
+  ],
+  "note": "场景 A 中 S5 条目文字仅作状态标记；场景 B 展示了毒丸波次结束时 targetVer 保持 2 不回退，下一轮修复配置直接单调推进至 v3。"
+}

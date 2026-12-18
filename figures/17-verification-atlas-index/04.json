@@ -1,0 +1,127 @@
+{
+  "type": "matrix_diff",
+  "title": "10 个纯标准库 DES 仿真相变阈值与治理收益速查总表（seed=42）",
+  "subtitle": "全部由 python3 tools/sim.py --verify-all 一键断言通过（10/10 PASS），量化瞬态突发、滞回锁死与隔离收敛拐点",
+  "width": 1220,
+  "name_col_title": "篇号 · 子命令",
+  "name_col_width": 195,
+  "columns": [
+    "Buggy / 基线退化实测",
+    "Fixed / 治理收敛实测",
+    "核心相变边界与判定公式"
+  ],
+  "col_weights": [1.15, 1.15, 1.15],
+  "rows": [
+    {
+      "name": "VER-08 des_queue",
+      "subtitle": "8 核均值 20ms · 1.5x 突发",
+      "badge": "重尾排空",
+      "tone": "blue",
+      "cells": [
+        "重尾基线 P99 225.13ms (M/M/8 95.72ms)；峰值 2078.34ms，排空 28.0s",
+        "M/M/8 峰值 1674.66ms，最大队列 636，超 200ms 排空 9.0s",
+        "Kingman 平方变异数 (Ca^2+Cs^2)/2 放大稳态与排空时长"
+      ]
+    },
+    {
+      "name": "VER-09 retry_storm",
+      "subtitle": "t=10..30s 故障 · 超时 120ms",
+      "badge": "滞回锁死",
+      "tone": "red",
+      "cells": [
+        "无界 3 次重试恢复后 P99 495.0ms，Goodput 0.0%，恢复后重试 45,004 次",
+        "Full Jitter+10% 预算自愈至 55.9ms，Goodput 100.0%，恢复后仅 1 次重试",
+        "有效到达 λ_eff = λ(1+r) > μ 跨过相变点后形成不可逆滞回环"
+      ]
+    },
+    {
+      "name": "VER-10 conn_pool",
+      "subtitle": "3 跳 · 池 20 · Deadline 200ms",
+      "badge": "僵尸排空",
+      "tone": "amber",
+      "cells": [
+        "无 Deadline 传播故障窗 Goodput 0.0 req/s，僵尸占比 100.0%（4,160 次）",
+        "全链路 Deadline 传播保住 121.83 req/s，僵尸降至 23.0%，快速弃载 849 次",
+        "T_rem = D_client - ΣT_elapsed <= 0 在入口与池出口四闸门提前拦截"
+      ]
+    },
+    {
+      "name": "VER-11 cache_stampede",
+      "subtitle": "800 QPS · TTL 5s · DB 83 rps",
+      "badge": "惊群削峰",
+      "tone": "teal",
+      "cells": [
+        "同步 TTL 峰值 DB 81 req/s（446 次），P99 388.55ms，P999 844.92ms",
+        "Singleflight 总回源 6 次 (P99 42.77ms)；XFetch 8 次且 P999 1.0ms",
+        "XFetch: now - δ·β·ln(U) >= expiry 提前概率刷新消除同步悬崖"
+      ]
+    },
+    {
+      "name": "VER-12 hpa_oscillation",
+      "subtitle": "滞后 30s + 冷启 45s · 稳态 12",
+      "badge": "锯齿振荡",
+      "tone": "purple",
+      "cells": [
+        "激进 HPA 峰值 30 pods，总变更 123 pods，折返 4 次，过载 255s",
+        "稳定窗 HPA 峰值 12 pods，变更 14 pods，仅折返 1 次，过载 105s",
+        "回路纯时延 τ_loop = τ_lag + τ_cold 决定稳定窗须显著大于闭环滞后"
+      ]
+    },
+    {
+      "name": "VER-13 adaptive_limit",
+      "subtitle": "320 rps · 容量 500→250 rps",
+      "badge": "半开惊群",
+      "tone": "blue",
+      "cells": [
+        "固定并发+半开熔断降级 Goodput 48.7 req/s，P99 420.96ms",
+        "Vegas/AIMD 稳住 240.81 req/s（逼近 250 容量），P99 82.22ms",
+        "Little 定律排队深度 Q = L·(1 - RTT_min/RTT) 驱动平滑收敛"
+      ]
+    },
+    {
+      "name": "VER-14 cell_failover",
+      "subtitle": "16 Cell · 64 租户 · 毒丸突发",
+      "badge": "爆炸半径",
+      "tone": "green",
+      "cells": [
+        "固定 4 分片邻租户峰值 P99 6950.58ms，影响 15 租户（23.81%）",
+        "洗牌分片 C(16,2)=120 压至 61.29ms，爆炸半径 0.0%（0 租户）",
+        "两租户共享全集概率 p = 1/C(N,k)，16 选 2 仅 0.83%"
+      ]
+    },
+    {
+      "name": "VER-15A ai_training_ettr",
+      "subtitle": "万卡 GPU · MTBF 4h · 720h",
+      "badge": "ETTR 拐点",
+      "tone": "amber",
+      "cells": [
+        "同步 Ckpt+冷备最优 ETTR 70.85% (τ=45m)，过密 10m 跌至 54.53%",
+        "异步+2% 热备最优 ETTR 89.22% (τ=20m)，净增 +18.37 pp",
+        "Young/Daly 最优周期 τ* ≈ sqrt(2·δ·M) 平衡落盘开销与回滚损失"
+      ]
+    },
+    {
+      "name": "VER-15B ai_inference_pd",
+      "subtitle": "8 GPU · 长 Prompt 10%→45%",
+      "badge": "PD 抢占",
+      "tone": "teal",
+      "cells": [
+        "8 卡 PD 共置 Decode TPOT P99 飙至 508.38ms/tok（P50 39.2ms）",
+        "PD 分离稳定在 25.21ms/tok (<50ms SLO)，TTFT P95 424.36ms",
+        "Prefill 算力抢占阻塞 Decode 步进，分离后按算力/显存带宽独立配比"
+      ]
+    },
+    {
+      "name": "VER-16 mini_chaos_dst",
+      "subtitle": "seeds=42..241 · 确定性 GC+乱序",
+      "badge": "猎雷重放",
+      "tone": "red",
+      "cells": [
+        "Buggy 无栅栏 135/200 种子违背 (67.5%)，seed=42 t=3.38s 哈希一致",
+        "Fixed 单调 Fencing Token 200/200 零违背（100% 字节级复现）",
+        "N 种子检出概率 1-(1-p)^N；须对关键续期环路注入解耦故障防 0% 盲区"
+      ]
+    }
+  ],
+  "note": "所有数值与断言均由 tools/sim.py --verify-all --seed 42 实测产出，并与 spec/sim_verified.json 逐位对齐。"
+}

@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="774" viewBox="0 0 1180 774" role="img" aria-label="主流云原生证书与准入控制组件的双根信任窗与防自锁逃生机制对照矩阵" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif">
+<defs>
+<pattern id="dotgrid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.0" fill="#E7E1D3"/></pattern>
+<clipPath id="hc1"><rect x="30.0" y="100.0" width="1120.0" height="54.0" rx="8.0"/></clipPath>
+</defs>
+<rect x="0" y="0" width="1180" height="774" rx="12" fill="#FCFBF7" stroke="#DFD8C8" stroke-width="1.5"/>
+<rect x="10" y="10" width="1160" height="754" rx="8" fill="url(#dotgrid)" opacity="0.7"/>
+<path d="M 31.0 34.4 Q 433.8 31.5, 836.7 33.8" fill="none" stroke="#FFE66D" stroke-width="13.7" stroke-linecap="round" opacity="0.52"/>
+<text x="34.0" y="38.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="700" fill="#2B2D42">主流云原生证书与准入控制组件的双根信任窗与防自锁逃生机制对照矩阵</text>
+<rect x="1034.3" y="18.0" width="111.7" height="26.0" rx="13.0" fill="#EDE9FE" fill-opacity="0.9"/><path d="M 1040.2 18.3 Q 1089.1 18.4, 1139.2 17.6 Q 1145.9 17.5, 1146.4 24.8 Q 1146.8 30.4, 1145.8 37.5 Q 1145.9 43.4, 1139.4 44.3 Q 1090.2 44.9, 1041.1 44.2 Q 1034.4 44.1, 1034.4 37.8 Q 1033.6 31.6, 1034.8 25.2 Q 1034.8 18.5, 1040.4 18.6" fill="none" stroke="#6D28D9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 1041.4 17.8 Q 1090.7 19.5, 1139.1 17.8 Q 1145.1 18.8, 1146.7 23.8 Q 1145.5 32.7, 1146.0 38.4 Q 1146.7 43.5, 1138.8 44.1 Q 1089.1 43.3, 1041.3 44.3 Q 1035.0 44.9, 1034.7 37.7 Q 1035.5 29.9, 1034.1 24.9 Q 1033.5 17.9, 1040.5 18.9" fill="none" stroke="#6D28D9" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<text x="1090.1" y="35.5" text-anchor="middle" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="700" fill="#4C1D95">企业魔改对照</text>
+<text x="34.0" y="62.0" font-size="13.5" fill="#5C6378">对照 CertRotationLock.tla 的双重护栏：谁负责合并 {oldCA, nextCA}，谁提供控制面逃生豁免</text>
+<path d="M 33.5 82.2 C 401.0 80.2, 779.0 81.5, 1146.3 82.4" fill="none" stroke="#D4CBB8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<rect x="30.0" y="100.0" width="1120.0" height="54.0" rx="8.0" fill="#EDE9FE" fill-opacity="0.9"/><path d="M -23.6 154.0 L 21.5 100.0 M -14.9 154.0 L 31.9 100.0 M -6.7 154.0 L 40.6 100.0 M 2.4 154.0 L 48.1 100.0 M 11.4 154.0 L 58.6 100.0 M 21.6 154.0 L 65.8 100.0 M 29.0 154.0 L 75.5 100.0 M 38.2 154.0 L 84.6 100.0 M 47.6 154.0 L 91.7 100.0 M 54.9 154.0 L 100.9 100.0 M 63.2 154.0 L 109.9 100.0 M 72.5 154.0 L 117.7 100.0 M 80.8 154.0 L 127.7 100.0 M 89.5 154.0 L 135.7 100.0 M 98.7 154.0 L 144.1 100.0 M 107.0 154.0 L 152.6 100.0 M 114.8 154.0 L 162.5 100.0 M 126.0 154.0 L 170.5 100.0 M 135.6 154.0 L 180.4 100.0 M 143.4 154.0 L 190.1 100.0 M 151.9 154.0 L 198.7 100.0 M 161.9 154.0 L 208.1 100.0 M 170.8 154.0 L 216.3 100.0 M 180.9 154.0 L 225.6 100.0 M 188.1 154.0 L 235.5 100.0 M 197.5 154.0 L 243.1 100.0 M 206.5 154.0 L 251.6 100.0 M 215.2 154.0 L 260.1 100.0 M 224.5 154.0 L 270.4 100.0 M 232.7 154.0 L 280.1 100.0 M 242.9 154.0 L 287.2 100.0 M 251.1 154.0 L 295.6 100.0 M 260.1 154.0 L 304.4 100.0 M 268.6 154.0 L 315.0 100.0 M 278.3 154.0 L 324.8 100.0 M 286.6 154.0 L 334.1 100.0 M 295.2 154.0 L 342.7 100.0 M 305.0 154.0 L 350.1 100.0 M 312.6 154.0 L 360.0 100.0 M 321.4 154.0 L 368.2 100.0 M 329.8 154.0 L 377.2 100.0 M 339.1 154.0 L 385.6 100.0 M 349.0 154.0 L 394.4 100.0 M 357.4 154.0 L 403.5 100.0 M 365.2 154.0 L 412.3 100.0 M 373.7 154.0 L 421.2 100.0 M 384.7 154.0 L 429.7 100.0 M 392.8 154.0 L 439.9 100.0 M 402.3 154.0 L 447.8 100.0 M 412.3 154.0 L 456.6 100.0 M 419.8 154.0 L 466.9 100.0 M 430.3 154.0 L 474.4 100.0 M 438.4 154.0 L 483.6 100.0 M 446.9 154.0 L 493.5 100.0 M 456.5 154.0 L 503.2 100.0 M 466.1 154.0 L 510.7 100.0 M 474.1 154.0 L 521.0 100.0 M 484.1 154.0 L 529.0 100.0 M 492.7 154.0 L 538.6 100.0 M 501.9 154.0 L 546.7 100.0 M 509.1 154.0 L 556.1 100.0 M 519.7 154.0 L 564.4 100.0 M 528.3 154.0 L 573.8 100.0 M 537.5 154.0 L 583.8 100.0 M 546.9 154.0 L 593.8 100.0 M 557.3 154.0 L 601.7 100.0 M 565.7 154.0 L 611.2 100.0 M 575.2 154.0 L 620.0 100.0 M 582.4 154.0 L 629.3 100.0 M 590.3 154.0 L 638.0 100.0 M 600.8 154.0 L 645.9 100.0 M 609.8 154.0 L 656.2 100.0 M 619.2 154.0 L 664.8 100.0 M 627.1 154.0 L 673.9 100.0 M 636.1 154.0 L 682.8 100.0 M 644.2 154.0 L 691.5 100.0 M 654.6 154.0 L 699.9 100.0 M 663.1 154.0 L 710.6 100.0 M 672.8 154.0 L 718.3 100.0 M 682.4 154.0 L 727.0 100.0 M 690.6 154.0 L 735.4 100.0 M 699.9 154.0 L 744.3 100.0 M 708.4 154.0 L 753.3 100.0 M 717.0 154.0 L 762.8 100.0 M 726.0 154.0 L 771.3 100.0 M 734.7 154.0 L 781.2 100.0 M 744.4 154.0 L 791.1 100.0 M 753.8 154.0 L 799.8 100.0 M 763.0 154.0 L 810.0 100.0 M 771.8 154.0 L 818.8 100.0 M 781.6 154.0 L 826.1 100.0 M 789.7 154.0 L 835.3 100.0 M 800.1 154.0 L 844.4 100.0 M 807.7 154.0 L 854.8 100.0 M 818.0 154.0 L 863.5 100.0 M 828.0 154.0 L 872.2 100.0 M 835.2 154.0 L 882.2 100.0 M 843.5 154.0 L 890.5 100.0 M 853.8 154.0 L 898.9 100.0 M 862.5 154.0 L 909.2 100.0 M 873.2 154.0 L 917.7 100.0 M 881.2 154.0 L 928.0 100.0 M 890.3 154.0 L 936.1 100.0 M 899.2 154.0 L 946.6 100.0 M 908.6 154.0 L 954.4 100.0 M 917.0 154.0 L 964.1 100.0 M 926.6 154.0 L 971.2 100.0 M 934.2 154.0 L 981.9 100.0 M 943.4 154.0 L 989.3 100.0 M 952.2 154.0 L 999.5 100.0 M 961.4 154.0 L 1007.4 100.0 M 970.1 154.0 L 1017.6 100.0 M 980.1 154.0 L 1024.6 100.0 M 989.3 154.0 L 1034.8 100.0 M 997.9 154.0 L 1044.8 100.0 M 1006.6 154.0 L 1053.1 100.0 M 1015.9 154.0 L 1062.4 100.0 M 1025.3 154.0 L 1071.0 100.0 M 1035.4 154.0 L 1080.5 100.0 M 1044.7 154.0 L 1090.8 100.0 M 1053.7 154.0 L 1098.3 100.0 M 1061.4 154.0 L 1107.9 100.0 M 1070.6 154.0 L 1118.0 100.0 M 1080.8 154.0 L 1127.1 100.0 M 1089.4 154.0 L 1137.1 100.0 M 1099.9 154.0 L 1145.2 100.0 M 1108.2 154.0 L 1154.3 100.0 M 1116.6 154.0 L 1162.3 100.0 M 1124.3 154.0 L 1172.0 100.0 M 1133.9 154.0 L 1180.8 100.0 M 1142.9 154.0 L 1189.8 100.0 M 1151.7 154.0 L 1199.0 100.0 M 1162.1 154.0 L 1207.8 100.0 M 1172.4 154.0 L 1216.9 100.0 M 1180.5 154.0 L 1227.7 100.0 M 1191.1 154.0 L 1236.0 100.0 M 1199.8 154.0 L 1244.2 100.0" clip-path="url(#hc1)" fill="none" stroke="#2B2D42" stroke-width="1.2" stroke-linecap="round" opacity="0.22"/><path d="M 38.5 100.2 Q 590.9 99.7, 1142.6 100.7 Q 1149.8 99.5, 1149.6 108.5 Q 1150.8 125.9, 1150.6 145.9 Q 1149.6 154.4, 1142.2 154.2 Q 590.8 153.6, 38.5 153.3 Q 29.6 154.7, 30.0 145.7 Q 28.8 126.5, 30.4 108.4 Q 29.5 100.6, 38.6 100.4" fill="none" stroke="#2B2D42" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 37.2 100.3 Q 591.3 99.3, 1142.7 100.2 Q 1150.5 100.1, 1149.1 108.4 Q 1150.4 125.7, 1150.0 145.4 Q 1149.7 153.7, 1141.3 153.1 Q 589.3 154.6, 37.8 153.3 Q 30.0 154.1, 30.1 146.7 Q 30.4 125.3, 29.3 108.8 Q 30.8 99.8, 38.6 99.6" fill="none" stroke="#2B2D42" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<text x="42.0" y="132.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#2B2D42">组件 / 架构</text>
+<path d="M 205.8 104.3 C 206.6 119.2, 206.8 134.8, 206.1 150.1" fill="none" stroke="#B4AEC8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="216.0" y="123.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">双根信任窗实现（</text>
+<text x="216.0" y="141.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">trustBundle）</text>
+<path d="M 445.0 103.9 C 445.3 119.2, 445.6 134.8, 444.5 150.2" fill="none" stroke="#B4AEC8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="454.8" y="132.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">Webhook / 负载热加载机制</text>
+<path d="M 672.1 103.6 C 672.5 119.2, 672.4 134.8, 672.3 150.2" fill="none" stroke="#B4AEC8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="682.3" y="123.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">控制面自锁逃生门（</text>
+<text x="682.3" y="141.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">systemExempt）</text>
+<path d="M 910.8 103.9 C 911.3 119.2, 910.7 134.8, 911.2 150.4" fill="none" stroke="#B4AEC8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="921.2" y="132.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">高频生产失守盲区</text>
+<rect x="30.0" y="162.0" width="1120.0" height="78.0" rx="8.0" fill="#FFFFFF" fill-opacity="0.9"/><path d="M 38.5 162.2 Q 590.9 161.6, 1141.8 161.9 Q 1149.5 162.2, 1149.8 170.6 Q 1151.1 202.0, 1150.2 232.4 Q 1150.0 240.1, 1141.6 240.3 Q 588.8 240.2, 37.7 240.6 Q 29.3 239.5, 30.5 231.6 Q 30.0 202.3, 30.5 169.8 Q 29.8 162.1, 37.5 162.1" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 37.4 161.8 Q 591.1 163.3, 1142.4 162.7 Q 1150.2 161.2, 1150.1 169.7 Q 1150.7 200.6, 1150.9 232.1 Q 1149.4 240.2, 1141.5 240.9 Q 588.5 239.0, 38.9 239.3 Q 29.1 240.2, 30.2 231.2 Q 30.3 201.9, 30.1 170.5 Q 30.6 162.6, 38.6 162.6" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="164.0" width="6" height="74.0" rx="3" fill="#2563EB" opacity="0.82"/>
+<text x="46.0" y="183.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#1E3A8A">K8s 原生 CA 轮换</text>
+<text x="46.0" y="202.0" font-size="11" fill="#5C6378">manual / kubeadm</text>
+<rect x="46.0" y="207.0" width="90.5" height="18" rx="9" fill="#DBEAFE" stroke="#2563EB" stroke-width="1"/><text x="91.3" y="219.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E3A8A">官方五步流程</text>
+<path d="M 206.4 168.3 C 205.9 189.8, 206.3 212.2, 205.6 234.1" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="216.0" y="183.0" font-size="12.2" fill="#2B2D42">先将新旧 CA PEM 拼接进 client-</text>
+<text x="216.0" y="201.0" font-size="12.2" fill="#2B2D42">ca-file 与 ServiceAccount</text>
+<text x="216.0" y="219.0" font-size="12.2" fill="#2B2D42">bundle</text>
+<path d="M 445.2 167.7 C 444.6 189.8, 444.7 212.2, 444.8 234.2" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="454.8" y="183.0" font-size="12.2" fill="#2B2D42">滚动重启 API Server、</text>
+<text x="454.8" y="201.0" font-size="12.2" fill="#2B2D42">Controller Manager 与所有</text>
+<text x="454.8" y="219.0" font-size="12.2" fill="#2B2D42">kubelet 签发新证</text>
+<path d="M 672.6 168.0 C 671.3 189.8, 671.9 212.2, 672.0 234.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="682.3" y="183.0" font-size="12.2" fill="#2B2D42">静态 Pod 清单直控 etcd/API</text>
+<text x="682.3" y="201.0" font-size="12.2" fill="#2B2D42">Server，不依赖集群内动态</text>
+<text x="682.3" y="219.0" font-size="12.2" fill="#2B2D42">Webhook</text>
+<path d="M 911.3 168.1 C 911.4 189.8, 910.5 212.2, 911.0 234.2" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="921.2" y="183.0" font-size="12.2" fill="#2B2D42">跳过「全量节点核验」直接删旧根，</text>
+<text x="921.2" y="201.0" font-size="12.2" fill="#2B2D42">遗留离线节点重连被永久拒签</text>
+<rect x="30.0" y="248.0" width="1120.0" height="97.0" rx="8.0" fill="#FBF8F1" fill-opacity="0.9"/><path d="M 37.7 248.7 Q 589.1 247.2, 1141.7 247.5 Q 1150.6 247.6, 1150.4 255.9 Q 1149.1 296.9, 1150.1 337.5 Q 1149.7 345.5, 1142.5 344.7 Q 590.8 343.9, 37.5 344.6 Q 29.9 344.3, 30.6 337.6 Q 29.8 297.8, 30.1 255.3 Q 29.8 247.7, 38.6 248.1" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 37.1 248.6 Q 590.6 248.1, 1141.8 247.3 Q 1150.2 248.8, 1150.4 256.8 Q 1151.2 296.5, 1150.5 337.9 Q 1149.3 344.6, 1142.4 344.2 Q 591.6 343.7, 37.8 345.1 Q 30.8 345.8, 30.9 337.0 Q 30.4 297.5, 30.7 256.7 Q 30.2 248.9, 38.1 248.5" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="250.0" width="6" height="93.0" rx="3" fill="#15803D" opacity="0.82"/>
+<text x="46.0" y="269.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#14532D">cert-manager +</text>
+<text x="46.0" y="288.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#14532D">trust-manager</text>
+<text x="46.0" y="307.0" font-size="11" fill="#5C6378">K8s PKI 生态</text>
+<rect x="46.0" y="312.0" width="77.4" height="18" rx="9" fill="#DCFCE7" stroke="#15803D" stroke-width="1"/><text x="84.7" y="324.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#14532D">声明式双根</text>
+<path d="M 205.5 254.1 C 207.0 282.1, 207.0 310.9, 206.4 338.7" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="216.0" y="269.0" font-size="12.2" fill="#2B2D42">trust-manager Bundle CRD 合并</text>
+<text x="216.0" y="287.0" font-size="12.2" fill="#2B2D42">多个 Secret/ConfigMap 根证书</text>
+<text x="216.0" y="305.0" font-size="12.2" fill="#2B2D42">输出统一包</text>
+<path d="M 445.1 254.4 C 445.7 282.1, 445.5 310.9, 444.9 339.3" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="454.8" y="269.0" font-size="12.2" fill="#2B2D42">cainjector 监听 Certificate 自</text>
+<text x="454.8" y="287.0" font-size="12.2" fill="#2B2D42">动回写 Webhook caBundle；负</text>
+<text x="454.8" y="305.0" font-size="12.2" fill="#2B2D42">载挂载 projected 卷</text>
+<path d="M 672.8 253.9 C 673.0 282.1, 672.7 310.9, 671.9 339.0" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="682.3" y="269.0" font-size="12.2" fill="#2B2D42">Webhook 配置</text>
+<text x="682.3" y="287.0" font-size="12.2" fill="#2B2D42">namespaceSelector 排除 kube-</text>
+<text x="682.3" y="305.0" font-size="12.2" fill="#2B2D42">system 与 cert-manager 命名空</text>
+<text x="682.3" y="323.0" font-size="12.2" fill="#2B2D42">间</text>
+<path d="M 911.2 254.3 C 912.0 282.1, 911.8 310.9, 911.6 339.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="921.2" y="269.0" font-size="12.2" fill="#2B2D42">仅用单一 SelfSigned/CA Issuer</text>
+<text x="921.2" y="287.0" font-size="12.2" fill="#2B2D42">直接覆写 Secret，未叠加 trust-</text>
+<text x="921.2" y="305.0" font-size="12.2" fill="#2B2D42">manager 并集</text>
+<rect x="30.0" y="353.0" width="1120.0" height="78.0" rx="8.0" fill="#FFFFFF" fill-opacity="0.9"/><path d="M 38.4 352.7 Q 589.0 353.7, 1142.7 353.7 Q 1150.7 352.7, 1149.8 360.6 Q 1149.5 393.2, 1149.9 423.3 Q 1149.7 431.0, 1142.4 431.2 Q 589.7 430.8, 37.8 430.3 Q 30.0 430.4, 30.4 422.4 Q 29.6 392.5, 29.4 361.5 Q 29.9 353.2, 37.5 353.6" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 37.2 353.2 Q 589.6 353.8, 1141.7 353.9 Q 1149.9 353.9, 1150.0 361.4 Q 1150.6 390.5, 1149.5 423.4 Q 1149.8 431.0, 1142.8 431.1 Q 590.3 430.8, 38.1 431.0 Q 29.1 430.4, 30.1 422.9 Q 28.7 392.2, 30.9 361.8 Q 29.7 352.6, 37.9 352.4" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="355.0" width="6" height="74.0" rx="3" fill="#0F766E" opacity="0.82"/>
+<text x="46.0" y="374.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#134E4A">SPIFFE / SPIRE</text>
+<text x="46.0" y="393.0" font-size="11" fill="#5C6378">零信任工作负载</text>
+<rect x="46.0" y="398.0" width="77.4" height="18" rx="9" fill="#CCFBF1" stroke="#0F766E" stroke-width="1"/><text x="84.7" y="410.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#134E4A">原生三阶段</text>
+<path d="M 206.0 358.6 C 206.5 380.8, 206.3 403.2, 205.7 424.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="216.0" y="374.0" font-size="12.2" fill="#2B2D42">内置 Prepare→Activate→Prune</text>
+<text x="216.0" y="392.0" font-size="12.2" fill="#2B2D42">周期，在签发新 SVID 前提前下发</text>
+<text x="216.0" y="410.0" font-size="12.2" fill="#2B2D42">双根 Bundle</text>
+<path d="M 444.6 359.5 C 444.1 380.8, 445.6 403.2, 444.5 425.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="454.8" y="374.0" font-size="12.2" fill="#2B2D42">Workload API (gRPC/UDS) 流式</text>
+<text x="454.8" y="392.0" font-size="12.2" fill="#2B2D42">推送 X.509-SVID 与 Trust</text>
+<text x="454.8" y="410.0" font-size="12.2" fill="#2B2D42">Bundle 零重启热更</text>
+<path d="M 672.4 359.2 C 673.3 380.8, 673.2 403.2, 672.4 425.0" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="682.3" y="374.0" font-size="12.2" fill="#2B2D42">SPIRE Server/Agent 启动凭证独</text>
+<text x="682.3" y="392.0" font-size="12.2" fill="#2B2D42">立于业务 Webhook，采用独立节点</text>
+<text x="682.3" y="410.0" font-size="12.2" fill="#2B2D42">证明通道</text>
+<path d="M 911.1 359.2 C 912.2 380.8, 912.1 403.2, 910.9 425.5" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="921.2" y="374.0" font-size="12.2" fill="#2B2D42">下游业务进程读完文件后缓存老</text>
+<text x="921.2" y="392.0" font-size="12.2" fill="#2B2D42">PEM 不监听 SVID 流，Prune 后</text>
+<text x="921.2" y="410.0" font-size="12.2" fill="#2B2D42">握手失败</text>
+<rect x="30.0" y="439.0" width="1120.0" height="78.0" rx="8.0" fill="#FBF8F1" fill-opacity="0.9"/><path d="M 38.5 438.8 Q 589.4 439.7, 1141.6 438.9 Q 1149.6 439.1, 1150.0 447.2 Q 1149.1 478.6, 1150.5 509.4 Q 1149.9 516.7, 1141.8 516.5 Q 590.1 518.0, 37.9 517.3 Q 29.4 516.5, 30.4 508.5 Q 29.9 479.2, 29.6 446.8 Q 30.4 439.1, 38.2 439.2" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 37.7 439.3 Q 591.2 440.4, 1142.2 438.7 Q 1149.4 438.5, 1149.8 447.4 Q 1148.5 476.3, 1150.3 508.8 Q 1150.7 516.5, 1142.0 516.7 Q 591.6 518.0, 38.0 517.1 Q 30.4 516.9, 30.4 509.8 Q 30.4 478.5, 30.5 447.0 Q 29.6 438.6, 37.1 438.9" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="441.0" width="6" height="74.0" rx="3" fill="#6D28D9" opacity="0.82"/>
+<text x="46.0" y="460.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#4C1D95">Envoy SDS / Mesh</text>
+<text x="46.0" y="479.0" font-size="11" fill="#5C6378">动态密钥分发</text>
+<rect x="46.0" y="484.0" width="93.0" height="18" rx="9" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1"/><text x="92.5" y="496.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4C1D95">xDS 无缝热更</text>
+<path d="M 205.5 444.8 C 205.4 466.8, 206.4 489.2, 205.6 511.3" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="216.0" y="460.0" font-size="12.2" fill="#2B2D42">ValidationContext 通过 SDS 下</text>
+<text x="216.0" y="478.0" font-size="12.2" fill="#2B2D42">发多根 trusted_ca 并在内存中双</text>
+<text x="216.0" y="496.0" font-size="12.2" fill="#2B2D42">根校验</text>
+<path d="M 444.5 445.1 C 444.3 466.8, 444.7 489.2, 444.7 510.5" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="454.8" y="460.0" font-size="12.2" fill="#2B2D42">SDS 热替换 TlsCertificate，</text>
+<text x="454.8" y="478.0" font-size="12.2" fill="#2B2D42">已有连接优雅排空、新连接启用</text>
+<text x="454.8" y="496.0" font-size="12.2" fill="#2B2D42">新证书</text>
+<path d="M 672.4 445.1 C 671.5 466.8, 671.8 489.2, 672.1 510.5" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="682.3" y="460.0" font-size="12.2" fill="#2B2D42">控制面（istiod）Pod 与注入器标</text>
+<text x="682.3" y="478.0" font-size="12.2" fill="#2B2D42">签显式排除自身命名空间防环路注</text>
+<text x="682.3" y="496.0" font-size="12.2" fill="#2B2D42">入</text>
+<path d="M 911.5 444.8 C 912.0 466.8, 910.2 489.2, 911.1 510.7" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="921.2" y="460.0" font-size="12.2" fill="#2B2D42">Webhook 故障且 failurePolicy:</text>
+<text x="921.2" y="478.0" font-size="12.2" fill="#2B2D42">Fail 作用于系统空间时阻断 istiod</text>
+<text x="921.2" y="496.0" font-size="12.2" fill="#2B2D42">自身重建</text>
+<rect x="30.0" y="525.0" width="1120.0" height="97.0" rx="8.0" fill="#FFFFFF" fill-opacity="0.9"/><path d="M 37.7 524.9 Q 589.4 524.2, 1141.8 524.6 Q 1149.8 524.5, 1149.7 533.0 Q 1150.3 573.2, 1150.3 614.3 Q 1149.7 622.1, 1142.6 621.9 Q 590.4 622.2, 37.7 621.7 Q 29.7 621.9, 30.4 613.6 Q 30.8 574.4, 30.2 533.5 Q 29.6 525.2, 38.6 525.4" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 38.0 524.7 Q 590.5 524.7, 1141.5 525.4 Q 1150.8 525.9, 1150.7 533.6 Q 1151.2 573.1, 1150.8 614.9 Q 1149.2 621.9, 1142.0 622.7 Q 591.5 622.8, 37.5 622.2 Q 30.6 621.1, 30.2 614.4 Q 30.1 574.2, 29.9 533.7 Q 29.2 524.7, 38.7 524.6" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="527.0" width="6" height="93.0" rx="3" fill="#B45309" opacity="0.82"/>
+<text x="46.0" y="546.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#78350F">Gatekeeper /</text>
+<text x="46.0" y="565.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#78350F">Kyverno</text>
+<text x="46.0" y="584.0" font-size="11" fill="#5C6378">策略准入引擎</text>
+<rect x="46.0" y="589.0" width="90.5" height="18" rx="9" fill="#FEF3C7" stroke="#B45309" stroke-width="1"/><text x="91.3" y="601.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#78350F">高风险自锁点</text>
+<path d="M 206.0 531.1 C 205.5 559.0, 206.7 588.0, 206.0 616.3" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="216.0" y="546.0" font-size="12.2" fill="#2B2D42">依赖外部证书管理器或内置自签组</text>
+<text x="216.0" y="564.0" font-size="12.2" fill="#2B2D42">件向 Validating/</text>
+<text x="216.0" y="582.0" font-size="12.2" fill="#2B2D42">MutatingWebhook 注入 CA</text>
+<path d="M 445.3 531.1 C 444.4 559.0, 445.9 588.0, 444.6 616.3" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="454.8" y="546.0" font-size="12.2" fill="#2B2D42">Webhook Pod 监听证书卷变更热</text>
+<text x="454.8" y="564.0" font-size="12.2" fill="#2B2D42">重载或短暂滚动重启（对应</text>
+<text x="454.8" y="582.0" font-size="12.2" fill="#2B2D42">webhookUp=FALSE）</text>
+<path d="M 672.4 531.1 C 672.4 559.0, 671.8 588.0, 671.8 616.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="682.3" y="546.0" font-size="12.2" fill="#2B2D42">必须配置 exempt-namespaces /</text>
+<text x="682.3" y="564.0" font-size="12.2" fill="#2B2D42">exclude 跳过 kube-system、证书</text>
+<text x="682.3" y="582.0" font-size="12.2" fill="#2B2D42">与网络插件空间</text>
+<path d="M 910.7 530.9 C 911.7 559.0, 911.7 588.0, 911.6 615.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="921.2" y="546.0" font-size="12.2" fill="#2B2D42">规则覆盖 Lease/Endpoints/</text>
+<text x="921.2" y="564.0" font-size="12.2" fill="#2B2D42">Secret 且设 failurePolicy: Fail，</text>
+<text x="921.2" y="582.0" font-size="12.2" fill="#2B2D42">重载瞬间锁死选主</text>
+<rect x="30.0" y="630.0" width="1120.0" height="78.0" rx="8.0" fill="#FBF8F1" fill-opacity="0.9"/><path d="M 38.2 630.5 Q 589.9 630.1, 1141.4 629.6 Q 1150.4 629.7, 1150.4 637.7 Q 1149.9 668.8, 1149.5 699.7 Q 1150.1 708.6, 1142.4 708.3 Q 588.8 708.4, 37.3 708.1 Q 30.0 708.5, 29.6 699.3 Q 30.0 667.8, 30.5 637.8 Q 30.0 629.9, 38.7 630.3" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 38.0 629.3 Q 591.0 631.3, 1141.7 630.1 Q 1150.3 630.4, 1149.4 637.5 Q 1148.7 670.7, 1150.9 700.4 Q 1149.1 707.7, 1142.6 708.6 Q 590.8 706.6, 37.5 708.5 Q 29.1 707.5, 29.1 699.2 Q 29.9 667.8, 29.2 637.3 Q 30.0 629.4, 38.7 629.9" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="632.0" width="6" height="74.0" rx="3" fill="#475569" opacity="0.82"/>
+<text x="46.0" y="651.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#334155">K8s CEL 原生准入</text>
+<text x="46.0" y="670.0" font-size="11" fill="#5C6378">ValidatingAdmissionPolicy</text>
+<rect x="46.0" y="675.0" width="112.4" height="18" rx="9" fill="#F1F5F9" stroke="#475569" stroke-width="1"/><text x="102.2" y="687.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">零 Webhook 环路</text>
+<path d="M 205.9 636.1 C 206.6 657.8, 206.2 680.2, 205.9 702.2" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="216.0" y="651.0" font-size="12.2" fill="#2B2D42">在 kube-apiserver 进程内直接求</text>
+<text x="216.0" y="669.0" font-size="12.2" fill="#2B2D42">值，完全不经过外部 HTTPS TLS</text>
+<text x="216.0" y="687.0" font-size="12.2" fill="#2B2D42">证书链</text>
+<path d="M 444.6 635.6 C 445.2 657.8, 445.2 680.2, 445.1 701.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="454.8" y="651.0" font-size="12.2" fill="#2B2D42">策略通过标准 API 资源热编译生</text>
+<text x="454.8" y="669.0" font-size="12.2" fill="#2B2D42">效，无独立 Webhook Pod 重启</text>
+<text x="454.8" y="687.0" font-size="12.2" fill="#2B2D42">窗口</text>
+<path d="M 672.0 635.7 C 673.0 657.8, 671.8 680.2, 672.3 702.1" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="682.3" y="651.0" font-size="12.2" fill="#2B2D42">无需外部网络跳转与独立</text>
+<text x="682.3" y="669.0" font-size="12.2" fill="#2B2D42">caBundle 同步，天然免疫</text>
+<text x="682.3" y="687.0" font-size="12.2" fill="#2B2D42">Webhook TLS 自锁</text>
+<path d="M 911.5 636.1 C 910.2 657.8, 911.7 680.2, 911.0 701.5" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="921.2" y="651.0" font-size="12.2" fill="#2B2D42">仅适合无外部状态查询的声明式校</text>
+<text x="921.2" y="669.0" font-size="12.2" fill="#2B2D42">验，复杂外部查表仍需保留外部</text>
+<text x="921.2" y="687.0" font-size="12.2" fill="#2B2D42">Webhook</text>
+<rect x="34.0" y="720.0" width="1112.0" height="34.5" rx="8.0" fill="#F7F3E8" fill-opacity="0.9"/><path d="M 42.6 720.4 Q 589.3 719.3, 1137.9 719.7 Q 1146.3 719.8, 1146.3 728.2 Q 1147.2 736.1, 1145.6 746.9 Q 1145.8 755.0, 1138.1 754.8 Q 589.3 753.4, 41.4 753.8 Q 33.9 755.1, 33.6 746.7 Q 34.2 737.7, 34.4 728.0 Q 33.4 720.6, 42.0 720.7" fill="none" stroke="#C7BEAA" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 41.9 719.3 Q 588.8 718.8, 1138.8 720.8 Q 1146.5 720.5, 1145.6 728.8 Q 1147.4 736.4, 1145.2 747.2 Q 1146.0 754.6, 1138.0 753.9 Q 591.6 755.4, 42.1 753.7 Q 34.2 755.2, 34.0 747.4 Q 34.6 736.9, 33.4 727.2 Q 34.6 720.3, 41.8 719.6" fill="none" stroke="#C7BEAA" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<text x="46.0" y="740.0" font-size="12.5" fill="#5C6378">注：无论选型哪种 PKI 或策略引擎，只要外部 Webhook 以 failurePolicy: Fail 拦截集群级核心对象，就必须满足双根重叠窗与系统命名空间豁免两项充要条件。</text>
+</svg>

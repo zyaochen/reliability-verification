@@ -1,0 +1,149 @@
+{
+  "type": "decision_tree",
+  "title": "AI 集群训练容错与在线推理调度架构选型决策树",
+  "subtitle": "按故障到达率 MTBF、长上下文占比与互联带宽，选择经 DES 验证达标的架构护栏",
+  "badge": "架构选型树",
+  "width": 1180,
+  "nodes": [
+    {
+      "id": "root",
+      "kind": "question",
+      "label": "核心负载类型？",
+      "detail": "同步大训练 vs 在线流式推理",
+      "tone": "blue"
+    },
+    {
+      "id": "q_train_mtbf",
+      "kind": "question",
+      "label": "集群 MTBF ≤ 8h\n或千卡以上？",
+      "detail": "按整作业失效率 λ = N·λ_gpu 算",
+      "tone": "amber"
+    },
+    {
+      "id": "q_infer_long",
+      "kind": "question",
+      "label": "长 Prompt 占比 ≥ 20%\n且 TPOT ≤ 50ms？",
+      "detail": "存在明显重尾混布抢占",
+      "tone": "amber"
+    },
+    {
+      "id": "rec_small_train",
+      "kind": "recommend",
+      "label": "按 Young/Daly 调参\n异步优先落盘",
+      "detail": "小规模集群按 √(2CM) 设周期，暂无需专设热备池",
+      "tone": "teal"
+    },
+    {
+      "id": "q_train_spare",
+      "kind": "question",
+      "label": "冷重启耗时 R > 10m？",
+      "detail": "含坏卡隔离、调度与 NCCL 重建",
+      "tone": "blue"
+    },
+    {
+      "id": "rec_async_hot",
+      "kind": "recommend",
+      "label": "两阶段异步 Checkpoint\n+ 1%–2% 热备池",
+      "detail": "τ ≈ 15–20m，万卡 MTBF=4h 实测 ETTR 89.22%，避开 ≥5% 过度预留",
+      "tone": "green"
+    },
+    {
+      "id": "anti_sync",
+      "kind": "antipattern",
+      "label": "反模式：同步长周期\n或无异步纯加冷备",
+      "detail": "τ=240m 同步 ETTR 跌至 48.35%；仅异步不压重启仍难破 85%",
+      "tone": "red"
+    },
+    {
+      "id": "rec_chunked",
+      "kind": "recommend",
+      "label": "共置 + Chunked Prefill\n+ RadixAttention",
+      "detail": "短 Prompt 为主时免跨机 KV 传输，用切块批处理压平毛刺",
+      "tone": "teal"
+    },
+    {
+      "id": "q_infer_net",
+      "kind": "question",
+      "label": "跨机 KV 传输\n可稳在 ≤ 30ms？",
+      "detail": "RDMA / NVLink / 高速 RoCEv2",
+      "tone": "blue"
+    },
+    {
+      "id": "rec_pd",
+      "kind": "recommend",
+      "label": "PD 分离部署 + 动态配比\n(如 4P+4D) + 早拒绝",
+      "detail": "实测 TPOT P99 25.21ms、TTFT P95 424ms，彻底隔离长 Prefill 抢占",
+      "tone": "green"
+    },
+    {
+      "id": "anti_pd_net",
+      "kind": "antipattern",
+      "label": "反模式：慢网硬拆 PD\n或静态 1P/2P 失衡配比",
+      "detail": "KV 传输 150ms 令 TTFT 飙至 829ms；2P+6D 致 TTFT 飙至 1682ms",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "root",
+      "to": "q_train_mtbf",
+      "label": "大规模同步训练",
+      "tone": "blue"
+    },
+    {
+      "from": "root",
+      "to": "q_infer_long",
+      "label": "在线大模型推理",
+      "tone": "purple"
+    },
+    {
+      "from": "q_train_mtbf",
+      "to": "rec_small_train",
+      "label": "否 (MTBF 长)",
+      "tone": "teal"
+    },
+    {
+      "from": "q_train_mtbf",
+      "to": "q_train_spare",
+      "label": "是 (万卡高频中断)",
+      "tone": "amber"
+    },
+    {
+      "from": "q_train_spare",
+      "to": "rec_async_hot",
+      "label": "是 (缩短 R+压低 C)",
+      "tone": "green"
+    },
+    {
+      "from": "q_train_spare",
+      "to": "anti_sync",
+      "label": "忽视双瓶颈",
+      "tone": "red"
+    },
+    {
+      "from": "q_infer_long",
+      "to": "rec_chunked",
+      "label": "否 (短请求为主)",
+      "tone": "teal"
+    },
+    {
+      "from": "q_infer_long",
+      "to": "q_infer_net",
+      "label": "是 (长短混布)",
+      "tone": "amber"
+    },
+    {
+      "from": "q_infer_net",
+      "to": "rec_pd",
+      "label": "是 (高速 RDMA)",
+      "tone": "green"
+    },
+    {
+      "from": "q_infer_net",
+      "to": "anti_pd_net",
+      "label": "否 / 静态错配",
+      "tone": "red"
+    }
+  ],
+  "note": "所有选型阈值须随真实卡型、模型参数量与业务输入输出长度分布代入 DES 重新扫参，禁止跨代硬件硬套经验常量。"
+}

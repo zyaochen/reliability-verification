@@ -1,0 +1,134 @@
+{
+  "type": "state_machine",
+  "title": "CIWorkflow.tla 双配置门禁状态机：三锁合并路径 vs Hotfix 旁路漏洞",
+  "subtitle": "EnforceSpecAndDSTGate=FALSE 时允许绕过对齐/TLC/DST 直接合并；开启后穷举 779 状态（316 唯一）零违背",
+  "width": 1160,
+  "row_height": 180,
+  "states": [
+    {
+      "id": "clean",
+      "label": "Clean（已对齐基线）",
+      "sub": "codeAligned=TRUE, prodVer∈verified",
+      "row": 0,
+      "col": 0,
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "open",
+      "label": "Open（协议 PR 打开）",
+      "sub": "codeVer+1, codeAligned=FALSE",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "approved",
+      "label": "Approved（评审通过）",
+      "sub": "等待三锁门禁或旁路合并",
+      "row": 0,
+      "col": 2,
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "rollback",
+      "label": "Rollback（回滚至已验版）",
+      "sub": "v∈verifiedReleases 且 v<prodVer",
+      "row": 1,
+      "col": 0,
+      "tone": "slate",
+      "icon": "clock"
+    },
+    {
+      "id": "prod",
+      "label": "Prod（线上服务版本）",
+      "sub": "prodVer'=codeVer, 检查不变量",
+      "row": 1,
+      "col": 1,
+      "tone": "teal",
+      "icon": "server"
+    },
+    {
+      "id": "merged",
+      "label": "Merged（待发布主干）",
+      "sub": "已合入主分支，等待部署",
+      "row": 1,
+      "col": 2,
+      "tone": "purple",
+      "icon": "crown"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "clean",
+      "to": "open",
+      "label": "EditProtocolCode",
+      "tone": "blue",
+      "curve": 0
+    },
+    {
+      "from": "open",
+      "to": "open",
+      "label": "UpdateSpec / RunTLC / RunDST",
+      "tone": "teal"
+    },
+    {
+      "from": "open",
+      "to": "approved",
+      "label": "ApprovePR",
+      "tone": "amber",
+      "curve": 0
+    },
+    {
+      "from": "approved",
+      "to": "approved",
+      "label": "补跑 Spec / TLC / DST",
+      "tone": "teal"
+    },
+    {
+      "from": "approved",
+      "to": "merged",
+      "label": "VerifiedMerge（三锁绿）",
+      "tone": "green",
+      "curve": 280
+    },
+    {
+      "from": "approved",
+      "to": "merged",
+      "label": "HotfixBypass（旁路）",
+      "tone": "red",
+      "style": "dashed",
+      "curve": -250
+    },
+    {
+      "from": "merged",
+      "to": "prod",
+      "label": "DeployToProd",
+      "tone": "purple",
+      "curve": 0
+    },
+    {
+      "from": "prod",
+      "to": "rollback",
+      "label": "RollbackProd(v)",
+      "tone": "slate",
+      "curve": 0
+    },
+    {
+      "from": "rollback",
+      "to": "clean",
+      "label": "回退已验证基线",
+      "tone": "green",
+      "style": "dashed",
+      "curve": 0
+    }
+  ],
+  "guards": [
+    "TypeOK：specVer / codeVer / prodVer ∈ 1..MaxVer，tlcPassedVer / dstPassedVer ∈ 0..MaxVer",
+    "VerifiedMerge 前置三锁：codeAligned ∧ (tlcPassedVer = specVer) ∧ (dstPassedVer = codeVer)",
+    "NoUnverifiedRelease：线上服务版本 prodVer 必须始终属于 verifiedReleases 集合"
+  ],
+  "note": "对应 labs/tla/CIWorkflow.tla（MaxVer=4）；Fixed 配置开启 EnforceSpecAndDSTGate=TRUE 禁用 HotfixBypassMerge，TLC 穷举深度 23 全程零违背。"
+}

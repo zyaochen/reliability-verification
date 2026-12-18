@@ -1,0 +1,123 @@
+{
+  "type": "state_machine",
+  "title": "RegionFailover.tla 的跨区切换状态机：11 个动作与 UseWitnessQuorum 安全闸",
+  "subtitle": "对照 labs/tla/RegionFailover.tla（L60–L176）：PromoteRegion 中的三元守卫是隔离双主脑裂的唯一分水岭",
+  "width": 1120,
+  "row_height": 175,
+  "states": [
+    {
+      "id": "standby",
+      "label": "Standby 备区",
+      "sub": "regState[r]=\"Standby\"\n等待同步与心跳",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "peerlost",
+      "label": "PeerLost 疑似失联",
+      "sub": "peerLost[r]=TRUE\nregLinkUp=FALSE",
+      "row": 0,
+      "col": 1,
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "req",
+      "label": "FailoverReq 申请切主",
+      "sub": "failoverReq[r]=TRUE\n等待晋升判定",
+      "row": 0,
+      "col": 2,
+      "tone": "purple",
+      "icon": "clock"
+    },
+    {
+      "id": "fenced",
+      "label": "Fenced 自隔离态",
+      "sub": "regState[r]=\"Fenced\"\n停写且 leaseExpired=T",
+      "row": 1,
+      "col": 0,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "witness",
+      "label": "Witness 任期仲裁",
+      "sub": "WitnessRevoke -> Grant\nwitnessEpoch + 1",
+      "row": 1,
+      "col": 1,
+      "tone": "teal",
+      "icon": "clock"
+    },
+    {
+      "id": "active",
+      "label": "Active 主区",
+      "sub": "regState[r]=\"Active\"\n承接全部写流量",
+      "row": 1,
+      "col": 2,
+      "tone": "green",
+      "icon": "crown"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "standby",
+      "to": "peerlost",
+      "label": "DetectPeerLoss(r)",
+      "tone": "amber"
+    },
+    {
+      "from": "peerlost",
+      "to": "req",
+      "label": "RequestFailover(r)",
+      "tone": "purple"
+    },
+    {
+      "from": "req",
+      "to": "active",
+      "label": "Buggy: 无守卫直升",
+      "tone": "red",
+      "style": "dashed"
+    },
+    {
+      "from": "req",
+      "to": "witness",
+      "label": "WitnessGrant(r)",
+      "tone": "teal",
+      "curve": 28
+    },
+    {
+      "from": "witness",
+      "to": "active",
+      "label": "Fixed: 验任期晋升",
+      "tone": "green"
+    },
+    {
+      "from": "active",
+      "to": "fenced",
+      "label": "SelfFence(r) (~witReach)",
+      "tone": "red",
+      "curve": 72
+    },
+    {
+      "from": "fenced",
+      "to": "witness",
+      "label": "WitnessRevoke",
+      "tone": "amber"
+    },
+    {
+      "from": "fenced",
+      "to": "standby",
+      "label": "RejoinAsStandby(r)",
+      "tone": "blue"
+    }
+  ],
+  "guards_title": "核心安全不变量与仲裁守卫（RegionFailover.tla）",
+  "guards": [
+    "TypeOK：9 个状态变量全部收束于 Regions、{\"Active\",\"Standby\",\"Fenced\"}、1..MaxEpoch 与 BOOLEAN 值域",
+    "SingleActiveRegion：Cardinality({r ∈ Regions : regState[r] = \"Active\"}) <= 1（任意时刻至多一个主区）",
+    "UseWitnessQuorum = TRUE 时：PromoteRegion(r) 强制要求 witnessOwner = r ∧ ~leaseExpired ∧ regEpoch[r] = witnessEpoch"
+  ],
+  "note": "外围网络扰动动作 PartitionRegions、HealRegions、CutWitnessLink(r)、HealWitnessLink(r) 独立并发触发，TLC 在全状态空间中交错展开。"
+}

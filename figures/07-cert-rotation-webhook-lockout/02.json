@@ -1,0 +1,129 @@
+{
+  "type": "state_machine",
+  "title": "CertRotationLock.tla 五阶段轮换状态机：10 个动作与 EnableDualRootEscape 护栏",
+  "subtitle": "对照 labs/tla/CertRotationLock.tla（L63–L172）：两道护栏在 StageTrust 与 RotateCerts 阶段分别守住认证与自愈",
+  "width": 1120,
+  "row_height": 172,
+  "states": [
+    {
+      "id": "steady",
+      "label": "Steady 稳态",
+      "sub": "trustBundle={activeCA}\n全量证书与 Webhook 一致",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "genca",
+      "label": "GenCA 预备",
+      "sub": "nextCA = activeCA + 1\n等待 PKI 签发新根密钥",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "clock"
+    },
+    {
+      "id": "stage",
+      "label": "StageTrust 暂存",
+      "sub": "Fixed: staged={old,next}\nBuggy: staged={next}",
+      "row": 0,
+      "col": 2,
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "prune",
+      "label": "Prune 裁剪态",
+      "sub": "webhookCA 与 4 负载均=nextCA\n安全移除旧根并回 Steady",
+      "row": 1,
+      "col": 0,
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "reload",
+      "label": "WebhookReload",
+      "sub": "webhookUp=FALSE 重载窗\n靠 systemExempt 守住自愈",
+      "row": 1,
+      "col": 1,
+      "tone": "purple",
+      "icon": "zzz"
+    },
+    {
+      "id": "rotate",
+      "label": "RotateCerts 轮转",
+      "sub": "并发重签 Webhook 与\n4 个工作负载叶证书",
+      "row": 1,
+      "col": 2,
+      "tone": "teal",
+      "icon": "server"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "steady",
+      "to": "genca",
+      "label": "StartRotation",
+      "tone": "blue"
+    },
+    {
+      "from": "genca",
+      "to": "stage",
+      "label": "GenerateNewCA",
+      "tone": "amber"
+    },
+    {
+      "from": "stage",
+      "to": "stage",
+      "label": "StageTrustBundle",
+      "tone": "red"
+    },
+    {
+      "from": "stage",
+      "to": "rotate",
+      "label": "ActivateTrustBundle",
+      "tone": "teal"
+    },
+    {
+      "from": "rotate",
+      "to": "rotate",
+      "label": "RotateWebhook / Workload(w)",
+      "tone": "teal"
+    },
+    {
+      "from": "rotate",
+      "to": "reload",
+      "label": "WebhookReloadStart",
+      "tone": "purple",
+      "curve": 45
+    },
+    {
+      "from": "reload",
+      "to": "rotate",
+      "label": "WebhookReloadDone",
+      "tone": "green",
+      "curve": 45
+    },
+    {
+      "from": "rotate",
+      "to": "prune",
+      "label": "ReadyToPrune",
+      "tone": "green",
+      "curve": -75
+    },
+    {
+      "from": "prune",
+      "to": "steady",
+      "label": "PruneOldRoot",
+      "tone": "green"
+    }
+  ],
+  "guards_title": "核心安全不变量（CertRotationLock.tla L162–L172）",
+  "guards": [
+    "ClientsCanAuth：∀ w ∈ Workloads : workloadCA[w] ∈ trustBundle（任一工作负载证书签发根必在活跃信任包内）",
+    "CanSelfHeal：(webhookUp ∧ webhookCA ∈ trustBundle) ∨ systemExempt（准入链路可验签连通，或系统命名空间具备逃生豁免）",
+    "NoClusterLockout：ClientsCanAuth ∧ CanSelfHeal（任意可达状态下既不中断工作负载认证，也不锁死控制面自愈路径）"
+  ],
+  "note": "Workloads = {\"cert_mgr\", \"ingress\", \"api_client\", \"worker\"}；MaxCA = 3 覆盖 1→2→3 两轮完整 CA 世代轮换。"
+}

@@ -1,0 +1,126 @@
+{
+  "type": "state_machine",
+  "title": "SimpleFailover.tla 联合状态机：8 个原子动作与 UseQuorumEpoch 守卫门",
+  "subtitle": "对照 labs/tla/SimpleFailover.tla（L58–L132）：UseQuorumEpoch 决定备机能否绕过协调器租约直接升主",
+  "width": 1080,
+  "row_height": 175,
+  "states": [
+    {
+      "id": "standby",
+      "label": "Standby 备节点",
+      "sub": "role[n]=\"Standby\"\nserving[n]=FALSE",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "suspected",
+      "label": "Suspected 疑主失联",
+      "sub": "hbDelayed=TRUE\nn ∈ suspected",
+      "row": 0,
+      "col": 1,
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "candidate",
+      "label": "Candidate 切换候选",
+      "sub": "n ∈ candidate\n等待升主或租约",
+      "row": 0,
+      "col": 2,
+      "tone": "purple",
+      "icon": "bolt"
+    },
+    {
+      "id": "leader",
+      "label": "Leader 活跃主节点",
+      "sub": "role[n]=\"Leader\"\nserving[n]=TRUE",
+      "row": 1,
+      "col": 0,
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "expired",
+      "label": "LeaseFree 租约已收",
+      "sub": "leaseActive=FALSE\nleaseOwner=\"none\"",
+      "row": 1,
+      "col": 1,
+      "tone": "teal",
+      "icon": "clock"
+    },
+    {
+      "id": "granted",
+      "label": "EpochLease 持新任期",
+      "sub": "leaseOwner=n\nepoch[n]=coordEpoch",
+      "row": 1,
+      "col": 2,
+      "tone": "green",
+      "icon": "crown"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "standby",
+      "to": "suspected",
+      "label": "DetectTimeout(n)",
+      "tone": "amber",
+      "curve": 40
+    },
+    {
+      "from": "suspected",
+      "to": "standby",
+      "label": "HeartbeatRecover",
+      "tone": "slate",
+      "style": "dashed",
+      "curve": 40
+    },
+    {
+      "from": "suspected",
+      "to": "candidate",
+      "label": "StartFailover(n)",
+      "tone": "purple"
+    },
+    {
+      "from": "candidate",
+      "to": "leader",
+      "label": "Buggy: PromoteLeader(n) 无门禁",
+      "tone": "red",
+      "style": "dashed",
+      "curve": -28
+    },
+    {
+      "from": "leader",
+      "to": "expired",
+      "label": "LeaseExpire / StepDown",
+      "tone": "teal"
+    },
+    {
+      "from": "expired",
+      "to": "granted",
+      "label": "GrantEpochLease(n)",
+      "tone": "green"
+    },
+    {
+      "from": "granted",
+      "to": "leader",
+      "label": "Fixed: PromoteLeader(n)",
+      "tone": "green",
+      "curve": 62
+    },
+    {
+      "from": "leader",
+      "to": "leader",
+      "label": "HeartbeatStall (hbDelayed'=T)",
+      "tone": "amber"
+    }
+  ],
+  "guards_title": "核心安全不变量与双配置守卫（SimpleFailover.tla）",
+  "guards": [
+    "TypeOK：9 个状态变量严格落在 Nodes={\"n1\",\"n2\",\"n3\"}、1..MaxEpoch、SUBSET Nodes 与 BOOLEAN 域内",
+    "SingleLeaderSafety：Cardinality({n \\in Nodes : serving[n]}) <= 1（任意瞬间至多一个节点对外承接主写流量）",
+    "UseQuorumEpoch = TRUE 时：PromoteLeader(n) 强制要求 leaseActive /\\ leaseOwner = n /\\ epoch[n] = coordEpoch"
+  ],
+  "note": "红色虚线是 UseQuorumEpoch=FALSE 时绕过协调器租约的非法捷径；开启守卫后，候选节点必须等旧主经 LeaseExpire 或 VoluntaryStepDown 退位并获颁新任期才能升主。"
+}

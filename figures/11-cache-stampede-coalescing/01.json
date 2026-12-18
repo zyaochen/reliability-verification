@@ -1,0 +1,134 @@
+{
+  "type": "spacetime",
+  "title": "同步 TTL 过期 83.4 ms 空窗内，81 笔并发回源如何打穿 10 槽数据库",
+  "subtitle": "对应 tools/sim.py cache_stampede (seed=42) 第 1 轮过期：t=5.0001s 缓存失效至 t=5.0835s 首响应回填",
+  "width": 1080,
+  "lane_height": 116,
+  "nodes": [
+    {
+      "id": "traffic",
+      "label": "热 Key 流量入口",
+      "role": "800 req/s 泊松流",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "cache",
+      "label": "共享缓存层",
+      "role": "命中 1ms · TTL=5.0s",
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "db",
+      "label": "10 槽后端数据库",
+      "role": "80ms+Exp(40ms) · 容量 83/s",
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "cache",
+      "t": 2.4,
+      "label": "t=5.000s TTL 过期",
+      "tone": "red",
+      "pos": "below"
+    },
+    {
+      "node": "db",
+      "t": 3.8,
+      "label": "10 槽打满 · 排队急升",
+      "tone": "red",
+      "pos": "below"
+    },
+    {
+      "node": "cache",
+      "t": 6.4,
+      "label": "t=5.0835s 首响应回填",
+      "tone": "green",
+      "pos": "above"
+    },
+    {
+      "node": "db",
+      "t": 8.6,
+      "label": "队列 71 排空至 982.6ms",
+      "tone": "red",
+      "pos": "below"
+    }
+  ],
+  "messages": [
+    {
+      "from": "traffic",
+      "to": "cache",
+      "t1": 0.4,
+      "t2": 1.1,
+      "label": "命中返回 1.0ms (P95=1.0ms)",
+      "tone": "green",
+      "label_pos": 0.5
+    },
+    {
+      "from": "traffic",
+      "to": "cache",
+      "t1": 2.4,
+      "t2": 3.0,
+      "label": "83.4ms 空窗内 81 笔全部 Miss",
+      "tone": "amber",
+      "label_pos": 0.45
+    },
+    {
+      "from": "cache",
+      "to": "db",
+      "t1": 3.2,
+      "t2": 4.2,
+      "label": "前 10 笔占满工作槽",
+      "tone": "red",
+      "label_pos": 0.48
+    },
+    {
+      "from": "cache",
+      "to": "db",
+      "t1": 4.6,
+      "t2": 5.6,
+      "label": "后 71 笔全数压入 DB 等待队列",
+      "tone": "red",
+      "label_pos": 0.52
+    },
+    {
+      "from": "db",
+      "to": "cache",
+      "t1": 5.9,
+      "t2": 6.6,
+      "label": "最快查询 83.4ms 写回新 TTL",
+      "tone": "green",
+      "label_pos": 0.48
+    },
+    {
+      "from": "db",
+      "to": "traffic",
+      "t1": 7.6,
+      "t2": 9.4,
+      "label": "队尾第 81 笔耗尽 7 轮批次 → 982.59ms",
+      "tone": "red",
+      "dashed": true,
+      "label_pos": 0.5
+    }
+  ],
+  "callouts": [
+    {
+      "node": "db",
+      "t": 4.3,
+      "text": "空窗决定惊群规模：E[min S_i]=84ms，叠加入槽偏移 E[T_open]≈89ms，涌入 800×0.089≈71 笔（首轮实测 81 笔）",
+      "tone": "amber",
+      "side": "bottom"
+    },
+    {
+      "node": "traffic",
+      "t": 8.0,
+      "text": "均值/P95 失明：98.4% 请求仍命中 1ms，但 P99=388.55ms、P999=844.92ms",
+      "tone": "red",
+      "side": "top"
+    }
+  ],
+  "note": "即使 DB 峰值 QPS=81 看似未超 83 req/s 稳态上限，短短 83.4ms 内瞬间倾泻的 81 笔并发仍使 10 槽数据库堆出 71 深队列。"
+}

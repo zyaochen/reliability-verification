@@ -1,0 +1,90 @@
+{
+  "type": "matrix_diff",
+  "title": "主流云原生证书与准入控制组件的双根信任窗与防自锁逃生机制对照矩阵",
+  "subtitle": "对照 CertRotationLock.tla 的双重护栏：谁负责合并 {oldCA, nextCA}，谁提供控制面逃生豁免",
+  "width": 1180,
+  "name_col_title": "组件 / 架构",
+  "name_col_width": 176,
+  "columns": [
+    "双根信任窗实现（trustBundle）",
+    "Webhook / 负载热加载机制",
+    "控制面自锁逃生门（systemExempt）",
+    "高频生产失守盲区"
+  ],
+  "col_weights": [1.05, 1.0, 1.05, 1.05],
+  "rows": [
+    {
+      "name": "K8s 原生 CA 轮换",
+      "subtitle": "manual / kubeadm",
+      "badge": "官方五步流程",
+      "tone": "blue",
+      "cells": [
+        "先将新旧 CA PEM 拼接进 client-ca-file 与 ServiceAccount bundle",
+        "滚动重启 API Server、Controller Manager 与所有 kubelet 签发新证",
+        "静态 Pod 清单直控 etcd/API Server，不依赖集群内动态 Webhook",
+        "跳过「全量节点核验」直接删旧根，遗留离线节点重连被永久拒签"
+      ]
+    },
+    {
+      "name": "cert-manager + trust-manager",
+      "subtitle": "K8s PKI 生态",
+      "badge": "声明式双根",
+      "tone": "green",
+      "cells": [
+        "trust-manager Bundle CRD 合并多个 Secret/ConfigMap 根证书输出统一包",
+        "cainjector 监听 Certificate 自动回写 Webhook caBundle；负载挂载 projected 卷",
+        "Webhook 配置 namespaceSelector 排除 kube-system 与 cert-manager 命名空间",
+        "仅用单一 SelfSigned/CA Issuer 直接覆写 Secret，未叠加 trust-manager 并集"
+      ]
+    },
+    {
+      "name": "SPIFFE / SPIRE",
+      "subtitle": "零信任工作负载",
+      "badge": "原生三阶段",
+      "tone": "teal",
+      "cells": [
+        "内置 Prepare→Activate→Prune 周期，在签发新 SVID 前提前下发双根 Bundle",
+        "Workload API (gRPC/UDS) 流式推送 X.509-SVID 与 Trust Bundle 零重启热更",
+        "SPIRE Server/Agent 启动凭证独立于业务 Webhook，采用独立节点证明通道",
+        "下游业务进程读完文件后缓存老 PEM 不监听 SVID 流，Prune 后握手失败"
+      ]
+    },
+    {
+      "name": "Envoy SDS / Mesh",
+      "subtitle": "动态密钥分发",
+      "badge": "xDS 无缝热更",
+      "tone": "purple",
+      "cells": [
+        "ValidationContext 通过 SDS 下发多根 trusted_ca 并在内存中双根校验",
+        "SDS 热替换 TlsCertificate，已有连接优雅排空、新连接启用新证书",
+        "控制面（istiod）Pod 与注入器标签显式排除自身命名空间防环路注入",
+        "Webhook 故障且 failurePolicy: Fail 作用于系统空间时阻断 istiod 自身重建"
+      ]
+    },
+    {
+      "name": "Gatekeeper / Kyverno",
+      "subtitle": "策略准入引擎",
+      "badge": "高风险自锁点",
+      "tone": "amber",
+      "cells": [
+        "依赖外部证书管理器或内置自签组件向 Validating/MutatingWebhook 注入 CA",
+        "Webhook Pod 监听证书卷变更热重载或短暂滚动重启（对应 webhookUp=FALSE）",
+        "必须配置 exempt-namespaces / exclude 跳过 kube-system、证书与网络插件空间",
+        "规则覆盖 Lease/Endpoints/Secret 且设 failurePolicy: Fail，重载瞬间锁死选主"
+      ]
+    },
+    {
+      "name": "K8s CEL 原生准入",
+      "subtitle": "ValidatingAdmissionPolicy",
+      "badge": "零 Webhook 环路",
+      "tone": "slate",
+      "cells": [
+        "在 kube-apiserver 进程内直接求值，完全不经过外部 HTTPS TLS 证书链",
+        "策略通过标准 API 资源热编译生效，无独立 Webhook Pod 重启窗口",
+        "无需外部网络跳转与独立 caBundle 同步，天然免疫 Webhook TLS 自锁",
+        "仅适合无外部状态查询的声明式校验，复杂外部查表仍需保留外部 Webhook"
+      ]
+    }
+  ],
+  "note": "无论选型哪种 PKI 或策略引擎，只要外部 Webhook 以 failurePolicy: Fail 拦截集群级核心对象，就必须满足双根重叠窗与系统命名空间豁免两项充要条件。"
+}

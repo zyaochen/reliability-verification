@@ -1,0 +1,53 @@
+{
+  "type": "evolution_chain",
+  "title": "全书双轴三阶段全景：9 套 TLA+ 规约与 10 个 DES 仿真如何拼成机器验证闭环",
+  "subtitle": "VER-01 至 VER-17 沿「状态机安全证明 → 排队动力学相变 → 跨层防漂移 CI」逐级推进，每篇均绑定可执行载体",
+  "cols": 2,
+  "width": 1080,
+  "steps": [
+    {
+      "era": "阶段一 · VER-01..07",
+      "title": "形式化状态机（7 套 TLA+ / 14 配置）",
+      "tone": "blue",
+      "problem": "并发选主、GC 僵尸写、双写回填、Saga 重入与证书轮换缺陷藏在长步交错中",
+      "breakthrough": "每篇一规约配 Buggy/Fixed 双 cfg，TLC 5–9 步定位最短反例并穷举证明修复安全",
+      "new_pain": "离散状态机不刻画连续排队延迟、重试放大与冷启动滞后引发的瞬态雪崩",
+      "paper": "SimpleFailover .. CertRotationLock (7 .tla)"
+    },
+    {
+      "era": "阶段二 · VER-08..13",
+      "title": "离散事件仿真（6 个纯标准库 DES）",
+      "tone": "teal",
+      "problem": "稳态均值掩盖重尾排空、重试滞回锁死、连接池僵尸、缓存惊群与 HPA 锯齿振荡",
+      "breakthrough": "零依赖 heapq 内核 + MT19937 确定性 PRNG，复现相变拐点并量化治理收益",
+      "new_pain": "单层协议证明与单层排队仿真脱节，难以联动验证跨区路由、AI 集群与发布门禁",
+      "paper": "des_queue .. adaptive_limit (6 DES)"
+    },
+    {
+      "era": "阶段三 · VER-14..16",
+      "title": "跨层验证落地（2 套 TLA+ + 4 个 DES/DST）",
+      "tone": "purple",
+      "problem": "Cell 切流双写叠加热点爆炸、万卡 ETTR/PD 抢占、以及上线后规约漂移旁路",
+      "breakthrough": "CellRouting + Shuffle Sharding 联验，AI 训推双 DES，CIWorkflow + 200 种子 DST 闭环",
+      "new_pain": "需按缺陷类别精准匹配方法投入，避免用重型工具验证低风险逻辑或漏检核心环路",
+      "paper": "CellRouting / CIWorkflow + 4 DES/DST"
+    },
+    {
+      "era": "索引收官 · VER-17",
+      "title": "全景速查、选型决策树与十六卷互链地图",
+      "tone": "green",
+      "problem": "读者在评审与排障现场需要按症状秒级反查对应规约、相变公式与工程落地章节",
+      "breakthrough": "收束 9 套 TLA+、10 个 DES 实跑总表、四层方法选型树与 12 正传 × 4 编外互链网",
+      "new_pain": "模型与仿真均须锚定真实故障注入边界，配合持续 CI 门禁而非一次性静态报告",
+      "paper": "run_tlc.py --verify & sim.py --verify-all"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "双轴验证铁律",
+      "text": "状态机看 Safety（绝不能发生坏事），DES 看 Dynamics（过载相变后能否自愈），两者经由 DST 与 CI 门禁钉在同一代码主干上。",
+      "tone": "amber"
+    }
+  ],
+  "note": "全书 16 篇正文 + 1 篇总索引共 102 张手绘 SVG、9 套双配置 TLA+（18 .cfg）与 10 个 DES 仿真器，全部可在本机零商业软件复现。"
+}

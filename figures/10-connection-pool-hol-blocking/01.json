@@ -1,0 +1,124 @@
+{
+  "type": "spacetime",
+  "title": "3 跳连接池耗尽与队头阻塞：慢查询如何让僵尸请求吞噬整条调用链",
+  "subtitle": "入口 200 req/s、端到端 Deadline 200ms；t=10..32s C 跳降速至 115ms（容量 173.9 req/s），无传播时 B 池与等待队列全被过期请求填满",
+  "width": 1160,
+  "lane_height": 118,
+  "nodes": [
+    {
+      "id": "hop_a",
+      "label": "A 跳 · 网关入口",
+      "role": "200 req/s · 6ms · DL=200ms",
+      "tone": "blue",
+      "icon": "clock"
+    },
+    {
+      "id": "hop_b",
+      "label": "B 跳 · 聚合服务与连接池",
+      "role": "20 连接槽 · FIFO 队列 600",
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "hop_c",
+      "label": "C 跳 · 下游存储引擎",
+      "role": "20 槽 · 正常 10ms / 慢 115ms",
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "hop_c",
+      "t": 2.4,
+      "label": "t=10s C 跳退化至 115ms",
+      "tone": "red",
+      "pos": "below"
+    },
+    {
+      "node": "hop_b",
+      "t": 3.8,
+      "label": "20 池槽占满，b_wait 冲向 600",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "hop_a",
+      "t": 5.8,
+      "label": "200ms 到点放弃等待",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "hop_c",
+      "t": 8.6,
+      "label": "t=32s 恢复却排空 726 僵尸",
+      "tone": "purple",
+      "pos": "below"
+    }
+  ],
+  "messages": [
+    {
+      "from": "hop_a",
+      "to": "hop_b",
+      "t1": 0.4,
+      "t2": 1.0,
+      "label": "健康期转发 (共 ~24ms)",
+      "tone": "green",
+      "label_pos": 0.5
+    },
+    {
+      "from": "hop_b",
+      "to": "hop_c",
+      "t1": 1.0,
+      "t2": 1.6,
+      "label": "C=10ms 快速归还连接",
+      "tone": "green",
+      "label_pos": 0.5
+    },
+    {
+      "from": "hop_a",
+      "to": "hop_b",
+      "t1": 2.6,
+      "t2": 3.3,
+      "label": "持续涌入 200 req/s",
+      "tone": "amber",
+      "label_pos": 0.45
+    },
+    {
+      "from": "hop_b",
+      "to": "hop_c",
+      "t1": 5.2,
+      "t2": 6.2,
+      "label": "FIFO 等 >3s 后发往 C",
+      "tone": "red",
+      "label_pos": 0.55
+    },
+    {
+      "from": "hop_c",
+      "to": "hop_a",
+      "t1": 7.0,
+      "t2": 8.4,
+      "label": "耗时 3.5s 返还僵尸响应（早已超时）",
+      "style": "drop",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "hop_c",
+      "t": 3.1,
+      "text": "连接池反压上涌：C 慢查询把连接持有时间拉长至 123ms，20 槽上限仅能撑住 162.6–173.9 req/s",
+      "tone": "amber",
+      "side": "bottom"
+    },
+    {
+      "node": "hop_c",
+      "t": 7.8,
+      "text": "队头阻塞死循环：FIFO 队首全是已超时数秒的旧请求，故障窗 Goodput 跌至 0.0 req/s",
+      "tone": "red",
+      "side": "bottom"
+    }
+  ],
+  "note": "对应 tools/sim.py conn_pool 无 Deadline 传播路径（seed=42）：18s 稳态故障窗内 C 跳 100% 算力都在处理已超时僵尸请求，全周期累计浪费 4,160 次执行。"
+}

@@ -1,0 +1,127 @@
+{
+  "type": "state_machine",
+  "title": "ConfigRollout.tla 的四阶段发布控制面状态机：8 个动作如何驱动 7 个状态变量",
+  "subtitle": "对照 labs/tla/ConfigRollout.tla（L56–L148）：EnableCanaryGate 开关决定 PushFleetCell 能否跳过金丝雀批准",
+  "width": 1120,
+  "row_height": 176,
+  "states": [
+    {
+      "id": "idle",
+      "label": "Idle 空闲态",
+      "sub": "全网 Healthy\n等待下一单调版本",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "staged",
+      "label": "Staged 暂存态",
+      "sub": "targetVer'=v+1\ncanaryPassed=FALSE",
+      "row": 0,
+      "col": 1,
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "rolling",
+      "label": "Rolling 推送态",
+      "sub": "先推 canary 再审\n门禁锁死 Fleet 推送",
+      "row": 0,
+      "col": 2,
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "approved",
+      "label": "CanaryPassed",
+      "sub": "canaryPassed=TRUE\nlastGoodVer'=targetVer",
+      "row": 1,
+      "col": 2,
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "halted",
+      "label": "Halted 熔断态",
+      "sub": "canary=Crashed\n停止推进并回滚",
+      "row": 1,
+      "col": 1,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "rolledback",
+      "label": "Recovered 自愈",
+      "sub": "cellVer=lastGoodVer\n恢复全网 Healthy",
+      "row": 1,
+      "col": 0,
+      "tone": "teal",
+      "icon": "server"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "idle",
+      "to": "staged",
+      "label": "PublishConfig(k)",
+      "tone": "amber"
+    },
+    {
+      "from": "staged",
+      "to": "rolling",
+      "label": "StartRollout",
+      "tone": "blue"
+    },
+    {
+      "from": "rolling",
+      "to": "rolling",
+      "label": "PushCanary / Buggy PushFleetCell",
+      "tone": "purple"
+    },
+    {
+      "from": "rolling",
+      "to": "approved",
+      "label": "ApproveCanary",
+      "tone": "green"
+    },
+    {
+      "from": "approved",
+      "to": "approved",
+      "label": "PushFleetCell(c) x3",
+      "tone": "green"
+    },
+    {
+      "from": "approved",
+      "to": "idle",
+      "label": "FinishWave (全网升级)",
+      "tone": "green",
+      "curve": 55
+    },
+    {
+      "from": "rolling",
+      "to": "halted",
+      "label": "HaltOnCanaryFail",
+      "tone": "red"
+    },
+    {
+      "from": "halted",
+      "to": "rolledback",
+      "label": "RollbackCell(c)",
+      "tone": "teal"
+    },
+    {
+      "from": "rolledback",
+      "to": "idle",
+      "label": "FinishWave (保留单调号)",
+      "tone": "slate"
+    }
+  ],
+  "guards_title": "核心安全不变量与金丝雀硬门禁（ConfigRollout.tla）",
+  "guards": [
+    "NoGlobalOutage：Cardinality(HealthyCells) >= 3（4 个 Cell 中始终保持严格多数派健康，爆炸半径封顶在 1 个金丝雀 Cell）",
+    "EnableCanaryGate => canaryPassed：Fixed 模式下所有 FleetCells 在金丝雀通过健康核验前物理不可达",
+    "版本号严格单调：RollbackCell 将崩溃节点内容退回 lastGoodVer，但绝不回退全局 targetVer，下一修复波次递增为 targetVer + 1"
+  ],
+  "note": "注：规约中 rolloutPhase 仅取 Idle / Staged / Rolling / Halted 四值；图中将 Rolling 内 canaryPassed=TRUE 与 Halted 内回滚完成态展开以便清晰展示两条闭合路径。"
+}

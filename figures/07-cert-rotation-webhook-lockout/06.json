@@ -1,0 +1,63 @@
+{
+  "type": "decision_tree",
+  "title": "短周期 CA 轮换与准入 Webhook 防自锁架构决策树：从双根重叠到进程内 CEL",
+  "subtitle": "按依赖破环优先级收敛设计：先消灭外部环路，再为剩余 Webhook 固化双根窗口与豁免逃生门",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "该准入校验逻辑能否完全用\nK8s 原生 CEL 表达式实现？",
+      "tone": "amber"
+    },
+    {
+      "id": "c_cel",
+      "kind": "choice",
+      "label": "迁移至 ValidatingAdmissionPolicy",
+      "detail": "策略在 kube-apiserver 进程内直接求值，彻底消除外部 Webhook TLS 证书依赖与 Pod 重载自锁环路。",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "外部 Webhook 能否拦截\n系统/证书/网络命名空间写操作？",
+      "tone": "amber"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "CA 轮换管线是否强制执行\n双根重叠窗与全量就绪门禁？",
+      "tone": "amber"
+    },
+    {
+      "id": "a_lock",
+      "kind": "anti_pattern",
+      "label": "反模式：核心空间无豁免 + Fail",
+      "detail": "Webhook 重启（webhookUp=FALSE）或单根失步瞬间拦截 cert-manager/kube-system，触发不可自愈死锁。",
+      "tone": "red"
+    },
+    {
+      "id": "c_fixed",
+      "kind": "choice",
+      "label": "双根重叠窗 + 逃生门 + 带外应急",
+      "detail": "激活 {oldCA,nextCA} 并集→全量校验 ReadyToPrune→裁剪旧根；豁免系统命名空间并保留离线 Break-Glass 通道。",
+      "tone": "teal"
+    },
+    {
+      "id": "a_single",
+      "kind": "anti_pattern",
+      "label": "反模式：单根原地覆盖 trustBundle",
+      "detail": "等价于 CertRotationLockBuggy.cfg：Stage/Activate 直接以 {nextCA} 覆盖旧根，5 步内击穿全集群认证。",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {"from": "q1", "to": "c_cel", "label": "能（无外部查表）", "tone": "green"},
+    {"from": "q1", "to": "q2", "label": "不能（需外部 Webhook）", "tone": "blue"},
+    {"from": "q2", "to": "a_lock", "label": "能且 failurePolicy=Fail", "tone": "red"},
+    {"from": "q2", "to": "q3", "label": "已显式豁免核心空间", "tone": "green"},
+    {"from": "q3", "to": "c_fixed", "label": "是（先并集后裁剪）", "tone": "teal"},
+    {"from": "q3", "to": "a_single", "label": "否（单根直接替换）", "tone": "red"}
+  ],
+  "note": "对应 CertRotationLock.tla：双根重叠窗守住 ClientsCanAuth，系统命名空间豁免守住 Webhook 重载窗内的 CanSelfHeal，两者缺一不可。"
+}

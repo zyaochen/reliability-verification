@@ -1,0 +1,71 @@
+{
+  "type": "decision_tree",
+  "title": "在线数据迁移防丢数与防回退架构决策树：何时用版本 CAS、何时改走 CDC",
+  "subtitle": "把 DualWriteMigration.tla 揭示的并发风险转化为可执行的技术选型与切读门禁路径",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "源库是否支持稳定可消费的\n有序变更日志（Binlog / WAL / Stream）？",
+      "tone": "amber"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "新旧库 Schema 与数据模型\n能否由流式管道直接映射转换？",
+      "tone": "amber"
+    },
+    {
+      "id": "c_cdc",
+      "kind": "recommend",
+      "label": "首选：CDC 单一日志流 + 水位线回填",
+      "detail": "由 Debezium / Vitess VReplication 按单调 LSN/GTID 统一排序，从架构上消灭应用双写分支，切读前跑全量对账。",
+      "tone": "green"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "每条记录能否在 OldDB 维护\n严格单调版本号并在 NewDB 原子 CAS？",
+      "tone": "amber"
+    },
+    {
+      "id": "c_cas",
+      "kind": "recommend",
+      "label": "双写 + 回填 + NewDB 单调版本 CAS",
+      "detail": "对照 DualWriteMigrationFixed.cfg：双写与回填统一执行 ver < incoming 条件写，硬删改墓碑，切读前影子读比对零差异。",
+      "tone": "blue"
+    },
+    {
+      "id": "q4",
+      "kind": "question",
+      "label": "业务能否接受按租户/分片\n短暂冻结写入（秒级停写窗口）？",
+      "tone": "amber"
+    },
+    {
+      "id": "c_freeze",
+      "kind": "recommend",
+      "label": "分片级短促停写 + 排空切主",
+      "detail": "单分片暂停写入、排空在途队列与增量日志并核验校验和后立即切读切写，把停顿半径压在单分片秒级。",
+      "tone": "purple"
+    },
+    {
+      "id": "a_naive",
+      "kind": "antipattern",
+      "label": "反模式：无版本号盲双写 + 盲回填",
+      "detail": "等价于 DualWriteMigrationBuggy.cfg，TLC 仅需 5 步即可构造回填覆写双写的数据时光倒流，严禁用于核心状态库。",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {"from": "q1", "to": "q2", "label": "支持 CDC 日志", "tone": "green"},
+    {"from": "q1", "to": "q3", "label": "无可用 CDC", "tone": "amber"},
+    {"from": "q2", "to": "c_cdc", "label": "可流式映射", "tone": "green"},
+    {"from": "q2", "to": "q3", "label": "强业务逻辑耦合", "tone": "blue"},
+    {"from": "q3", "to": "c_cas", "label": "支持版本 CAS", "tone": "blue"},
+    {"from": "q3", "to": "q4", "label": "无法改表/无 CAS", "tone": "purple"},
+    {"from": "q4", "to": "c_freeze", "label": "可接受分片短停", "tone": "purple"},
+    {"from": "q4", "to": "a_naive", "label": "拒绝停写且盲双写", "tone": "red"}
+  ],
+  "note": "无论选择 CDC 还是版本 CAS，切读前都必须满足类似 CutoverRead 的排空门禁与持续影子读校验，缺一不可。"
+}

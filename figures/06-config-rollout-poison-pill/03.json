@@ -1,0 +1,121 @@
+{
+  "type": "spacetime",
+  "title": "TLC 实跑 5 步最短反例：EnableCanaryGate = FALSE 下毒丸抢跑击穿 NoGlobalOutage",
+  "subtitle": "逐状态复原 ConfigRolloutBuggy.cfg 反例 Trace（generated=28, distinct=22, depth=5, returncode=12）",
+  "width": 1180,
+  "lane_height": 108,
+  "nodes": [
+    {
+      "id": "ctrl",
+      "label": "ControlPlane",
+      "role": "发布编排控制面",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "canary",
+      "label": "Canary Cell",
+      "role": "金丝雀试验区",
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "cell_a",
+      "label": "Fleet cell_a",
+      "role": "生产单元 A",
+      "tone": "red",
+      "icon": "server"
+    },
+    {
+      "id": "others",
+      "label": "cell_b & cell_c",
+      "role": "其余生产单元",
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "ctrl",
+      "t": 0.4,
+      "label": "S1 Init (v1, Idle)",
+      "tone": "slate",
+      "pos": "above"
+    },
+    {
+      "node": "ctrl",
+      "t": 2.1,
+      "label": "S2 PublishConfig(\"Poison\")",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "ctrl",
+      "t": 4.0,
+      "label": "S3 StartRollout (Rolling)",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "canary",
+      "t": 6.1,
+      "kind": "crash",
+      "label": "v2 Crashed (Healthy=3)",
+      "tone": "amber",
+      "pos": "below"
+    },
+    {
+      "node": "cell_a",
+      "t": 8.6,
+      "kind": "crash",
+      "label": "v2 Crashed (Healthy=2 < 3)",
+      "tone": "red",
+      "pos": "below"
+    },
+    {
+      "node": "others",
+      "t": 8.6,
+      "label": "仍运行 v1 Healthy",
+      "tone": "green",
+      "pos": "above"
+    }
+  ],
+  "messages": [
+    {
+      "from": "ctrl",
+      "to": "canary",
+      "t1": 5.0,
+      "t2": 6.0,
+      "label": "S4 PushCanary (v2 Poison)",
+      "tone": "amber",
+      "mono": true
+    },
+    {
+      "from": "ctrl",
+      "to": "cell_a",
+      "t1": 7.2,
+      "t2": 8.5,
+      "label": "S5 PushFleetCell(\"cell_a\")",
+      "tone": "red",
+      "style": "dashed",
+      "mono": true
+    }
+  ],
+  "callouts": [
+    {
+      "node": "canary",
+      "t": 6.1,
+      "text": "S4 后 canary 已崩溃且 canaryPassed=FALSE，此时 HaltOnCanaryFail 已使能，但尚未执行。",
+      "side": "top",
+      "tone": "amber"
+    },
+    {
+      "node": "cell_a",
+      "t": 8.6,
+      "text": "S5 致命竞态：EnableCanaryGate=FALSE 令 PushFleetCell 守卫恒为真，毒丸抢在熔断前冲入 cell_a，健康单元骤降至 2/4。",
+      "side": "bottom",
+      "tone": "red"
+    }
+  ],
+  "note": "全部 5 个状态与动作名逐字取自 tla_verified.json 中 ConfigRollout.tla + ConfigRolloutBuggy.cfg 的真实 TLC 输出。"
+}

@@ -1,0 +1,129 @@
+{
+  "type": "spacetime",
+  "title": "TLC 实跑 5 步最短反例：单根覆盖激活瞬间击穿 ClientsCanAuth 与 CanSelfHeal",
+  "subtitle": "逐状态复原 CertRotationLockBuggy.cfg 反例 Trace（generated=6, distinct=5, depth=5, returncode=12）",
+  "width": 1180,
+  "lane_height": 108,
+  "nodes": [
+    {
+      "id": "pki",
+      "label": "Operator / PKI",
+      "role": "activeCA / nextCA",
+      "tone": "blue",
+      "icon": "clock"
+    },
+    {
+      "id": "cm",
+      "label": "ConfigMap",
+      "role": "stagedBundle",
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "api",
+      "label": "API Server",
+      "role": "trustBundle 校验",
+      "tone": "red",
+      "icon": "crown"
+    },
+    {
+      "id": "wh",
+      "label": "Webhook + 4 负载",
+      "role": "webhookCA / workloadCA",
+      "tone": "purple",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "pki",
+      "t": 0.4,
+      "label": "S1 Init: CA=1, Steady",
+      "tone": "slate",
+      "pos": "above"
+    },
+    {
+      "node": "pki",
+      "t": 2.3,
+      "label": "S2 StartRotation (next=2)",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "pki",
+      "t": 4.4,
+      "label": "S3 GenerateNewCA {1,2}",
+      "tone": "blue",
+      "pos": "below"
+    },
+    {
+      "node": "cm",
+      "t": 6.6,
+      "label": "S4 stagedBundle={2}",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "api",
+      "t": 8.8,
+      "kind": "crash",
+      "label": "S5 trustBundle={2} 违背",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "wh",
+      "t": 8.8,
+      "kind": "crash",
+      "label": "全员仍持 CA=1 ∉ {2}",
+      "tone": "red",
+      "pos": "below"
+    }
+  ],
+  "messages": [
+    {
+      "from": "pki",
+      "to": "cm",
+      "t1": 5.3,
+      "t2": 6.4,
+      "label": "S4 StageTrustBundle (覆盖)",
+      "tone": "amber",
+      "mono": true
+    },
+    {
+      "from": "cm",
+      "to": "api",
+      "t1": 7.3,
+      "t2": 8.5,
+      "label": "S5 ActivateTrustBundle",
+      "tone": "red",
+      "mono": true
+    },
+    {
+      "from": "wh",
+      "to": "api",
+      "t1": 9.3,
+      "t2": 10.4,
+      "label": "cert_mgr 续签写请求被拒",
+      "tone": "red",
+      "style": "drop"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "cm",
+      "t": 6.6,
+      "text": "S4 埋雷点：EnableDualRootEscape=FALSE 使 StageTrustBundle 直接令 stagedBundle'={2} 丢弃旧根 1，此时 trustBundle 仍为 {1}，不变量暂未报错。",
+      "side": "bottom",
+      "tone": "amber"
+    },
+    {
+      "node": "api",
+      "t": 8.8,
+      "text": "S5 双重崩塌：ActivateTrustBundle 生效后 trustBundle={2}，而 webhookCA=1 且 4 个 workloadCA 全为 1、systemExempt=FALSE，ClientsCanAuth 与 CanSelfHeal 同时归零。",
+      "side": "bottom",
+      "tone": "red"
+    }
+  ],
+  "note": "全部 5 个状态名与变量值逐字取自 tla_verified.json 中 CertRotationLock.tla + CertRotationLockBuggy.cfg 的真实 TLC 实跑输出。"
+}

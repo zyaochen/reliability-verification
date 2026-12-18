@@ -1,0 +1,75 @@
+{
+  "type": "log_tape",
+  "title": "同一心跳抖动场景下 Buggy 与 Fixed 的状态纸带对照：本地越权升主与仲裁任期切主",
+  "subtitle": "追踪心跳延迟后协调器租约（coordEpoch/leaseOwner）与集群服务集（serving）的演进分叉",
+  "width": 1100,
+  "panels": [
+    {
+      "label": "场景 A · SimpleFailoverBuggy.cfg（UseQuorumEpoch = FALSE）：S5 无门禁直接升主，双主并存",
+      "replicas": [
+        {
+          "label": "Coordinator",
+          "role": "coordEpoch / owner",
+          "tone": "amber",
+          "icon": "clock",
+          "entries": [
+            {"idx": "S1", "term": 1, "cmd": "owner=n1", "state": "committed"},
+            {"idx": "S2", "term": 1, "cmd": "owner=n1", "state": "committed"},
+            {"idx": "S3", "term": 1, "cmd": "owner=n1", "state": "committed"},
+            {"idx": "S4", "term": 1, "cmd": "owner=n1", "state": "committed"},
+            {"idx": "S5", "term": 1, "cmd": "owner=n1", "state": "ghost"}
+          ]
+        },
+        {
+          "label": "Serving Set",
+          "role": "活跃主写节点集合",
+          "tone": "red",
+          "icon": "server",
+          "entries": [
+            {"idx": "S1", "term": 1, "cmd": "{n1}", "state": "committed"},
+            {"idx": "S2", "term": 1, "cmd": "{n1} hb=T", "state": "uncommitted"},
+            {"idx": "S3", "term": 1, "cmd": "{n1} susp", "state": "uncommitted"},
+            {"idx": "S4", "term": 1, "cmd": "{n1} cand", "state": "uncommitted"},
+            {"idx": "S5", "term": 1, "cmd": "{n1,n2} 2>1", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "S5 处 n2 绕过协调器直接将 serving[n2] 置为 TRUE，与未退位的 n1 形成双主脑裂（39 生成状态 / 20 唯一状态 / 深度 5）"
+    },
+    {
+      "label": "场景 B · SimpleFailoverFixed.cfg（UseQuorumEpoch = TRUE）：旧主先退位、协调器升任期后再升主",
+      "replicas": [
+        {
+          "label": "Coordinator",
+          "role": "coordEpoch / owner",
+          "tone": "green",
+          "icon": "clock",
+          "entries": [
+            {"idx": "S1", "term": 1, "cmd": "owner=n1", "state": "committed"},
+            {"idx": "S2-4", "term": 1, "cmd": "owner=n1", "state": "committed"},
+            {"idx": "Gate", "term": 1, "cmd": "拦截升主", "state": "empty"},
+            {"idx": "Exp", "term": 1, "cmd": "owner=none", "state": "ghost"},
+            {"idx": "Grant", "term": 2, "cmd": "owner=n2", "state": "committed"},
+            {"idx": "Prom", "term": 2, "cmd": "owner=n2", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Serving Set",
+          "role": "活跃主写节点集合",
+          "tone": "green",
+          "icon": "server",
+          "entries": [
+            {"idx": "S1", "term": 1, "cmd": "{n1}", "state": "committed"},
+            {"idx": "S2-4", "term": 1, "cmd": "{n1} cand", "state": "uncommitted"},
+            {"idx": "Gate", "term": 1, "cmd": "{n1} 阻断", "state": "committed"},
+            {"idx": "Exp", "term": 1, "cmd": "{} 已退位", "state": "empty"},
+            {"idx": "Grant", "term": 2, "cmd": "{} 获新租", "state": "uncommitted"},
+            {"idx": "Prom", "term": 2, "cmd": "{n2} 合法", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "开启 UseQuorumEpoch=TRUE 后，n2 在旧主租约收回前被守卫阻塞；TLC 穷举 1435 生成状态 / 404 唯一状态（深度 16）全部 PASS"
+    }
+  ],
+  "note": "场景 B 的安全路径展示了合法切主的必然顺序：先经 LeaseExpire/VoluntaryStepDown 清空旧主服务集至空集，再由 GrantEpochLease 推进 coordEpoch 至 2，最后 PromoteLeader 切换至 {n2}。"
+}

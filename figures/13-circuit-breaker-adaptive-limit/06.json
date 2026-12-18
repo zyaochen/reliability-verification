@@ -1,0 +1,96 @@
+{
+  "type": "decision_tree",
+  "title": "生产级过载防线选型树：熔断器、自适应并发限制与 CoDel/LIFO 的分工边界",
+  "subtitle": "按故障形态与延迟特征组合正交防线，避免拿二值熔断器去扛部分降级，也避免裸奔 Vegas 遭遇基线漂移",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "root",
+      "kind": "question",
+      "label": "下游故障属于完全不可用还是部分降级？",
+      "detail": "先区分 Blackout（100% 报错/断连）与 Brownout（容量收缩但仍有有效产能）",
+      "tone": "blue"
+    },
+    {
+      "id": "blackout",
+      "kind": "recommend",
+      "label": "异常摘除 + 熔断器（含慢启动恢复）",
+      "detail": "单节点故障用 Outlier Detection 设 max_ejection_percent 上限；整簇失联用熔断快速失败，恢复配指数慢启动",
+      "tone": "teal"
+    },
+    {
+      "id": "q_hetero",
+      "kind": "question",
+      "label": "接口延迟是否高度异构或存在长尾混跑？",
+      "detail": "检查同一并发桶内是否混杂 5ms 读请求与 600ms 重查询（会拉坏 minRTT 估测）",
+      "tone": "blue"
+    },
+    {
+      "id": "split_bucket",
+      "kind": "antipattern",
+      "label": "反模式：全局共享一把 Vegas 并发锁",
+      "detail": "慢接口抬高 P50 错杀快接口；必须按端点/成本分舱壁（Bulkhead）并独立估测 minRTT",
+      "tone": "red"
+    },
+    {
+      "id": "q_drift",
+      "kind": "question",
+      "label": "是否可能遭遇长时持续过载或基线变化？",
+      "detail": "持续排队会让样本最小 RTT 缓慢吃进队列延迟，导致 Vegas 并发上限正反馈漂移",
+      "tone": "blue"
+    },
+    {
+      "id": "vegas_envoy",
+      "kind": "recommend",
+      "label": "Vegas / Gradient2 + 周期 minRTT 重采窗",
+      "detail": "如 Envoy min_rtt_calc_params 定期短时限流清队重测无排队基线，叠加服务端 CoDel/LIFO 按优先级弃载",
+      "tone": "green"
+    },
+    {
+      "id": "vegas_basic",
+      "kind": "recommend",
+      "label": "标准 Vegas / AIMD + 客户端重试预算",
+      "detail": "收紧队列目标带 [α, β] 保证队列偶发排空锚定 minRTT，前端严控 10% 重试预算防反压放大",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "root",
+      "to": "blackout",
+      "label": "完全断联 / 单机坏死",
+      "tone": "teal"
+    },
+    {
+      "from": "root",
+      "to": "q_hetero",
+      "label": "容量腰斩 / 慢查询降级",
+      "tone": "blue"
+    },
+    {
+      "from": "q_hetero",
+      "to": "split_bucket",
+      "label": "多级耗时混用单桶",
+      "tone": "red"
+    },
+    {
+      "from": "q_hetero",
+      "to": "q_drift",
+      "label": "已按端点/优先级分桶",
+      "tone": "green"
+    },
+    {
+      "from": "q_drift",
+      "to": "vegas_envoy",
+      "label": "会持续过载或慢漂移",
+      "tone": "green"
+    },
+    {
+      "from": "q_drift",
+      "to": "vegas_basic",
+      "label": "短时突发与常规降级",
+      "tone": "blue"
+    }
+  ],
+  "note": "最优生产形态是多层正交协作：入口按优先级 CoDel/LIFO 弃载 + 服务端 Vegas/Gradient2 自适应并发限制 + 局部节点异常摘除 + 熔断兜底全断。"
+}

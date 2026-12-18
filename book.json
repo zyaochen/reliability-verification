@@ -1,0 +1,20 @@
+{
+  "title": "可靠性形式化验证与故障仿真",
+  "repo": "reliability-verification",
+  "github_user": "zyaochen",
+  "author": "陈子瑶",
+  "description": "以 TLA+ 双配置反例与纯标准库离散事件仿真把 SRE 架构可靠性推进到机器可证明（SRE 编外体系）",
+  "prefix": "VER",
+  "stages": [
+    "形式化状态机",
+    "离散事件仿真",
+    "跨层验证落地"
+  ],
+  "min_chars": 20000,
+  "max_chars": 44000,
+  "min_figs": 6,
+  "min_refs": 12,
+  "min_runbook_items": 0,
+  "max_inline_bold": 4,
+  "max_contrast": 2
+}

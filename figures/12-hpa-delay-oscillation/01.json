@@ -1,0 +1,163 @@
+{
+  "type": "spacetime",
+  "title": "30s 指标滞后叠加 45s 冷启动：激进 HPA 如何从过冲一路反相跌穿",
+  "subtitle": "对照 tools/sim.py hpa_oscillation (seed=42) 真实轨迹：t=60s 流量 3.2x 阶跃后，双时延在 t=105..255s 制造完整锯齿周期",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "traffic",
+      "label": "入口业务流量",
+      "role": "100 → 320 req/s",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "metrics",
+      "label": "指标采集管线",
+      "role": "30s 滞后 + 15s 窗",
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "hpa",
+      "label": "激进 HPA 控制器",
+      "role": "15s 评估 / 无稳定窗",
+      "tone": "red",
+      "icon": "crown"
+    },
+    {
+      "id": "pods",
+      "label": "就绪 Pod 集群",
+      "role": "45s 冷启动 / 40 rps",
+      "tone": "teal",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "traffic",
+      "t": 1.0,
+      "label": "t=60s 阶跃 320 req/s",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "metrics",
+      "t": 1.0,
+      "t2": 3.0,
+      "kind": "gc_pause",
+      "label": "30s 采集与抓取盲区",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "pods",
+      "t": 3.2,
+      "t2": 5.3,
+      "kind": "gc_pause",
+      "label": "45s 冷启动黑箱 (未计入)",
+      "tone": "purple",
+      "pos": "below"
+    },
+    {
+      "node": "pods",
+      "t": 5.5,
+      "label": "t=150s 仅 12 就绪",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "pods",
+      "t": 7.0,
+      "label": "t=195s 冲顶 30 pods",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "pods",
+      "t": 9.4,
+      "kind": "crash",
+      "label": "t=255s 跌穿至 3 pods",
+      "tone": "red",
+      "pos": "below"
+    }
+  ],
+  "messages": [
+    {
+      "from": "traffic",
+      "to": "metrics",
+      "t1": 1.2,
+      "t2": 3.0,
+      "label": "t=60..90s 实际利用率 200%",
+      "tone": "amber",
+      "style": "dashed"
+    },
+    {
+      "from": "metrics",
+      "to": "hpa",
+      "t1": 3.1,
+      "t2": 3.3,
+      "label": "t=105s 首报 obs=2.01",
+      "tone": "red",
+      "label_pos": 0.45
+    },
+    {
+      "from": "hpa",
+      "to": "pods",
+      "t1": 3.4,
+      "t2": 4.7,
+      "label": "105/120/135s 连发 3×(+8)",
+      "tone": "red",
+      "label_pos": 0.55
+    },
+    {
+      "from": "hpa",
+      "to": "pods",
+      "t1": 5.6,
+      "t2": 6.6,
+      "label": "150/165s 用旧指标×新基数再扩",
+      "tone": "red",
+      "label_pos": 0.5
+    },
+    {
+      "from": "metrics",
+      "to": "hpa",
+      "t1": 7.5,
+      "t2": 7.9,
+      "label": "t=210..240s 报低载 0.27",
+      "tone": "blue",
+      "label_pos": 0.5
+    },
+    {
+      "from": "hpa",
+      "to": "pods",
+      "t1": 8.0,
+      "t2": 9.3,
+      "label": "瞬时斩杀 30→23→11→5→3",
+      "tone": "red",
+      "label_pos": 0.5
+    }
+  ],
+  "callouts": [
+    {
+      "node": "hpa",
+      "t": 4.0,
+      "text": "看不见 24 个在途 Pod，每 15s 重复下扩容单，把总需求滚到 30 顶格。",
+      "tone": "amber"
+    },
+    {
+      "node": "pods",
+      "t": 6.8,
+      "text": "新 Pod 就绪后把真实利用率拉低，但 30s 后的滞后低载又反手触发恐慌缩容。",
+      "tone": "red"
+    },
+    {
+      "node": "pods",
+      "t": 9.2,
+      "text": "t=255s 缩到 3 Pod 时流量仍是 320 req/s，二次过载随即引爆第二轮锯齿。",
+      "tone": "blue"
+    }
+  ],
+  "note": "全部时间戳与副本数严格来自 tools/sim.py hpa_oscillation (seed=42) 实跑轨迹：t=105/120/135s 连续误扩，t=195s 冲顶 30 pods，t=255s 跌穿至 3 pods，理想稳态为 12 pods。"
+}

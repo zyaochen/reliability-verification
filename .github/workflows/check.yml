@@ -1,0 +1,45 @@
+# Book rules (tools/check_book.py), deterministic hand-drawn SVGs (tools/sketch_svg.py),
+# discrete-event simulations (tools/sim.py), TLA+/TLC dual-config proofs (labs/tla/),
+# ruff lint/format, and unit tests.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.17.6
+      - run: ruff check tools docs-site labs/tla && ruff format --check tools docs-site labs/tla
+      - run: python -m unittest discover -s tools
+      - run: python tools/sketch_svg.py --check
+      - run: python tools/sim.py --verify-all
+      - run: python tools/check_book.py --all
+
+  tla-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/tla
+          key: tla2tools-v1.8.0
+      - run: python -m unittest discover -s labs/tla -v
+      - run: python labs/tla/run_tlc.py --verify

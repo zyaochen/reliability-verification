@@ -1,0 +1,120 @@
+{
+  "type": "state_machine",
+  "title": "HPA 控制环离散状态机：从激进盲扩到四重阻尼稳态收敛",
+  "subtitle": "对比 tools/sim.py hpa_oscillation 两条决策支路：滞后基数对齐、在途副本追踪、死区滤波与 180s 缩容稳定窗",
+  "width": 1100,
+  "row_height": 162,
+  "states": [
+    {
+      "id": "obs",
+      "label": "1. 滞后观测",
+      "sub": "读取 30s 前 15s 窗口\nobs_util 与 obs_pods",
+      "row": 0,
+      "col": 0,
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "est",
+      "label": "2. 同历元需求估算",
+      "sub": "est = ceil(obs_pods × obs_util / 0.70)\n计入 planned = ready + starting",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "deadband",
+      "label": "3. ±10% 死区滤波",
+      "sub": "|est - planned| <= max(1, 0.1×planned)\n抑制 ±4% 业务抖动误触发",
+      "row": 0,
+      "col": 2,
+      "tone": "teal"
+    },
+    {
+      "id": "scaleup",
+      "label": "4a. 限速平滑扩容",
+      "sub": "delta = min(4, rec - planned)\nstarting += delta，45s 后就绪",
+      "row": 1,
+      "col": 0,
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "hold",
+      "label": "4b. 稳态保持",
+      "sub": "rec == planned 或窗内仍有高位\n零副本变更 (churn=0)",
+      "row": 1,
+      "col": 1,
+      "tone": "slate"
+    },
+    {
+      "id": "scaledown",
+      "label": "4c. 180s 稳定窗缩容",
+      "sub": "stable = max(近 180s 推荐)\n仅当 starting==0 且 stable<ready 缩容",
+      "row": 1,
+      "col": 2,
+      "tone": "purple",
+      "icon": "crown"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "obs",
+      "to": "est",
+      "label": "每 15s 同步",
+      "tone": "blue",
+      "curve": 0
+    },
+    {
+      "from": "est",
+      "to": "deadband",
+      "label": "对齐 planned",
+      "tone": "teal",
+      "curve": 0
+    },
+    {
+      "from": "deadband",
+      "to": "scaleup",
+      "label": "rec > planned",
+      "tone": "green",
+      "curve": 28
+    },
+    {
+      "from": "deadband",
+      "to": "hold",
+      "label": "命中死区",
+      "tone": "slate",
+      "curve": 0
+    },
+    {
+      "from": "deadband",
+      "to": "scaledown",
+      "label": "rec <= planned",
+      "tone": "purple",
+      "curve": -16
+    },
+    {
+      "from": "scaleup",
+      "to": "obs",
+      "label": "45s 后 add_ready()",
+      "tone": "amber",
+      "style": "dashed",
+      "curve": 45
+    },
+    {
+      "from": "scaledown",
+      "to": "hold",
+      "label": "max(180s) 拦住过早缩容",
+      "tone": "purple",
+      "style": "dashed",
+      "curve": 32
+    }
+  ],
+  "guards": [
+    "历元对齐不变量：需求估算分子与分母必须同属 t-30s 观测窗口，禁止用旧 obs_util 乘以新 ready_pods",
+    "在途守恒不变量：扩容增量始终扣除 starting_pods，杜绝冷启动 45s 黑箱内的叠加误扩",
+    "非对称阻尼不变量：扩容按 min(4, gap) 分批推进，缩容必须经 180s 滑动最大值滤过且 starting_pods == 0"
+  ],
+  "note": "激进 HPA 同时违背上述三条不变量（用 ready_pods 乘旧 obs_util、忽略 starting_pods、0s 缩容稳定窗），在 30s+45s 双滞后下必然诱发持续极限环振荡。"
+}

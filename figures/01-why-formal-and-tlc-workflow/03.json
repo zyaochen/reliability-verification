@@ -1,0 +1,122 @@
+{
+  "type": "spacetime",
+  "title": "TLC 实跑 5 步最短反例：UseQuorumEpoch = FALSE 下心跳抖动触发双主脑裂",
+  "subtitle": "逐状态复原 SimpleFailoverBuggy.cfg 反例 Trace（generated=39, distinct=20, depth=5, returncode=12）",
+  "width": 1160,
+  "lane_height": 108,
+  "nodes": [
+    {
+      "id": "n1",
+      "label": "Node n1",
+      "role": "原主节点 (epoch=1)",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "coord",
+      "label": "Coordinator",
+      "role": "协调器租约与任期源",
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "n2",
+      "label": "Node n2",
+      "role": "备节点 (触发切主)",
+      "tone": "red",
+      "icon": "server"
+    },
+    {
+      "id": "n3",
+      "label": "Node n3",
+      "role": "旁观备节点",
+      "tone": "slate",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "coord",
+      "t": 0.6,
+      "label": "S1 Init: leaseOwner=n1, epoch=1",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "n1",
+      "t": 0.8,
+      "kind": "commit",
+      "label": "serving[n1]=TRUE",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "n1",
+      "t": 2.7,
+      "t2": 4.1,
+      "kind": "gc_pause",
+      "label": "S2 HeartbeatStall (hbDelayed=T)",
+      "tone": "purple",
+      "pos": "above"
+    },
+    {
+      "node": "n2",
+      "t": 5.3,
+      "label": "S3 DetectTimeout(\"n2\")",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "n2",
+      "t": 7.3,
+      "label": "S4 StartFailover(\"n2\")",
+      "tone": "purple",
+      "pos": "above"
+    },
+    {
+      "node": "n2",
+      "t": 9.3,
+      "kind": "crash",
+      "label": "S5 PromoteLeader(\"n2\") 双主违背",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "n1",
+      "t": 9.3,
+      "kind": "commit",
+      "label": "n1 仍 serving=TRUE",
+      "tone": "red",
+      "pos": "above"
+    }
+  ],
+  "messages": [
+    {
+      "from": "n1",
+      "to": "n2",
+      "t1": 3.0,
+      "t2": 4.7,
+      "label": "心跳通路抖动受阻",
+      "tone": "red",
+      "style": "drop",
+      "label_pos": 0.48
+    }
+  ],
+  "callouts": [
+    {
+      "node": "coord",
+      "t": 5.3,
+      "text": "全程零协调器介入：S1 至 S5 的 coordEpoch 始终为 1，leaseOwner 始终为 n1 且 leaseActive=TRUE，协调器从未收回旧主租约。",
+      "side": "bottom",
+      "tone": "amber"
+    },
+    {
+      "node": "n2",
+      "t": 9.3,
+      "text": "S5 击穿 SingleLeaderSafety：n1 与 n2 的 role 均为 Leader、serving 均为 TRUE，Cardinality({n1, n2}) = 2 > 1，双主同时承接写流量。",
+      "side": "bottom",
+      "tone": "red"
+    }
+  ],
+  "note": "全部 5 个状态名、行号与动作顺序逐字取自 tla_verified.json 中 SimpleFailover.tla + SimpleFailoverBuggy.cfg 的真实 TLC 实跑输出。"
+}

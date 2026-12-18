@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "生产环境重试护栏设计与亚稳态逃逸选型决策树",
+  "subtitle": "从幂等边界、调用深度到线上滞回止血，逐层收口重试放大的正反馈环路",
+  "width": 1080,
+  "nodes": [
+    {
+      "id": "q_idem",
+      "kind": "question",
+      "label": "接口是否具备幂等键或只读语义？",
+      "tone": "amber"
+    },
+    {
+      "id": "no_retry",
+      "kind": "anti_pattern",
+      "label": "禁止自动重试",
+      "detail": "改用状态反查或异步对账，防止重复写与资金错乱",
+      "tone": "red"
+    },
+    {
+      "id": "q_depth",
+      "kind": "question",
+      "label": "调用链深度是否超过 1 跳？",
+      "tone": "amber"
+    },
+    {
+      "id": "single_layer",
+      "kind": "choice",
+      "label": "仅在单层重试 + 透传 Deadline",
+      "detail": "消灭 (1+k)^d 逐跳指数放大，下游只快速失败不叠加重试",
+      "tone": "blue"
+    },
+    {
+      "id": "q_trapped",
+      "kind": "question",
+      "label": "系统是否已陷入故障消失后的滞回锁死？",
+      "tone": "amber"
+    },
+    {
+      "id": "escape",
+      "kind": "choice",
+      "label": "强制入口弃载 + 切断重试 + 排空队列",
+      "detail": "将流量压低至 C/(1+k) 以下并切 LIFO/CoDel，待队列归零再放量",
+      "tone": "purple"
+    },
+    {
+      "id": "guardrail",
+      "kind": "choice",
+      "label": "10% 令牌桶预算 + Full Jitter + 服务端超时取消",
+      "detail": "锁死放大系数 ≤1.10x（覆盖 ρ0≤0.90），结合客户端自适应限流",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q_idem",
+      "to": "no_retry",
+      "label": "否（非幂等写）",
+      "tone": "red"
+    },
+    {
+      "from": "q_idem",
+      "to": "q_depth",
+      "label": "是（幂等/只读）",
+      "tone": "green"
+    },
+    {
+      "from": "q_depth",
+      "to": "single_layer",
+      "label": "是（多层微服务）",
+      "tone": "blue"
+    },
+    {
+      "from": "q_depth",
+      "to": "q_trapped",
+      "label": "否（已收口为单层）",
+      "tone": "green"
+    },
+    {
+      "from": "q_trapped",
+      "to": "escape",
+      "label": "是（已锁死）",
+      "tone": "purple"
+    },
+    {
+      "from": "q_trapped",
+      "to": "guardrail",
+      "label": "否（事前防线）",
+      "tone": "green"
+    }
+  ],
+  "note": "若多层架构无法立刻统一收敛重试层，至少须在每一跳同时配置 10% 重试预算与剩余时间不足即快速失败的 Deadline 护栏。"
+}

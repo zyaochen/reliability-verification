@@ -1,0 +1,124 @@
+{
+  "type": "spacetime",
+  "title": "20 秒慢查询故障消失后，无界重试如何在满队列中自我锁死",
+  "subtitle": "客户端超时 120ms + 无界 3 次重试（5ms 退避）；服务端 10 槽、队列上限 280（满队排空耗时 336ms）",
+  "width": 1080,
+  "lane_height": 116,
+  "nodes": [
+    {
+      "id": "client",
+      "label": "客户端重试器",
+      "role": "500 req/s · 超时 120ms",
+      "tone": "blue",
+      "icon": "clock"
+    },
+    {
+      "id": "queue",
+      "label": "服务端等待队列",
+      "role": "FIFO 上限 280",
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "workers",
+      "label": "10 槽业务执行器",
+      "role": "正常 12ms / 故障 36ms",
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "workers",
+      "t": 2.4,
+      "label": "t=10s 慢查询注入(36ms)",
+      "tone": "red",
+      "pos": "below"
+    },
+    {
+      "node": "queue",
+      "t": 3.8,
+      "label": "队列打满 280",
+      "tone": "red",
+      "pos": "below"
+    },
+    {
+      "node": "workers",
+      "t": 5.8,
+      "label": "t=30s 故障修复(恢复 12ms)",
+      "tone": "green",
+      "pos": "below"
+    },
+    {
+      "node": "queue",
+      "t": 7.0,
+      "label": "仍锁死 280 (Wq=336ms)",
+      "tone": "red",
+      "pos": "above"
+    }
+  ],
+  "messages": [
+    {
+      "from": "client",
+      "to": "workers",
+      "t1": 0.4,
+      "t2": 1.1,
+      "label": "正常请求 (P99≈55ms)",
+      "tone": "green",
+      "label_pos": 0.5
+    },
+    {
+      "from": "client",
+      "to": "queue",
+      "t1": 2.4,
+      "t2": 3.2,
+      "label": "容量跌至 278 req/s 开始堆积",
+      "tone": "amber",
+      "label_pos": 0.42
+    },
+    {
+      "from": "client",
+      "to": "queue",
+      "t1": 4.5,
+      "t2": 5.3,
+      "label": "120ms 超时触发 3 次重试(4x)",
+      "tone": "red",
+      "label_pos": 0.42
+    },
+    {
+      "from": "queue",
+      "to": "workers",
+      "t1": 6.3,
+      "t2": 7.1,
+      "label": "出队已超时仍占槽位",
+      "tone": "amber",
+      "label_pos": 0.55
+    },
+    {
+      "from": "workers",
+      "to": "client",
+      "t1": 8.4,
+      "t2": 9.8,
+      "label": "僵尸响应被丢弃 → 继续 4x 重试",
+      "style": "drop",
+      "tone": "red"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "workers",
+      "t": 3.0,
+      "text": "触发效应：20s 慢查询让队列瞬间填满 280，排空延迟远超 120ms 超时线",
+      "tone": "amber",
+      "side": "bottom"
+    },
+    {
+      "node": "queue",
+      "t": 7.6,
+      "text": "维持效应：t=30s 故障消失后，4×500=2000 req/s 持续压爆 833 req/s 容量，Goodput 永久归零",
+      "tone": "red",
+      "side": "bottom"
+    }
+  ],
+  "note": "对应 tools/sim.py retry_storm 的无界基线路径：即使服务端已恢复 12ms 健康服务时间，满队列 336ms 排队叠加僵尸工作使系统陷入自持亚稳态。"
+}

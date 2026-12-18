@@ -1,0 +1,95 @@
+{
+  "type": "state_machine",
+  "title": "亚稳态重试风暴的四态动力学与 10% 重试预算截断机制",
+  "subtitle": "对照 tools/sim.py retry_storm 的状态转移：同一触发故障下，增益是否跨越 C/λ=1.67 决定走向锁死或自愈",
+  "width": 1120,
+  "row_height": 215,
+  "states": [
+    {
+      "id": "healthy",
+      "label": "健康稳态 Healthy",
+      "sub": "λ=500 req/s · ρ=0.60 · P99≈55ms",
+      "row": 0,
+      "col": 0,
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "fault",
+      "label": "故障触发态 Triggered",
+      "sub": "t=10..30s · S=36ms · C=278 req/s",
+      "row": 0,
+      "col": 1,
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "healing",
+      "label": "预算自愈态 Self-Healing",
+      "sub": "10% 预算限幅 λ_eff≤550 < 833",
+      "row": 1,
+      "col": 0,
+      "tone": "blue",
+      "icon": "clock"
+    },
+    {
+      "id": "metastable",
+      "label": "亚稳态锁死 Metastable",
+      "sub": "无界重试 λ_eff=2000 · P99=495ms",
+      "row": 1,
+      "col": 1,
+      "tone": "red",
+      "icon": "crash"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "healthy",
+      "to": "fault",
+      "label": "t=10s 注入 3x 慢查询",
+      "tone": "amber",
+      "curve": -22
+    },
+    {
+      "from": "fault",
+      "to": "metastable",
+      "label": "无界 3 次重试 → 满队锁死",
+      "tone": "red",
+      "curve": -165
+    },
+    {
+      "from": "metastable",
+      "to": "metastable",
+      "label": "t≥30s 故障消失仍自持 (Gp=0%)",
+      "tone": "red"
+    },
+    {
+      "from": "fault",
+      "to": "healing",
+      "label": "t=30s 恢复 + 10% 预算截断",
+      "tone": "blue",
+      "curve": 18
+    },
+    {
+      "from": "healing",
+      "to": "healthy",
+      "label": "约 3s 排空队列 → Gp=100%",
+      "tone": "green",
+      "curve": -40
+    },
+    {
+      "from": "metastable",
+      "to": "healing",
+      "label": "人工强制弃载至 λ<208 req/s",
+      "tone": "purple",
+      "style": "dashed",
+      "curve": 36
+    }
+  ],
+  "guards": [
+    "自愈必要条件（预算护栏）：(1 + b) · λ_fresh < C_healthy，在 ρ0=0.60 下要求 b < 66.7%，在 ρ0=0.80 下要求 b < 25.0%。",
+    "滞回逃逸条件（无预算急救）：已陷入 k 次无界重试锁死时，必须把入口流量强行压低至 λ_shed < C_healthy / (1 + k) = 208.3 req/s。",
+    "令牌桶封顶不变量：retry_tokens ∈ [0, 20]，每笔新请求仅补充 +0.10 枚令牌，耗尽即快速失败（Fail-Fast），拒绝放大队列。"
+  ],
+  "note": "状态转移参数全部取自 tools/sim.py retry_storm（servers=10, max_queue=280, timeout=120ms, fresh_rate=500 req/s）。"
+}

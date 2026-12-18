@@ -1,0 +1,90 @@
+{
+  "type": "matrix_diff",
+  "title": "经典配置毒丸事故与工业推送系统的防线对照矩阵",
+  "subtitle": "把真实世界级停机事件与主流配置平台映射到 ConfigRollout.tla 的四道安全护栏",
+  "width": 1180,
+  "name_col_title": "事故 / 工业系统",
+  "name_col_width": 182,
+  "columns": [
+    "毒丸载荷形态",
+    "状态机失守点（对应规约）",
+    "回滚通道与自愈能力",
+    "落地防线与核心启示"
+  ],
+  "col_weights": [1.0, 1.1, 1.0, 1.1],
+  "rows": [
+    {
+      "name": "Cloudflare 2019",
+      "subtitle": "WAF 正则 ReDoS",
+      "badge": "规则秒推",
+      "tone": "red",
+      "cells": [
+        "单条灾难回溯正则规则（.*(?:.*=.*)，合法语法）",
+        "规则文件走全网秒级广播，等效 EnableCanaryGate=FALSE",
+        "边缘 CPU 100% 耗尽，依赖全局 Kill Switch 应急摘除",
+        "把 WAF/路由规则纳入与代码同等的金丝雀波次与 CPU 预算门禁"
+      ]
+    },
+    {
+      "name": "Fastly 2021",
+      "subtitle": "全球 CDN 503",
+      "badge": "潜伏缺陷触发",
+      "tone": "amber",
+      "cells": [
+        "单客户提交的有效 VCL 配置变更",
+        "合法配置触发潜伏软件 Bug，静态校验与历史单测均盲区",
+        "49 分钟内定位禁用客户配置，85% 边缘节点同步异常",
+        "多租户配置需叠加 Cell 隔离与单配置异常自动熔断"
+      ]
+    },
+    {
+      "name": "CrowdStrike 2024",
+      "subtitle": "Channel File 291",
+      "badge": "内核态自锁",
+      "tone": "red",
+      "cells": [
+        "21 字段 IPC 模板配置被 20 槽位解析器越界读取",
+        "快速内容更新跳过分阶段灰度，直接广播 850 万终端",
+        "内核 BSOD 切断网络，远端 RollbackCell 彻底失联",
+        "内核/引导链路配置必须具备本地 LKG 双槽位与崩溃自回退"
+      ]
+    },
+    {
+      "name": "Google Cloud 2025",
+      "subtitle": "Service Control",
+      "badge": "空字段全球复制",
+      "tone": "purple",
+      "cells": [
+        "带空白字段的配额策略写入区域库并秒级全球复制",
+        "缺乏策略发布波次与空值防御，触发全球循环崩溃",
+        "通过 Kill Switch 切断故障路径，但重试风暴延缓长尾恢复",
+        "数据库级全局复制同样是配置推送，必须分区域灰度+空值降级"
+      ]
+    },
+    {
+      "name": "Meta Configerator",
+      "subtitle": "SOSP 2015",
+      "badge": "全链路灰度",
+      "tone": "blue",
+      "cells": [
+        "数十万项业务参数、特性开关与路由策略",
+        "强制代码评审 + 沙箱测试 + 分阶段 Canary 门禁",
+        "客户端本地磁盘缓存 LKG 快照，控制面失联仍可重启",
+        "将「配置即代码」落成统一状态机，消除数据更新旁路"
+      ]
+    },
+    {
+      "name": "Envoy xDS / AppConfig",
+      "subtitle": "数据面协议与云服务",
+      "badge": "单调版本+NACK",
+      "tone": "green",
+      "cells": [
+        "集群路由、监听器与动态业务配置",
+        "xDS 用单调 version_info + ACK/NACK；AppConfig 绑告警自动回滚",
+        "数据面校验失败原地 NACK 并保留旧快照，不覆写运行态",
+        "把门禁同时建在控制面波次与数据面原子切换点两端"
+      ]
+    }
+  ],
+  "note": "所有公开事故均引用官方事后分析报告；对比表明「规则/策略/内容更新绕过金丝雀门禁」是跨年代、跨云厂商重复出现的头号根因。"
+}

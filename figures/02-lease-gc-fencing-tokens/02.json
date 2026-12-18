@@ -1,0 +1,118 @@
+{
+  "type": "state_machine",
+  "title": "LeaseFencing.tla 的客户端与存储联合状态机：6 个动作如何驱动 7 个状态变量",
+  "subtitle": "对照 labs/tla/LeaseFencing.tla（L54–L125）：EnableFencing 开关仅改动存储节点的一行拦截分支",
+  "width": 1080,
+  "row_height": 170,
+  "states": [
+    {
+      "id": "idle",
+      "label": "Idle 空闲态",
+      "sub": "leaseHolder=\"none\"\npendingWrite[c]=0",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "leased",
+      "label": "Leased 持租态",
+      "sub": "leaseHolder=c\nclientToken=lockToken",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "prepared",
+      "label": "Prepared 待写态",
+      "sub": "pendingWrite[c]=tok\n在途写请求已封装",
+      "row": 0,
+      "col": 2,
+      "tone": "teal",
+      "icon": "bolt"
+    },
+    {
+      "id": "storage",
+      "label": "Storage 水位闸",
+      "sub": "比对 tok 与 maxToken\n守卫 storageVal>=maxToken",
+      "row": 1,
+      "col": 0,
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "zombie",
+      "label": "Zombie 僵尸态",
+      "sub": "paused[c]=FALSE\n已失租却怀揣旧 tok",
+      "row": 1,
+      "col": 1,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "paused",
+      "label": "Paused GC 停顿",
+      "sub": "paused[c]=TRUE\n租约已被锁服务收回",
+      "row": 1,
+      "col": 2,
+      "tone": "purple",
+      "icon": "zzz"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "idle",
+      "to": "leased",
+      "label": "AcquireLease(c)",
+      "tone": "blue",
+      "curve": 45
+    },
+    {
+      "from": "leased",
+      "to": "idle",
+      "label": "ReleaseLease(c)",
+      "tone": "slate",
+      "style": "dashed",
+      "curve": 45
+    },
+    {
+      "from": "leased",
+      "to": "prepared",
+      "label": "PrepareWrite(c)",
+      "tone": "teal"
+    },
+    {
+      "from": "prepared",
+      "to": "paused",
+      "label": "GCPauseExceedsLease(c)",
+      "tone": "purple"
+    },
+    {
+      "from": "paused",
+      "to": "zombie",
+      "label": "GCResume(c)",
+      "tone": "amber"
+    },
+    {
+      "from": "prepared",
+      "to": "storage",
+      "label": "StorageProcessWrite(c) 正常",
+      "tone": "green",
+      "curve": -30
+    },
+    {
+      "from": "zombie",
+      "to": "storage",
+      "label": "StorageProcessWrite(c) 迟到写",
+      "tone": "red"
+    }
+  ],
+  "guards_title": "核心不变量与 Fencing 护栏（LeaseFencing.tla）",
+  "guards": [
+    "TypeOK：7 个状态变量严格落在 0..MaxToken、Clients∪{\"none\"} 与 BOOLEAN 有限域内",
+    "NoStaleWrite：storageVal >= maxToken（存储最新生效值永不回退到更早的 Fencing Token）",
+    "EnableFencing = TRUE 时：StorageProcessWrite 对 tok < maxToken 分支清零 pendingWrite 且保持 storageVal 与 maxToken 不变"
+  ],
+  "note": "模型包含 Clients = {\"c1\", \"c2\"} 与 MaxToken = 3；两个客户端实例各自独立在该状态机上并发推进，TLC 穷举所有合法交错。"
+}

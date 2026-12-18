@@ -1,0 +1,61 @@
+{
+  "type": "series_plot",
+  "title": "9 套 TLA+ 规约状态空间规模全景：Buggy 反例拦截 vs Fixed 穷举生成状态数",
+  "subtitle": "横轴 1..9 依次对应 SimpleFailover、LeaseFencing、RegionFailover、DualWrite、Saga、ConfigRollout、CertRotation、CellRouting、CIWorkflow",
+  "badge": "TLC 实跑统计",
+  "x_label": "规约序号（1=VER-01 .. 7=VER-07, 8=VER-14, 9=VER-16）",
+  "x_unit": "spec #",
+  "y_label": "TLC 生成状态数 (states_generated)",
+  "y_unit": "states",
+  "x_range": [1, 9],
+  "y_range": [0, 4800],
+  "series": [
+    {
+      "name": "Fixed 穷举验证通过（合计 11,359 状态，0 违背）",
+      "tone": "green",
+      "style": "solid",
+      "points": [
+        [1, 1435],
+        [2, 803],
+        [3, 4509],
+        [4, 2350],
+        [5, 181],
+        [6, 162],
+        [7, 479],
+        [8, 661],
+        [9, 779]
+      ]
+    },
+    {
+      "name": "Buggy 广度优先反例拦截（合计 568 状态，深度 5–9）",
+      "tone": "red",
+      "style": "dashed",
+      "points": [
+        [1, 39],
+        [2, 218],
+        [3, 59],
+        [4, 71],
+        [5, 22],
+        [6, 28],
+        [7, 6],
+        [8, 71],
+        [9, 54]
+      ]
+    }
+  ],
+  "thresholds": [
+    {
+      "axis": "y",
+      "value": 1000,
+      "label": "CI 秒级验证预算线 (1k)",
+      "tone": "blue"
+    },
+    {
+      "axis": "y",
+      "value": 4509,
+      "label": "最大穷举: RegionFailover (4,509)",
+      "tone": "amber"
+    }
+  ],
+  "note": "数据直出 spec/tla_verified.json（tla2tools.jar v1.8.0）。有缺陷设计在广度优先 5–9 步即触发反例，而开启防线后 TLC 遍历全部合法路径证明安全不变量永不失守。"
+}

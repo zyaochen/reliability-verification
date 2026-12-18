@@ -1,0 +1,86 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "双区直连心跳 vs 三站点不对称仲裁：为什么 2 节点永远解不开分区对称性",
+  "subtitle": "引入物理与网络均解耦的第三站点 Witness 后，任意多数派法定集合必然在 Witness 处相交",
+  "width": 1120,
+  "body_height": 450,
+  "nodes": [
+    {
+      "id": "east",
+      "label": "us_east 主区",
+      "tag": "Active · Epoch 1",
+      "angle": 205,
+      "r_scale": 0.92,
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "west",
+      "label": "us_west 备区",
+      "tag": "Standby · 候补",
+      "angle": 335,
+      "r_scale": 0.92,
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "wit",
+      "label": "Witness 仲裁站",
+      "tag": "第三独立故障域",
+      "angle": 90,
+      "r_scale": 0.9,
+      "tone": "amber",
+      "icon": "clock"
+    }
+  ],
+  "groups": [
+    {
+      "label": "旧主法定集合 Q1（持有 Epoch 1 租约）",
+      "members": ["east", "wit"],
+      "tone": "blue"
+    },
+    {
+      "label": "新主法定集合 Q2（仅在 Q1 失联并吊销后授予 Epoch 2）",
+      "members": ["west", "wit"],
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "east",
+      "to": "west",
+      "label": "跨区专线 regLinkUp（光缆切断后成盲区）",
+      "tone": "red",
+      "dashed": true,
+      "curve": -32
+    },
+    {
+      "from": "east",
+      "to": "wit",
+      "label": "witReach[us_east]",
+      "tone": "blue",
+      "curve": 18
+    },
+    {
+      "from": "west",
+      "to": "wit",
+      "label": "witReach[us_west]",
+      "tone": "green",
+      "curve": -18
+    }
+  ],
+  "side_notes": [
+    {
+      "title": "无 Witness 时的对称死结",
+      "text": "当仅存双区且跨区光缆断开时，us_east 与 us_west 互看不到心跳；从备区局部视角看，对端「彻底宕机」与「光缆被挖断」观测信号完全等价，强行切主必酿双主脑裂。",
+      "tone": "red"
+    },
+    {
+      "title": "三站点多数派的破局原理",
+      "text": "引入仅存元数据不载业务流量的第三站 Witness 后，合法主区必须维持 witReach 连通；一旦孤立失联必须执行 SelfFence，Witness 仅在旧主自隔离并吊销租约后才签发递增任期。",
+      "tone": "green"
+    }
+  ],
+  "note": "对应 RegionFailover.tla 中的 Regions = {\"us_east\", \"us_west\"} 与独立第三方 Witness：Q1 ∩ Q2 = {Witness} 构成互斥任期的唯一交集。"
+}

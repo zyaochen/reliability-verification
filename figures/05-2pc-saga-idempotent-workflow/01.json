@@ -1,0 +1,56 @@
+{
+  "type": "evolution_chain",
+  "title": "从 2PC 阻塞提交到持久化工作流：跨服务一致性的三代演进与代价",
+  "subtitle": "每代方案都在消除上一代的可用性或一致性短板，但若缺 WAL 与下游幂等表双闭环，崩溃缝隙依然击穿不变量",
+  "width": 1120,
+  "cols": 3,
+  "steps": [
+    {
+      "era": "第 1 代 · 1978–1990s",
+      "title": "经典 2PC / XA 原子提交",
+      "tone": "slate",
+      "problem": "单机 ACID 无法跨越多个独立数据库或微服务边界保证全成全败",
+      "breakthrough": "引入协调者执行 Prepare / Commit 两阶段投票，参与者写前落盘锁定结果",
+      "new_pain": "协调者在 Prepare 后宕机会使参与者长期卡在 PREPARED 阻塞窗，持锁拖垮全库",
+      "paper": "Gray (1978) · Gray & Lamport (2006) Paxos Commit"
+    },
+    {
+      "era": "第 2 代 · 2007–2016",
+      "title": "轻量 Saga 编排与逆序补偿",
+      "tone": "amber",
+      "problem": "2PC 跨服务锁竞争严重，且支付网关与第三方 API 根本不支持 XA 协议",
+      "breakthrough": "把长事务拆成多个本地短事务，任一步失败即沿反方向调用补偿接口回滚语义",
+      "new_pain": "编排器崩溃丢内存进度，在下游 RPC 已落盘但编排器未落日志前宕机将触发重复扣款",
+      "paper": "Garcia-Molina (1987) · Helland (CIDR 2007)"
+    },
+    {
+      "era": "第 3 代 · 2018 至今",
+      "title": "持久化工作流 + 原子幂等键",
+      "tone": "green",
+      "problem": "仅靠编排器 WAL 消不掉 RPC 执行后到 WAL 落盘前的崩溃窗口；仅靠幂等表会丢补偿方向",
+      "breakthrough": "编排器持久化 Event History/WAL 锚定阶段，下游同事务写入 Idempotency-Key 实现去重",
+      "new_pain": "编排代码须严守确定性重放约束，下游需规划幂等表保留周期与版本演进兼容",
+      "paper": "Stripe Idempotency · Temporal / Step Functions / Restate"
+    }
+  ],
+  "branches": [
+    {
+      "title": "强一致内核路线（Spanner / CockroachDB）",
+      "detail": "用 Raft/Paxos 复制协调者消除 2PC 单点阻塞，适合同内核分布式 SQL，跨外部服务仍无解",
+      "tone": "blue"
+    },
+    {
+      "title": "异步解耦路线（Outbox + Saga + 幂等表）",
+      "detail": "本地事务写业务表与 Outbox，CDC 投递事件或由持久化工作流编排，用业务幂等闭合最终一致",
+      "tone": "teal"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "核心洞察",
+      "text": "2PC 用阻塞换原子性，Saga 用最终一致换活性；但只要存在「跨进程 RPC + 状态推进」，不把 WAL 与下游幂等表做成数学闭环，崩溃重入必然打破资金与库存守恒。",
+      "tone": "amber"
+    }
+  ],
+  "note": "本章通过 labs/tla/SagaCompensation.tla 对第 2 代（EnableIdempotentLog = FALSE）与第 3 代（EnableIdempotentLog = TRUE）做受控双配置模型检验。"
+}

@@ -1,0 +1,148 @@
+{
+  "type": "spacetime",
+  "title": "PD 共置模式下长 Prompt 非抢占 Prefill 阻断并发 Decode 的抢占时序",
+  "subtitle": "对应 tools/sim.py ai_inference_pd 共置分支：单卡共享 gpu_busy_until 导致 Decode TPOT 暴冲并堆积活跃队列",
+  "badge": "VER-15B 时空抢占",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "p_long",
+      "label": "长 Prompt (4K)",
+      "role": "Prefill 360ms",
+      "tone": "red",
+      "icon": "bolt"
+    },
+    {
+      "id": "gpu",
+      "label": "共置 GPU 0",
+      "role": "非抢占队列",
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "d1",
+      "label": "在线 Decode A",
+      "role": "24 tokens",
+      "tone": "blue",
+      "icon": "clock"
+    },
+    {
+      "id": "d2",
+      "label": "在线 Decode B",
+      "role": "24 tokens",
+      "tone": "teal",
+      "icon": "clock"
+    }
+  ],
+  "messages": [
+    {
+      "from": "d1",
+      "to": "gpu",
+      "t1": 6,
+      "t2": 10,
+      "label": "Step k (19ms)",
+      "tone": "blue"
+    },
+    {
+      "from": "gpu",
+      "to": "d1",
+      "t1": 16,
+      "t2": 20,
+      "label": "Token k (正常)",
+      "tone": "green"
+    },
+    {
+      "from": "p_long",
+      "to": "gpu",
+      "t1": 24,
+      "t2": 28,
+      "label": "4K Prompt 抢入",
+      "tone": "red"
+    },
+    {
+      "from": "d1",
+      "to": "gpu",
+      "t1": 34,
+      "t2": 38,
+      "label": "Step k+1 被迫排队",
+      "tone": "amber",
+      "dashed": true
+    },
+    {
+      "from": "d2",
+      "to": "gpu",
+      "t1": 46,
+      "t2": 50,
+      "label": "Step m 叠加入队",
+      "tone": "amber",
+      "dashed": true
+    },
+    {
+      "from": "gpu",
+      "to": "p_long",
+      "t1": 66,
+      "t2": 70,
+      "label": "首 Token 完成",
+      "tone": "red"
+    },
+    {
+      "from": "gpu",
+      "to": "d1",
+      "t1": 74,
+      "t2": 79,
+      "label": "TPOT > 400ms",
+      "tone": "red"
+    },
+    {
+      "from": "gpu",
+      "to": "d2",
+      "t1": 84,
+      "t2": 89,
+      "label": "TPOT > 500ms",
+      "tone": "red"
+    }
+  ],
+  "events": [
+    {
+      "node": "gpu",
+      "t": 28,
+      "t2": 66,
+      "label": "非抢占长 Prefill 独占 300–420ms",
+      "tone": "red",
+      "kind": "gc_pause",
+      "pos": "above"
+    },
+    {
+      "node": "d1",
+      "t": 79,
+      "label": "远超 50ms SLO",
+      "tone": "red",
+      "kind": "dot"
+    },
+    {
+      "node": "d2",
+      "t": 89,
+      "label": "活跃数堆积拖尾",
+      "tone": "red",
+      "kind": "dot"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "p_long",
+      "t": 54,
+      "text": "长 Prompt 占比升至 45%\n持续抬高 gpu_busy_until",
+      "side": "top",
+      "tone": "red"
+    },
+    {
+      "node": "d2",
+      "t": 62,
+      "text": "PD 分离后 Decode 独立驻留 D 池\n仅付 12ms 一次性 KV 传输",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "共置模式下，每次被插队都会拉长请求生命周期、推高 gpu_active_decodes，导致 t=38s 突增结束后仍残留十余秒排空拖尾。"
+}

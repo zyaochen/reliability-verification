@@ -1,0 +1,96 @@
+{
+  "type": "decision_tree",
+  "title": "尾延迟诊断与容量验证决策树：何时用解析公式，何时必须跑 DES",
+  "subtitle": "按负载形态、服务时间重尾度 Cs² 与突发倍率分层路由，避免静态均值误判与在线裸奔",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "是否存在 ρ_burst ≥ 1 突发或反馈闭环？",
+      "detail": "如秒杀、重试、扩缩容滞后、有界队列丢弃",
+      "tone": "blue"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "稳态服务时间是否存在重尾（Cs² > 1）？",
+      "detail": "检查 P99/P50 比值、慢 SQL、GC 停顿或冷缓存",
+      "tone": "teal"
+    },
+    {
+      "id": "rec_analytic",
+      "kind": "recommend",
+      "label": "Erlang-C + Allen-Cunneen 快速定界",
+      "detail": "稳态轻尾可直接用解析公式估容量与并发池大小，低成本出基线",
+      "tone": "green"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "慢请求可否提前识别或拆池隔离？",
+      "detail": "如慢查询路由独立线程池、按载荷分舱或切换 SRPT",
+      "tone": "amber"
+    },
+    {
+      "id": "rec_isolate",
+      "kind": "recommend",
+      "label": "分舱隔离 + 对冲请求 + DES 校准",
+      "detail": "把 5% 慢包与 95% 快包隔开消灭队头阻塞，并用 DES 核验 P99 与排空",
+      "tone": "green"
+    },
+    {
+      "id": "anti_fifo",
+      "kind": "antipattern",
+      "label": "反模式：无界 FIFO 混跑 + 只盯均值/P50",
+      "detail": "5% 慢包占 52.5% 工时，稳态即破 SLO，突发后排空拖尾数倍于突发时长",
+      "tone": "red"
+    },
+    {
+      "id": "rec_des",
+      "kind": "recommend",
+      "label": "必跑纯标准库 DES + 20 种子区间验证",
+      "detail": "用 heapq 事件内核跑出峰值 P99、最大队列与排空斜率，叠加有界队列与 LIFO/CoDel 弃载",
+      "tone": "blue"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "rec_des",
+      "label": "是（瞬态非线性）",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（纯稳态 ρ<1）",
+      "tone": "teal"
+    },
+    {
+      "from": "q2",
+      "to": "rec_analytic",
+      "label": "否（Cs² ≤ 1 轻尾）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "是（Cs² > 1 重尾）",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "rec_isolate",
+      "label": "可拆池 / 可调度",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "anti_fifo",
+      "label": "混跑无护栏",
+      "tone": "red"
+    }
+  ],
+  "note": "线上生产治理须组合：限制稳态利用率留足 1/K 突发裕量 + 拆分重尾慢包舱壁 + 有界队列与 LIFO/CoDel 保护 + CI 确定性 DES 回归。"
+}

@@ -1,0 +1,126 @@
+{
+  "type": "matrix_diff",
+  "title": "双仿真消融与敏感度对照：训练 ETTR 组合增益与推理 PD 配比甜点",
+  "subtitle": "全部数值为 tools/sim.py 确定性内核在 seed=42 下的实跑输出（VER-15A 30 天扫参 / VER-15B 55 秒压测）",
+  "badge": "双仿真实验矩阵",
+  "width": 1160,
+  "name_col_title": "仿真方案 / 工况",
+  "name_col_width": 230,
+  "columns": [
+    "所属仿真",
+    "关键参数配置",
+    "核心实跑指标",
+    "相对基线变化",
+    "工程拐点判定"
+  ],
+  "col_weights": [
+    0.72,
+    1.32,
+    1.30,
+    0.96,
+    1.40
+  ],
+  "rows": [
+    {
+      "name": "同步落盘 + 冷备基线",
+      "subtitle": "无热备预留",
+      "badge": "基线",
+      "tone": "red",
+      "cells": [
+        "VER-15A",
+        "C=6.0m, R=25m, sf=1.00",
+        "ETTR 70.85% (τ=45m)",
+        "对照基线",
+        "远低于 85% 红线，停顿与重启双拖累"
+      ]
+    },
+    {
+      "name": "仅异步落盘 + 冷备",
+      "subtitle": "消融 A",
+      "tone": "amber",
+      "cells": [
+        "VER-15A",
+        "C=0.5m, R=25m, sf=1.00",
+        "ETTR 84.19% (τ=20m)",
+        "+13.34 pp",
+        "贡献主要涨幅，但冷重启卡在 85% 下"
+      ]
+    },
+    {
+      "name": "同步落盘 + 2% 热备",
+      "subtitle": "消融 B",
+      "tone": "amber",
+      "cells": [
+        "VER-15A",
+        "C=6.0m, R=6m, sf=0.98",
+        "ETTR 76.12% (τ=45m)",
+        "+5.27 pp",
+        "同步落盘停顿与长回滚仍压低上限"
+      ]
+    },
+    {
+      "name": "异步 + 2% 热备池",
+      "subtitle": "推荐组合",
+      "badge": "最优",
+      "tone": "green",
+      "cells": [
+        "VER-15A",
+        "C=0.5m, R=6m, sf=0.98",
+        "ETTR 89.22% (τ=20m)",
+        "+18.37 pp",
+        "已扣 2% 算力仍超 85% 红线 4.22 pp"
+      ]
+    },
+    {
+      "name": "异步 + 5% 热备池",
+      "subtitle": "过量预留",
+      "tone": "slate",
+      "cells": [
+        "VER-15A",
+        "C=0.5m, R=4m, sf=0.95",
+        "ETTR 87.19% (τ=20m)",
+        "+16.34 pp",
+        "多扣 3% 算力大于省下的 2m 重启时间"
+      ]
+    },
+    {
+      "name": "PD 共置 8 GPU",
+      "subtitle": "长 Prompt 45%",
+      "badge": "卡顿",
+      "tone": "red",
+      "cells": [
+        "VER-15B",
+        "8 卡共享队列, 0ms KV",
+        "TPOT P99 508.38 ms\nTTFT P95 482.99 ms",
+        "超 SLO 10.2×",
+        "非抢占长 Prefill 引发队列排空拖尾"
+      ]
+    },
+    {
+      "name": "PD 分离 2P + 6D",
+      "subtitle": "P 池失衡",
+      "tone": "amber",
+      "cells": [
+        "VER-15B",
+        "2P+6D, 12ms KV",
+        "TPOT P99 23.11 ms\nTTFT P95 1682.03 ms",
+        "TTFT 恶化 3.5×",
+        "Decode 丝滑但 Prefill 严重排队饥饿"
+      ]
+    },
+    {
+      "name": "PD 分离 4P + 4D",
+      "subtitle": "均衡配比",
+      "badge": "最优",
+      "tone": "green",
+      "cells": [
+        "VER-15B",
+        "4P+4D, 12ms KV",
+        "TPOT P99 25.21 ms\nTTFT P95 424.36 ms",
+        "TPOT 压降 95.0%",
+        "双指标协同达标，TPOT 稳低于 50ms"
+      ]
+    }
+  ],
+  "note": "验证结论：训练侧异步快照与热备池存在乘数协同且热备并非越多越好；推理侧 PD 分离消除抢占的同时必须动态校准 P/D 配比。"
+}

@@ -1,0 +1,109 @@
+{
+  "type": "state_machine",
+  "title": "DualWriteMigration.tla 双通道联合状态机：5 个原子动作与单调版本闸门",
+  "subtitle": "对照 labs/tla/DualWriteMigration.tla（L49–L108）：EnableVersionCAS 开关决定 NewDB 是否拒收低版本覆盖",
+  "width": 1120,
+  "row_height": 175,
+  "states": [
+    {
+      "id": "old_db",
+      "label": "OldDB 权威主库",
+      "sub": "oldVer[k] ∈ 1..MaxVer\n初始全为 1，写递增",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "live_q",
+      "label": "Live 双写在途通道",
+      "sub": "pendingDual[k] = nextV\n线上实时更新队列",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "new_db",
+      "label": "NewDB 版本落盘闸",
+      "sub": "newVer[k] 与 maxNewVer[k]\n校验 newVer >= maxNewVer",
+      "row": 0,
+      "col": 2,
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "bf_buf",
+      "label": "Backfill 历史快照缓存",
+      "sub": "backfillBuf[k] = oldVer[k]\n后台慢速批量扫表",
+      "row": 1,
+      "col": 0,
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "cas_gate",
+      "label": "CAS 单调版本判别",
+      "sub": "TRUE: Max(newVer, v)\nFALSE: 盲目覆写 v",
+      "row": 1,
+      "col": 1,
+      "tone": "purple",
+      "icon": "crown"
+    },
+    {
+      "id": "cutover",
+      "label": "Cutover 切读目标态",
+      "sub": "readTarget = \"NewDB\"\n全键空闲且版本齐平",
+      "row": 1,
+      "col": 2,
+      "tone": "teal",
+      "icon": "crown"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "old_db",
+      "to": "live_q",
+      "label": "LiveWriteOld(k)",
+      "tone": "blue"
+    },
+    {
+      "from": "live_q",
+      "to": "new_db",
+      "label": "LiveDualWriteNew(k)",
+      "tone": "blue"
+    },
+    {
+      "from": "old_db",
+      "to": "bf_buf",
+      "label": "BackfillRead(k)",
+      "tone": "amber"
+    },
+    {
+      "from": "bf_buf",
+      "to": "cas_gate",
+      "label": "BackfillWriteNew(k)",
+      "tone": "red"
+    },
+    {
+      "from": "cas_gate",
+      "to": "new_db",
+      "label": "按 EnableVersionCAS 落盘",
+      "tone": "purple",
+      "curve": -25
+    },
+    {
+      "from": "new_db",
+      "to": "cutover",
+      "label": "CutoverRead（全键追平）",
+      "tone": "teal"
+    }
+  ],
+  "guards_title": "核心不变量与版本 CAS 守卫（DualWriteMigration.tla）",
+  "guards": [
+    "TypeOK：oldVer ∈ 1..MaxVer，newVer/maxNewVer/pendingDual/backfillBuf ∈ 0..MaxVer，readTarget ∈ {\"OldDB\", \"NewDB\"}",
+    "NoDataRegression：∀k ∈ Keys : newVer[k] >= maxNewVer[k]（NewDB 任意键版本永不低于历史最高落盘版本）",
+    "CutoverRead 守卫：仅当所有键满足 backfillBuf[k]=0 ∧ pendingDual[k]=0 ∧ newVer[k]=oldVer[k] 才允许切读"
+  ],
+  "note": "模型定义 Keys = {\"k1\", \"k2\"} 与 MaxVer = 3；两个键并发经历实时双写与后台回填，TLC 穷举全部合法交错。"
+}

@@ -1,0 +1,63 @@
+{
+  "type": "decision_tree",
+  "title": "分布式独占资源写入的防僵尸写架构决策树：何时必须把栅栏压进存储层",
+  "subtitle": "区分效率锁与正确性锁，把 TLA+ 验证出的 Fencing 契约转化为可落地的工程选型路径",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "僵尸写覆盖或双主并发写\n会造成资金/数据永久损坏吗？",
+      "tone": "amber"
+    },
+    {
+      "id": "c_eff",
+      "kind": "choice",
+      "label": "效率锁（Efficiency Lock）",
+      "detail": "仅防重复计算与省算力时，可用普通租约锁或 Redis 锁，辅以幂等去重即可。",
+      "tone": "teal"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "底层存储是否支持原子条件写\n（CAS / 版本列 / If-Match）？",
+      "tone": "amber"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "锁服务能否颁发跨崩溃严格\n单调递增的 Fencing Token？",
+      "tone": "amber"
+    },
+    {
+      "id": "c_proxy",
+      "kind": "choice",
+      "label": "前置栅栏代理 + STONITH",
+      "detail": "遗留存储无条件写时，在唯一写入口代理维护单调水位，并配合带外断电/网络隔离切断旧主。",
+      "tone": "purple"
+    },
+    {
+      "id": "c_fence",
+      "kind": "choice",
+      "label": "端到端单调 Fencing 架构",
+      "detail": "由 etcd/ZK/Chubby 颁发单调令牌，存储端原子校验 tok >= maxToken，对照 LeaseFencingFixed.cfg 落地。",
+      "tone": "green"
+    },
+    {
+      "id": "a_redlock",
+      "kind": "anti_pattern",
+      "label": "反模式：无单调号盲信时钟",
+      "detail": "仅靠 Redlock 或客户端发写前自检 TTL，无法抵御 GC 停顿与异步网络延迟导致的 9 步僵尸写覆盖。",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {"from": "q1", "to": "c_eff", "label": "否（仅追求效率）", "tone": "teal"},
+    {"from": "q1", "to": "q2", "label": "是（强正确性）", "tone": "blue"},
+    {"from": "q2", "to": "q3", "label": "支持条件写", "tone": "green"},
+    {"from": "q2", "to": "c_proxy", "label": "不支持条件写", "tone": "purple"},
+    {"from": "q3", "to": "c_fence", "label": "能（共识单调号）", "tone": "green"},
+    {"from": "q3", "to": "a_redlock", "label": "不能（仅随机值/时钟）", "tone": "red"}
+  ],
+  "note": "切记区分「锁服务发号」与「存储端验号」：缺少任一环都退化回 EnableFencing = FALSE 的不安全状态空间。"
+}

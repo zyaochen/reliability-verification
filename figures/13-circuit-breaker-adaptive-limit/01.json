@@ -1,0 +1,140 @@
+{
+  "type": "spacetime",
+  "title": "下游容量腰斩后，半开惊群如何制造 4 秒周期的震荡黑洞",
+  "subtitle": "入口 320 req/s、超时 180ms；t=15s 下游由 20 槽跌至 10 槽（250 req/s），无节流放闸使熔断器在 30 秒内反复跳闸 8 次",
+  "width": 1100,
+  "lane_height": 122,
+  "nodes": [
+    {
+      "id": "breaker",
+      "label": "网关固定并发与熔断器",
+      "role": "并发上限 120 · 错率>25% 跳闸",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "queue",
+      "label": "下游等待队列",
+      "role": "FIFO · 满队可达 105",
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "workers",
+      "label": "下游业务工作池",
+      "role": "20 槽(500) → 10 槽(250)",
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "workers",
+      "t": 1.6,
+      "label": "t=15.0s 容量腰斩(10槽)",
+      "tone": "red",
+      "pos": "below"
+    },
+    {
+      "node": "breaker",
+      "t": 3.4,
+      "label": "t=16.25s 跳闸 OPEN 3s",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "breaker",
+      "t": 5.8,
+      "label": "t=19.25s 到期全量放闸",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "queue",
+      "t": 7.2,
+      "label": "1s 内冲满 105(Wq≈420ms)",
+      "tone": "red",
+      "pos": "below"
+    },
+    {
+      "node": "breaker",
+      "t": 8.8,
+      "label": "t=20.25s 再次跳闸(共8轮)",
+      "tone": "red",
+      "pos": "above"
+    }
+  ],
+  "messages": [
+    {
+      "from": "breaker",
+      "to": "workers",
+      "t1": 0.3,
+      "t2": 1.0,
+      "label": "健康期 321 req/s (P99=79ms)",
+      "tone": "green",
+      "label_pos": 0.45
+    },
+    {
+      "from": "breaker",
+      "to": "queue",
+      "t1": 1.8,
+      "t2": 2.6,
+      "label": "320 > 250 队列急剧膨胀",
+      "tone": "amber",
+      "label_pos": 0.42
+    },
+    {
+      "from": "workers",
+      "to": "breaker",
+      "t1": 2.7,
+      "t2": 3.3,
+      "label": "RTT>180ms 失败率破 25%",
+      "tone": "red",
+      "label_pos": 0.52
+    },
+    {
+      "from": "breaker",
+      "to": "queue",
+      "t1": 4.0,
+      "t2": 5.2,
+      "label": "OPEN 期间 3s 吞吐归零",
+      "style": "drop",
+      "tone": "red"
+    },
+    {
+      "from": "breaker",
+      "to": "queue",
+      "t1": 6.0,
+      "t2": 6.8,
+      "label": "半开惊群：120 并发瞬间涌入",
+      "tone": "red",
+      "label_pos": 0.45
+    },
+    {
+      "from": "workers",
+      "to": "breaker",
+      "t1": 7.6,
+      "t2": 8.5,
+      "label": "前 0.7s 少量成功，随后全超时",
+      "tone": "amber",
+      "label_pos": 0.5
+    }
+  ],
+  "callouts": [
+    {
+      "node": "breaker",
+      "t": 4.5,
+      "text": "盲区一：OPEN 3s 浪费了本可承接 250 req/s 的剩余容量，期间有效吞吐为 0",
+      "tone": "amber",
+      "side": "bottom"
+    },
+    {
+      "node": "queue",
+      "t": 7.5,
+      "text": "盲区二：恢复放闸没有并发节流，120 并发立刻把 10 槽打满至 P99=420.96ms，Goodput 仅剩 48.7 req/s",
+      "tone": "red",
+      "side": "bottom"
+    }
+  ],
+  "note": "对应 tools/sim.py adaptive_limit (seed=42) 的 fixed_cb 路径：t=15..45s 共触发 8 次跳闸（16.25s..45.25s），甚至在 t=45s 恢复后仍被末次跳闸拖黑至 48.25s。"
+}

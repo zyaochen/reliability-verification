@@ -1,0 +1,139 @@
+{
+  "type": "spacetime",
+  "title": "TLC 实跑 5 步最短反例：EnableVersionCAS = FALSE 下回填覆盖双写击穿 NoDataRegression",
+  "subtitle": "逐状态复原 DualWriteMigrationBuggy.cfg 反例 Trace（generated=71, distinct=47, depth=5, returncode=12）",
+  "width": 1180,
+  "lane_height": 108,
+  "nodes": [
+    {
+      "id": "olddb",
+      "label": "OldDB",
+      "role": "旧主库（权威源）",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "bf",
+      "label": "BackfillWorker",
+      "role": "历史回填线程",
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "live",
+      "label": "LiveApp",
+      "role": "线上双写业务",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "newdb",
+      "label": "NewDB",
+      "role": "无 CAS 目标新库",
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "olddb",
+      "t": 0.4,
+      "label": "S1 Init: oldVer[k1]=1",
+      "tone": "slate",
+      "pos": "above"
+    },
+    {
+      "node": "bf",
+      "t": 2.4,
+      "label": "buf[k1]=1（陈旧快照）",
+      "tone": "amber",
+      "pos": "below"
+    },
+    {
+      "node": "olddb",
+      "t": 4.3,
+      "label": "oldVer[k1]=2",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "live",
+      "t": 4.6,
+      "label": "pendingDual[k1]=2",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "newdb",
+      "t": 7.0,
+      "kind": "commit",
+      "label": "S4 new=2, max=2",
+      "tone": "green",
+      "pos": "above"
+    },
+    {
+      "node": "newdb",
+      "t": 9.6,
+      "kind": "crash",
+      "label": "S5 new=1 < max=2 违背",
+      "tone": "red",
+      "pos": "below"
+    }
+  ],
+  "messages": [
+    {
+      "from": "olddb",
+      "to": "bf",
+      "t1": 1.4,
+      "t2": 2.3,
+      "label": "S2 BackfillRead(\"k1\") v=1",
+      "tone": "amber",
+      "mono": true
+    },
+    {
+      "from": "live",
+      "to": "olddb",
+      "t1": 3.5,
+      "t2": 4.3,
+      "label": "S3 LiveWriteOld(\"k1\") v=2",
+      "tone": "blue",
+      "mono": true
+    },
+    {
+      "from": "live",
+      "to": "newdb",
+      "t1": 5.8,
+      "t2": 6.9,
+      "label": "S4 LiveDualWriteNew(\"k1\") v=2",
+      "tone": "green",
+      "mono": true
+    },
+    {
+      "from": "bf",
+      "to": "newdb",
+      "t1": 8.0,
+      "t2": 9.5,
+      "label": "S5 BackfillWriteNew(\"k1\") v=1",
+      "tone": "red",
+      "dashed": true,
+      "mono": true
+    }
+  ],
+  "callouts": [
+    {
+      "node": "bf",
+      "t": 5.0,
+      "text": "回填线程在 S2 读到 k1=v1 后尚未写入，期间 S3–S4 线上双写已把 k1 推进到 v2 并落盘 NewDB。",
+      "side": "top",
+      "tone": "amber"
+    },
+    {
+      "node": "newdb",
+      "t": 9.1,
+      "text": "S5 致命覆写：EnableVersionCAS = FALSE 时盲目写入 v1，newVer[k1]=1 < maxNewVer[k1]=2，NoDataRegression 立即被击穿。",
+      "side": "bottom",
+      "tone": "red"
+    }
+  ],
+  "note": "全部 5 个状态与动作名逐字取自 tla_verified.json 中 DualWriteMigration.tla + DualWriteMigrationBuggy.cfg 真实 TLC 实跑输出。"
+}

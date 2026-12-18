@@ -1,0 +1,53 @@
+{
+  "type": "evolution_chain",
+  "title": "跨越规约与代码鸿沟：从 TLA+ 到属性测试、DST 与 CI 门禁的四层演进",
+  "subtitle": "单一验证手段无法同时覆盖协议逻辑、编码实现与线上交错；四层串联把防线压进每次合并前",
+  "cols": 2,
+  "width": 1080,
+  "steps": [
+    {
+      "era": "第 1 层 · 设计态",
+      "title": "TLA+ / TLC 形式化规约",
+      "tone": "blue",
+      "problem": "白板评审与单测漏掉长步并发交错，架构级脑裂上线后才暴露",
+      "breakthrough": "用数学状态机写下安全不变量，TLC 广度优先穷举最短反例",
+      "new_pain": "存在 Spec-to-Code 漂移，代码热修一旦绕过规约便形同虚设",
+      "paper": "Lamport (2002) / AWS CACM (2015)"
+    },
+    {
+      "era": "第 2 层 · 单元与状态态",
+      "title": "属性测试 PBT（QuickCheck / Hypothesis）",
+      "tone": "teal",
+      "problem": "手工示例单测只测作者想到的路径，极易遗漏边界组合与序列缺陷",
+      "breakthrough": "声明不变量与模型状态机，随机生成输入并自动收缩至最小反例",
+      "new_pain": "真实墙钟、线程调度与网络队列仍不可控，跨进程竞态难 100% 重放",
+      "paper": "Claessen & Hughes (ICFP 2000) / MacIver (2019)"
+    },
+    {
+      "era": "第 3 层 · 系统仿真态",
+      "title": "确定性故障仿真 DST（FDB / VOPR）",
+      "tone": "purple",
+      "problem": "分布式混沌测试受真实 OS 调度干扰，故障抓到却无法复现与单步调试",
+      "breakthrough": "虚拟时钟 + 单种子 PRNG + 虚拟网络，百倍速扫种子且字节级重放",
+      "new_pain": "需抽象时钟与 I/O 边界，若故障模型未解耦关键路径仍会出现检出盲区",
+      "paper": "FoundationDB (SIGMOD 2021) / TigerBeetle VOPR"
+    },
+    {
+      "era": "第 4 层 · 交付闭环态",
+      "title": "Trace 校验与 CI 三锁硬门禁",
+      "tone": "green",
+      "problem": "线上紧急热修绕过规约更新与仿真门槛，将未验证版本直接推向生产",
+      "breakthrough": "真实执行 Trace 回灌 TLA+ 检验 + CI 强约束对齐、TLC 绿与 DST 种子全过",
+      "new_pain": "需平衡门禁时长与变更吞吐，区分 PR 轻量种子与夜间大批量扫参",
+      "paper": "MongoDB eXtreme Modelling (VLDB 2020) / CIWorkflow.tla"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "双验证收口原则",
+      "text": "形式化证明设计没错，DST 证明实现没错，CI 三锁门禁证明两者在长期迭代中永远没有脱节。",
+      "tone": "amber"
+    }
+  ],
+  "note": "VER-16 把前三层能力收口进 CIWorkflow.tla 与 mini_chaos_dst 两套可执行载体，形成防规约漂移的交付闭环。"
+}

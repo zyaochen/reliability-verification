@@ -1,0 +1,49 @@
+{
+  "type": "evolution_chain",
+  "title": "从单元测试到 TLA+ 双配置模型检验：高可用切换验证的三代演进",
+  "subtitle": "为什么单靠示例测试与概率采样永远挡不住多步并发交错引发的双主脑裂",
+  "width": 1080,
+  "cols": 3,
+  "steps": [
+    {
+      "era": "第一代 · 静态与单测",
+      "title": "单元测试 + 白板架构评审",
+      "tone": "slate",
+      "problem": "高可用切主逻辑分散在探活脚本、选主组件与路由层，人工评审极易漏掉异常分支。",
+      "breakthrough": "为每个函数编写 Mock 单元测试与路径覆盖断言，快速拦截语法错误与单步逻辑缺陷。",
+      "new_pain": "只验证作者想到的确定性执行序列，无法穷举「心跳抖动→误判超时→备机并发升主」的跨节点交错。",
+      "paper": "Google SRE Book: Testing for Reliability"
+    },
+    {
+      "era": "第二代 · 采样与注入",
+      "title": "压测环境 + 随机混沌工程",
+      "tone": "amber",
+      "problem": "线上故障往往发生在网络延迟、GC 停顿与切换动作重叠的极窄时间窗，单测永远构造不出。",
+      "breakthrough": "在预发或生产环境随机注入断网、丢包与进程终止，暴露明显单点与配置缺失。",
+      "new_pain": "本质仍是概率采样：状态空间随节点数与异步消息指数爆炸，偶发脑裂难以稳定复现与回归。",
+      "paper": "Chaos Engineering / Jepsen Black-Box Testing"
+    },
+    {
+      "era": "第三代 · 穷举与证明",
+      "title": "TLA+ 安全不变量 + TLC 双配置工作流",
+      "tone": "green",
+      "problem": "黑盒测试只能证明存在 Bug，永远无法在写代码前证明所有并发交错均守住互斥底线。",
+      "breakthrough": "把切换协议写成可执行状态机，用 Buggy 配置秒级吐出最短反例，用 Fixed 配置穷举全状态图零违背。",
+      "new_pain": "需要明确有限状态界与抽象边界，并辅以代码级契约与确定性仿真防止规约与实现漂移。",
+      "paper": "Lamport (2002) / AWS Formal Methods (CACM 2015)"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "传统测试为什么抓不住脑裂",
+      "text": "在局域网测试集群里，心跳 RTT 稳定在 1 ms 以内，很难凑齐「仅心跳通道受阻而旧主仍健康写盘，同时备机完成超时判定并本地升主」的精确时序。",
+      "tone": "red"
+    },
+    {
+      "title": "双配置对照的工程价值",
+      "text": "对 SimpleFailover.tla，Buggy 配置仅生成 39 个状态即抓出 5 步双主反例；Fixed 配置穷举 1435 个生成状态（404 个唯一状态）给出 0 违背机器证据。",
+      "tone": "blue"
+    }
+  ],
+  "note": "实跑口径对应 labs/tla/SimpleFailover.tla：Buggy（UseQuorumEpoch=FALSE）深度 5 违背 SingleLeaderSafety；Fixed（UseQuorumEpoch=TRUE）深度 16 全图通过。"
+}

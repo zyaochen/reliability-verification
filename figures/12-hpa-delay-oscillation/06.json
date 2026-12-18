@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "生产环境自动扩缩防振荡选型与调参决策树",
+  "subtitle": "按总环路时延 (τ_lag + τ_cold) 与流量阶跃速度，在反应式 HPA、前馈 KEDA/KPA 与预测式缓冲间做工程抉择",
+  "width": 1120,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "突发陡升速度是否远快于\n总环路时延 (τ_lag + τ_cold)？",
+      "tone": "amber"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "能否拿到无滞后或前馈信号\n（队列深度 / 并发数 / 定时预测）？",
+      "tone": "blue"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "是否同时存在节点级扩容\n或 >60s 权重/镜像冷启动？",
+      "tone": "purple"
+    },
+    {
+      "id": "r1",
+      "kind": "choice",
+      "label": "反应式 HPA + 非对称阻尼",
+      "detail": "scaleDown 稳定窗 180–300s + 死区 10%\n配 readinessProbe 隔离未热身 Pod",
+      "tone": "green"
+    },
+    {
+      "id": "r2",
+      "kind": "choice",
+      "label": "KEDA 事件驱动 / KPA 双窗前馈",
+      "detail": "按队列深度或实时并发度扩缩\n绕过 CPU 滑动平均滞后，快扩慢缩",
+      "tone": "teal"
+    },
+    {
+      "id": "r3",
+      "kind": "choice",
+      "label": "预测式扩缩 + 热池缓冲 + 入口弃载",
+      "detail": "大促/整点前提前预热节点与权重\n保留静态余量，超界交由 VER-13 自适应限流",
+      "tone": "blue"
+    },
+    {
+      "id": "anti",
+      "kind": "anti_pattern",
+      "label": "反模式：调小 sync-period 企图提速",
+      "detail": "周期短于指标滞后只会放大相位差\n必须先压缩采集与冷启动，再谈灵敏度",
+      "tone": "red"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "r1",
+      "label": "否：平缓潮汐（分钟级爬坡）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是：秒级阶跃或整点脉冲",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "r2",
+      "label": "有异步队列 / 网关并发信号",
+      "tone": "teal"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "仅有 CPU/Mem 滞后指标",
+      "tone": "purple"
+    },
+    {
+      "from": "q3",
+      "to": "r3",
+      "label": "是（如 GPU / 大镜像 / 云主机）",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "anti",
+      "label": "若盲目激进调参",
+      "tone": "red"
+    }
+  ],
+  "note": "任何反应式反馈控制器都绕不过物理因果律：T_overload >= τ_lag + τ_cold。超出该下界的秒级洪峰必须交由静态余量、预测式预热与入口自适应并发限制（VER-13）承接。"
+}

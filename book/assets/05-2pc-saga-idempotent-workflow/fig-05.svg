@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="784" viewBox="0 0 1200 784" role="img" aria-label="工业级跨服务事务与持久化工作流实现对照：2PC、Outbox、Temporal、Step Functions 与 Restate" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif">
+<defs>
+<pattern id="dotgrid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.0" fill="#E7E1D3"/></pattern>
+<clipPath id="hc1"><rect x="30.0" y="128.0" width="1140.0" height="54.0" rx="8.0"/></clipPath>
+</defs>
+<rect x="0" y="0" width="1200" height="784" rx="12" fill="#FCFBF7" stroke="#DFD8C8" stroke-width="1.5"/>
+<rect x="10" y="10" width="1180" height="764" rx="8" fill="url(#dotgrid)" opacity="0.7"/>
+<path d="M 31.0 34.4 Q 533.8 32.6, 1036.5 33.8" fill="none" stroke="#FFE66D" stroke-width="13.7" stroke-linecap="round" opacity="0.52"/>
+<text x="34.0" y="38.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="700" fill="#2B2D42">工业级跨服务事务与持久化工作流实现对照：2PC、Outbox、Temporal、Step Functions</text>
+<text x="34.0" y="66.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="700" fill="#2B2D42">与 Restate</text>
+<rect x="1054.3" y="18.0" width="111.7" height="26.0" rx="13.0" fill="#EDE9FE" fill-opacity="0.9"/><path d="M 1061.2 17.6 Q 1110.4 17.6, 1160.1 18.0 Q 1166.6 17.6, 1166.0 24.9 Q 1165.6 30.8, 1165.9 37.2 Q 1165.6 43.7, 1159.1 44.3 Q 1110.8 44.6, 1060.4 44.3 Q 1053.9 43.8, 1053.6 37.5 Q 1054.7 31.2, 1054.4 24.5 Q 1054.3 17.8, 1060.1 18.0" fill="none" stroke="#6D28D9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 1061.2 18.7 Q 1110.7 16.9, 1159.5 18.8 Q 1165.4 17.6, 1165.6 25.2 Q 1165.3 31.4, 1166.6 37.9 Q 1166.8 43.7, 1158.6 44.0 Q 1108.6 44.7, 1061.2 44.7 Q 1053.3 43.2, 1054.4 38.3 Q 1054.9 29.9, 1055.2 24.1 Q 1054.2 17.3, 1060.8 17.6" fill="none" stroke="#6D28D9" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<text x="1110.1" y="35.5" text-anchor="middle" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="700" fill="#4C1D95">企业魔改对照</text>
+<text x="34.0" y="90.0" font-size="13.5" fill="#5C6378">把 SagaCompensation.tla 的「持久日志 + 下游幂等」双守卫映射到六类主流生产系统的真实契约与盲区</text>
+<path d="M 34.3 110.3 C 407.6 110.5, 792.4 109.9, 1165.7 110.4" fill="none" stroke="#D4CBB8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<rect x="30.0" y="128.0" width="1140.0" height="54.0" rx="8.0" fill="#EDE9FE" fill-opacity="0.9"/><path d="M -24.8 182.0 L 22.7 128.0 M -15.3 182.0 L 31.6 128.0 M -5.8 182.0 L 40.9 128.0 M 4.4 182.0 L 50.1 128.0 M 12.5 182.0 L 59.0 128.0 M 22.1 182.0 L 66.6 128.0 M 30.2 182.0 L 77.4 128.0 M 39.7 182.0 L 86.4 128.0 M 48.2 182.0 L 95.5 128.0 M 58.6 182.0 L 104.1 128.0 M 66.1 182.0 L 113.6 128.0 M 75.4 182.0 L 122.0 128.0 M 84.3 182.0 L 131.4 128.0 M 94.8 182.0 L 140.2 128.0 M 103.2 182.0 L 149.4 128.0 M 113.6 182.0 L 158.0 128.0 M 123.1 182.0 L 168.0 128.0 M 131.3 182.0 L 176.2 128.0 M 140.4 182.0 L 186.2 128.0 M 150.8 182.0 L 195.3 128.0 M 159.3 182.0 L 203.8 128.0 M 167.1 182.0 L 214.0 128.0 M 176.7 182.0 L 222.6 128.0 M 185.4 182.0 L 231.0 128.0 M 193.8 182.0 L 239.6 128.0 M 203.3 182.0 L 248.5 128.0 M 212.5 182.0 L 257.6 128.0 M 221.5 182.0 L 267.2 128.0 M 229.7 182.0 L 276.5 128.0 M 239.4 182.0 L 284.4 128.0 M 248.3 182.0 L 294.9 128.0 M 258.5 182.0 L 303.9 128.0 M 267.0 182.0 L 312.9 128.0 M 275.7 182.0 L 321.2 128.0 M 284.5 182.0 L 330.7 128.0 M 293.6 182.0 L 340.7 128.0 M 303.5 182.0 L 349.1 128.0 M 312.3 182.0 L 358.9 128.0 M 321.8 182.0 L 368.1 128.0 M 331.5 182.0 L 376.7 128.0 M 340.6 182.0 L 387.2 128.0 M 349.2 182.0 L 395.4 128.0 M 359.1 182.0 L 403.6 128.0 M 366.8 182.0 L 412.7 128.0 M 377.2 182.0 L 421.4 128.0 M 386.2 182.0 L 431.1 128.0 M 395.7 182.0 L 441.2 128.0 M 404.3 182.0 L 451.8 128.0 M 413.5 182.0 L 459.9 128.0 M 422.5 182.0 L 469.4 128.0 M 433.7 182.0 L 477.8 128.0 M 442.8 182.0 L 487.9 128.0 M 452.7 182.0 L 497.1 128.0 M 460.8 182.0 L 508.0 128.0 M 471.5 182.0 L 516.0 128.0 M 480.7 182.0 L 525.7 128.0 M 488.5 182.0 L 536.1 128.0 M 498.2 182.0 L 545.0 128.0 M 509.1 182.0 L 553.7 128.0 M 517.6 182.0 L 564.1 128.0 M 527.7 182.0 L 573.1 128.0 M 535.5 182.0 L 582.2 128.0 M 544.4 182.0 L 590.4 128.0 M 554.2 182.0 L 599.0 128.0 M 563.0 182.0 L 609.5 128.0 M 571.7 182.0 L 618.7 128.0 M 582.1 182.0 L 626.7 128.0 M 590.3 182.0 L 636.6 128.0 M 598.6 182.0 L 645.0 128.0 M 608.1 182.0 L 653.4 128.0 M 616.5 182.0 L 663.9 128.0 M 625.3 182.0 L 672.3 128.0 M 635.1 182.0 L 680.2 128.0 M 644.4 182.0 L 688.9 128.0 M 653.8 182.0 L 698.4 128.0 M 660.8 182.0 L 708.3 128.0 M 671.1 182.0 L 717.1 128.0 M 681.2 182.0 L 725.7 128.0 M 690.5 182.0 L 735.6 128.0 M 698.4 182.0 L 744.5 128.0 M 708.0 182.0 L 753.5 128.0 M 716.4 182.0 L 762.2 128.0 M 726.1 182.0 L 771.1 128.0 M 734.4 182.0 L 779.4 128.0 M 744.4 182.0 L 788.8 128.0 M 753.2 182.0 L 798.9 128.0 M 762.5 182.0 L 807.0 128.0 M 771.1 182.0 L 815.8 128.0 M 780.2 182.0 L 825.6 128.0 M 787.6 182.0 L 834.8 128.0 M 796.8 182.0 L 843.8 128.0 M 806.1 182.0 L 851.0 128.0 M 814.1 182.0 L 860.1 128.0 M 822.9 182.0 L 869.2 128.0 M 830.5 182.0 L 878.0 128.0 M 840.1 182.0 L 885.3 128.0 M 848.7 182.0 L 893.7 128.0 M 857.3 182.0 L 903.1 128.0 M 866.5 182.0 L 911.4 128.0 M 874.0 182.0 L 920.8 128.0 M 883.9 182.0 L 930.0 128.0 M 891.8 182.0 L 938.7 128.0 M 900.1 182.0 L 946.9 128.0 M 910.6 182.0 L 954.7 128.0 M 918.7 182.0 L 963.7 128.0 M 927.9 182.0 L 972.8 128.0 M 936.4 182.0 L 983.7 128.0 M 947.0 182.0 L 991.8 128.0 M 955.7 182.0 L 1002.1 128.0 M 964.7 182.0 L 1009.7 128.0 M 973.4 182.0 L 1019.2 128.0 M 982.0 182.0 L 1027.6 128.0 M 991.3 182.0 L 1037.4 128.0 M 1001.1 182.0 L 1047.1 128.0 M 1009.2 182.0 L 1056.7 128.0 M 1018.2 182.0 L 1064.5 128.0 M 1026.1 182.0 L 1073.6 128.0 M 1035.4 182.0 L 1082.7 128.0 M 1046.1 182.0 L 1091.3 128.0 M 1055.6 182.0 L 1100.4 128.0 M 1064.1 182.0 L 1109.3 128.0 M 1073.0 182.0 L 1118.5 128.0 M 1081.2 182.0 L 1127.5 128.0 M 1090.8 182.0 L 1136.2 128.0 M 1098.9 182.0 L 1145.2 128.0 M 1108.1 182.0 L 1152.6 128.0 M 1115.5 182.0 L 1162.5 128.0 M 1125.6 182.0 L 1171.4 128.0 M 1134.2 182.0 L 1180.1 128.0 M 1142.3 182.0 L 1188.7 128.0 M 1151.2 182.0 L 1197.0 128.0 M 1161.0 182.0 L 1206.2 128.0 M 1169.1 182.0 L 1215.8 128.0 M 1179.0 182.0 L 1225.3 128.0 M 1187.3 182.0 L 1234.9 128.0 M 1197.2 182.0 L 1242.5 128.0 M 1205.0 182.0 L 1252.1 128.0 M 1215.0 182.0 L 1261.1 128.0" clip-path="url(#hc1)" fill="none" stroke="#2B2D42" stroke-width="1.2" stroke-linecap="round" opacity="0.22"/><path d="M 38.6 128.1 Q 599.4 127.8, 1161.4 128.4 Q 1170.0 128.5, 1170.4 136.4 Q 1170.2 155.4, 1169.7 174.7 Q 1169.6 181.4, 1161.3 182.2 Q 599.6 182.3, 37.6 181.8 Q 29.3 182.3, 30.4 174.1 Q 30.8 155.0, 29.6 136.6 Q 30.5 127.8, 37.3 127.6" fill="none" stroke="#2B2D42" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 38.3 128.3 Q 599.7 126.7, 1162.1 127.2 Q 1169.8 128.2, 1170.6 136.9 Q 1170.0 155.8, 1169.3 174.9 Q 1170.3 181.7, 1161.8 182.4 Q 600.5 181.6, 38.1 181.5 Q 30.8 182.7, 30.7 173.1 Q 31.4 154.9, 29.9 136.9 Q 29.5 128.1, 37.1 127.7" fill="none" stroke="#2B2D42" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<text x="42.0" y="160.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#2B2D42">方案 / 工业系统</text>
+<path d="M 217.5 131.9 C 217.2 147.2, 218.7 162.8, 218.0 178.2" fill="none" stroke="#B4AEC8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="228.0" y="151.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">持久进度载体（对应</text>
+<text x="228.0" y="169.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">durableLog）</text>
+<path d="M 447.0 131.9 C 447.2 147.2, 448.1 162.8, 447.8 178.3" fill="none" stroke="#B4AEC8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="457.3" y="160.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">崩溃重入与阻塞窗特性</text>
+<path d="M 683.0 131.9 C 682.2 147.2, 683.2 162.8, 683.3 178.0" fill="none" stroke="#B4AEC8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="693.1" y="151.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">下游副作用去重（对应</text>
+<text x="693.1" y="169.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">idemStore）</text>
+<path d="M 919.2 132.1 C 918.7 147.2, 919.8 162.8, 918.6 178.0" fill="none" stroke="#B4AEC8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="928.9" y="160.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13" font-weight="700" fill="#2B2D42">典型工程代价与隐藏盲区</text>
+<rect x="30.0" y="190.0" width="1140.0" height="97.0" rx="8.0" fill="#FFFFFF" fill-opacity="0.9"/><path d="M 38.3 189.7 Q 600.6 191.0, 1162.1 189.9 Q 1169.5 189.7, 1170.0 198.3 Q 1170.5 239.7, 1169.4 278.7 Q 1170.6 286.8, 1162.1 287.6 Q 600.8 287.2, 38.0 286.6 Q 30.3 287.1, 29.5 278.4 Q 30.0 237.3, 29.7 197.6 Q 29.5 190.0, 37.7 190.6" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 38.3 190.9 Q 601.0 191.5, 1162.2 190.5 Q 1170.3 190.2, 1169.8 197.4 Q 1169.7 239.7, 1169.3 278.2 Q 1169.1 286.9, 1161.2 287.9 Q 601.7 285.8, 37.5 286.6 Q 29.4 286.8, 30.0 278.6 Q 29.4 237.8, 30.9 198.5 Q 29.9 190.6, 37.6 190.4" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="192.0" width="6" height="93.0" rx="3" fill="#DC2626" opacity="0.82"/>
+<text x="46.0" y="211.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#991B1B">PostgreSQL /</text>
+<text x="46.0" y="230.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#991B1B">MySQL XA</text>
+<text x="46.0" y="249.0" font-size="11" fill="#5C6378">经典数据库 2PC</text>
+<rect x="46.0" y="254.0" width="90.5" height="18" rx="9" fill="#FEE2E2" stroke="#DC2626" stroke-width="1"/><text x="91.3" y="266.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991B1B">单点协调阻塞</text>
+<path d="M 218.1 195.9 C 218.1 224.1, 217.5 252.9, 218.4 280.6" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="228.0" y="211.0" font-size="12.2" fill="#2B2D42">参与者本地 WAL 持久化</text>
+<text x="228.0" y="229.0" font-size="12.2" fill="#2B2D42">PREPARED 事务记录，外部 TM</text>
+<text x="228.0" y="247.0" font-size="12.2" fill="#2B2D42">写协调日志</text>
+<path d="M 447.1 195.8 C 446.5 224.1, 446.6 252.9, 447.5 280.6" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="457.3" y="211.0" font-size="12.2" fill="#2B2D42">TM 崩溃后参与者陷入阻塞窗，长</text>
+<text x="457.3" y="229.0" font-size="12.2" fill="#2B2D42">持行锁与 MVCC 快照，需人工介</text>
+<text x="457.3" y="247.0" font-size="12.2" fill="#2B2D42">入</text>
+<path d="M 682.8 196.4 C 683.4 224.1, 682.8 252.9, 682.9 281.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="693.1" y="211.0" font-size="12.2" fill="#2B2D42">协议层原生保证同库原子提交，无</text>
+<text x="693.1" y="229.0" font-size="12.2" fill="#2B2D42">需业务层编写补偿逻辑</text>
+<path d="M 918.8 195.5 C 918.9 224.1, 919.7 252.9, 919.0 280.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="928.9" y="211.0" font-size="12.2" fill="#2B2D42">PostgreSQL 官方明确警告：未决</text>
+<text x="928.9" y="229.0" font-size="12.2" fill="#2B2D42">PREPARED 事务会阻止 VACUUM 推</text>
+<text x="928.9" y="247.0" font-size="12.2" fill="#2B2D42">进并耗尽连接</text>
+<rect x="30.0" y="295.0" width="1140.0" height="78.0" rx="8.0" fill="#FBF8F1" fill-opacity="0.9"/><path d="M 38.5 295.6 Q 600.0 294.5, 1162.5 295.5 Q 1169.9 294.6, 1169.6 303.0 Q 1170.3 333.5, 1169.3 364.3 Q 1170.3 373.3, 1162.2 373.7 Q 599.0 373.7, 37.8 372.5 Q 30.2 372.8, 30.4 364.5 Q 29.6 333.6, 29.4 303.6 Q 29.8 295.4, 37.6 294.4" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 38.0 294.8 Q 598.8 294.8, 1162.6 295.7 Q 1169.1 294.8, 1170.4 302.9 Q 1171.0 333.6, 1169.9 365.5 Q 1170.3 372.8, 1161.6 372.7 Q 599.0 373.0, 37.5 372.1 Q 29.8 372.8, 29.2 365.5 Q 31.1 333.1, 30.7 302.4 Q 30.0 294.1, 37.8 295.0" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="297.0" width="6" height="74.0" rx="3" fill="#2563EB" opacity="0.82"/>
+<text x="46.0" y="316.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#1E3A8A">Google Spanner</text>
+<text x="46.0" y="335.0" font-size="11" fill="#5C6378">2PC over Paxos</text>
+<rect x="46.0" y="340.0" width="90.5" height="18" rx="9" fill="#DBEAFE" stroke="#2563EB" stroke-width="1"/><text x="91.3" y="352.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E3A8A">高可用协调者</text>
+<path d="M 217.7 300.8 C 217.9 322.8, 218.9 345.2, 218.3 367.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="228.0" y="316.0" font-size="12.2" fill="#2B2D42">协调者组与参与者组均为多副本</text>
+<text x="228.0" y="334.0" font-size="12.2" fill="#2B2D42">Paxos 状态机，提交记录跨机房</text>
+<text x="228.0" y="352.0" font-size="12.2" fill="#2B2D42">复制</text>
+<path d="M 447.0 300.7 C 448.0 322.8, 448.0 345.2, 447.6 366.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="457.3" y="316.0" font-size="12.2" fill="#2B2D42">消除协调者单点宕机阻塞；仍受跨</text>
+<text x="457.3" y="334.0" font-size="12.2" fill="#2B2D42">地域两轮 RTT 与分布式锁争用延</text>
+<text x="457.3" y="352.0" font-size="12.2" fill="#2B2D42">迟约束</text>
+<path d="M 683.0 301.1 C 682.6 322.8, 683.7 345.2, 682.7 367.0" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="693.1" y="316.0" font-size="12.2" fill="#2B2D42">内核统一保证跨分片外部一致性，</text>
+<text x="693.1" y="334.0" font-size="12.2" fill="#2B2D42">免去业务层幂等与补偿代码</text>
+<path d="M 918.5 301.2 C 919.7 322.8, 918.4 345.2, 918.8 367.1" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="928.9" y="316.0" font-size="12.2" fill="#2B2D42">仅限单一分布式数据库边界内，无法</text>
+<text x="928.9" y="334.0" font-size="12.2" fill="#2B2D42">把外部支付网关或第三方 REST API</text>
+<text x="928.9" y="352.0" font-size="12.2" fill="#2B2D42">纳入 2PC</text>
+<rect x="30.0" y="381.0" width="1140.0" height="78.0" rx="8.0" fill="#FFFFFF" fill-opacity="0.9"/><path d="M 37.7 381.6 Q 600.3 380.9, 1162.2 380.9 Q 1170.5 381.0, 1169.5 389.6 Q 1169.8 419.0, 1170.2 451.1 Q 1169.3 458.9, 1162.0 459.2 Q 598.8 458.4, 38.2 459.3 Q 30.0 459.5, 29.5 451.5 Q 30.0 419.7, 30.5 388.6 Q 30.5 381.4, 37.8 381.5" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 38.1 380.4 Q 598.9 381.4, 1161.3 381.2 Q 1170.4 381.8, 1170.6 388.7 Q 1169.3 419.9, 1169.7 450.1 Q 1170.7 458.9, 1162.2 458.4 Q 601.5 459.8, 37.8 459.0 Q 30.7 458.7, 29.7 451.9 Q 29.0 421.6, 29.1 388.8 Q 30.4 380.5, 38.8 381.4" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="383.0" width="6" height="74.0" rx="3" fill="#0F766E" opacity="0.82"/>
+<text x="46.0" y="402.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#134E4A">Outbox + Debezium</text>
+<text x="46.0" y="421.0" font-size="11" fill="#5C6378">本地事务 + CDC</text>
+<rect x="46.0" y="426.0" width="90.5" height="18" rx="9" fill="#CCFBF1" stroke="#0F766E" stroke-width="1"/><text x="91.3" y="438.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#134E4A">单跳原子发件</text>
+<path d="M 218.4 386.8 C 218.1 408.8, 218.6 431.2, 217.9 453.1" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="228.0" y="402.0" font-size="12.2" fill="#2B2D42">业务表更新与 outbox 事件表在</text>
+<text x="228.0" y="420.0" font-size="12.2" fill="#2B2D42">同一本地 ACID 事务提交，CDC</text>
+<text x="228.0" y="438.0" font-size="12.2" fill="#2B2D42">读 binlog/WAL</text>
+<path d="M 446.8 387.3 C 446.3 408.8, 448.2 431.2, 447.0 452.8" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="457.3" y="402.0" font-size="12.2" fill="#2B2D42">消除「写库成功但发 MQ 失败」撕</text>
+<text x="457.3" y="420.0" font-size="12.2" fill="#2B2D42">裂；消息层提供至少一次（At-</text>
+<text x="457.3" y="438.0" font-size="12.2" fill="#2B2D42">Least-Once）投递</text>
+<path d="M 683.4 387.3 C 684.0 408.8, 682.9 431.2, 683.4 453.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="693.1" y="402.0" font-size="12.2" fill="#2B2D42">消费端必须在本地事务中维护去重</text>
+<text x="693.1" y="420.0" font-size="12.2" fill="#2B2D42">表（event_id 唯一约束）防止重</text>
+<text x="693.1" y="438.0" font-size="12.2" fill="#2B2D42">放重复执行</text>
+<path d="M 919.0 386.5 C 918.8 408.8, 918.9 431.2, 918.8 453.1" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="928.9" y="402.0" font-size="12.2" fill="#2B2D42">只解决单跳事件发布原子性，多步逆</text>
+<text x="928.9" y="420.0" font-size="12.2" fill="#2B2D42">序补偿仍需上层编排状态机管理</text>
+<rect x="30.0" y="467.0" width="1140.0" height="78.0" rx="8.0" fill="#FBF8F1" fill-opacity="0.9"/><path d="M 37.4 467.1 Q 601.0 467.4, 1161.9 466.4 Q 1169.8 467.2, 1169.8 474.9 Q 1169.5 506.9, 1170.7 537.0 Q 1169.7 545.4, 1162.6 544.8 Q 599.1 545.9, 38.6 544.5 Q 30.1 545.4, 30.3 536.6 Q 29.7 506.2, 30.4 474.8 Q 29.4 466.9, 38.6 466.3" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 38.3 466.3 Q 598.7 468.2, 1162.1 467.5 Q 1169.9 467.2, 1170.7 475.0 Q 1171.3 507.3, 1169.9 536.9 Q 1170.4 544.9, 1161.3 545.5 Q 600.1 545.5, 38.9 545.6 Q 30.9 544.6, 30.4 537.9 Q 29.7 505.9, 30.0 475.5 Q 30.6 466.4, 38.9 467.9" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="469.0" width="6" height="74.0" rx="3" fill="#15803D" opacity="0.82"/>
+<text x="46.0" y="488.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#14532D">Temporal</text>
+<text x="46.0" y="507.0" font-size="11" fill="#5C6378">事件溯源持久化执行</text>
+<rect x="46.0" y="512.0" width="77.4" height="18" rx="9" fill="#DCFCE7" stroke="#15803D" stroke-width="1"/><text x="84.7" y="524.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#14532D">确定性重放</text>
+<path d="M 217.6 472.6 C 218.8 494.8, 218.7 517.2, 217.7 539.3" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="228.0" y="488.0" font-size="12.2" fill="#2B2D42">服务端持久化追加式 Event</text>
+<text x="228.0" y="506.0" font-size="12.2" fill="#2B2D42">History，Worker 崩溃后重放历</text>
+<text x="228.0" y="524.0" font-size="12.2" fill="#2B2D42">史恢复精确执行栈</text>
+<path d="M 447.4 472.6 C 446.9 494.8, 448.3 517.2, 446.9 538.8" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="457.3" y="488.0" font-size="12.2" fill="#2B2D42">Activity 超时或 Worker 宕机自</text>
+<text x="457.3" y="506.0" font-size="12.2" fill="#2B2D42">动按策略重派，彻底消除编排器内</text>
+<text x="457.3" y="524.0" font-size="12.2" fill="#2B2D42">存丢进度</text>
+<path d="M 683.3 472.9 C 682.7 494.8, 684.1 517.2, 682.8 539.3" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="693.1" y="488.0" font-size="12.2" fill="#2B2D42">Activity 默认至少一次执行；下</text>
+<text x="693.1" y="506.0" font-size="12.2" fill="#2B2D42">游必须使用业务幂等键（如</text>
+<text x="693.1" y="524.0" font-size="12.2" fill="#2B2D42">WorkflowID+ActivityID）</text>
+<path d="M 919.0 473.4 C 919.5 494.8, 918.3 517.2, 918.4 538.8" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="928.9" y="488.0" font-size="12.2" fill="#2B2D42">Workflow 代码严禁非确定性调用（</text>
+<text x="928.9" y="506.0" font-size="12.2" fill="#2B2D42">系统时钟/随机数/直连 I/O），升级</text>
+<text x="928.9" y="524.0" font-size="12.2" fill="#2B2D42">须做版本分支</text>
+<rect x="30.0" y="553.0" width="1140.0" height="78.0" rx="8.0" fill="#FFFFFF" fill-opacity="0.9"/><path d="M 37.8 552.6 Q 601.2 552.6, 1161.6 552.9 Q 1169.5 552.9, 1170.1 561.3 Q 1168.8 592.3, 1169.9 623.2 Q 1169.7 631.7, 1161.6 630.8 Q 598.8 631.0, 37.9 630.3 Q 29.9 631.4, 29.6 623.3 Q 28.9 592.7, 30.3 560.5 Q 30.4 553.0, 38.4 553.1" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 37.7 553.3 Q 600.3 554.5, 1162.4 552.4 Q 1169.2 553.8, 1170.5 561.4 Q 1170.0 590.6, 1170.6 622.1 Q 1169.8 630.9, 1161.6 630.4 Q 601.3 630.6, 37.7 630.2 Q 29.5 630.4, 29.3 623.0 Q 29.9 592.9, 30.1 560.5 Q 30.8 552.1, 37.3 552.6" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="555.0" width="6" height="74.0" rx="3" fill="#B45309" opacity="0.82"/>
+<text x="46.0" y="574.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#78350F">AWS Step Functions</text>
+<text x="46.0" y="593.0" font-size="11" fill="#5C6378">托管状态机编排</text>
+<rect x="46.0" y="598.0" width="87.5" height="18" rx="9" fill="#FEF3C7" stroke="#B45309" stroke-width="1"/><text x="89.7" y="610.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#78350F">标准 vs 快速</text>
+<path d="M 217.5 559.3 C 218.7 580.8, 218.8 603.2, 217.8 625.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="228.0" y="574.0" font-size="12.2" fill="#2B2D42">Standard 工作流持久化每步状态</text>
+<text x="228.0" y="592.0" font-size="12.2" fill="#2B2D42">转换，内置 Catch/Retry 显式声</text>
+<text x="228.0" y="610.0" font-size="12.2" fill="#2B2D42">明补偿分支</text>
+<path d="M 447.1 558.7 C 447.4 580.8, 446.9 603.2, 446.8 624.6" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="457.3" y="574.0" font-size="12.2" fill="#2B2D42">托管服务接管崩溃恢复；Express</text>
+<text x="457.3" y="592.0" font-size="12.2" fill="#2B2D42">模式仅至少一次语义，无去重保证</text>
+<path d="M 682.9 558.6 C 682.2 580.8, 683.5 603.2, 683.2 625.1" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="693.1" y="574.0" font-size="12.2" fill="#2B2D42">Task 超时重调下游 Lambda/API</text>
+<text x="693.1" y="592.0" font-size="12.2" fill="#2B2D42">时，须在下游实现基于执行令牌的</text>
+<text x="693.1" y="610.0" font-size="12.2" fill="#2B2D42">幂等表</text>
+<path d="M 919.0 559.3 C 918.8 580.8, 917.9 603.2, 918.4 624.6" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="928.9" y="574.0" font-size="12.2" fill="#2B2D42">状态载荷存在体积上限（256 KB），</text>
+<text x="928.9" y="592.0" font-size="12.2" fill="#2B2D42">复杂补偿逻辑易使 ASL JSON 定义</text>
+<text x="928.9" y="610.0" font-size="12.2" fill="#2B2D42">膨胀难测</text>
+<rect x="30.0" y="639.0" width="1140.0" height="78.0" rx="8.0" fill="#FBF8F1" fill-opacity="0.9"/><path d="M 37.4 639.0 Q 600.6 639.1, 1162.7 638.4 Q 1170.1 638.7, 1170.6 646.7 Q 1170.9 677.5, 1170.3 709.0 Q 1169.8 716.8, 1161.7 717.1 Q 599.7 716.7, 38.3 716.7 Q 29.6 717.2, 30.3 709.7 Q 29.6 678.6, 30.7 646.9 Q 29.3 639.2, 38.0 638.9" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 38.2 638.6 Q 598.7 639.2, 1162.8 638.4 Q 1170.6 638.2, 1170.4 647.2 Q 1170.9 678.6, 1170.0 708.7 Q 1170.0 717.2, 1161.3 716.1 Q 598.8 716.9, 37.7 717.1 Q 29.7 716.9, 30.2 709.0 Q 28.7 678.2, 30.2 646.6 Q 30.2 639.5, 38.4 639.9" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<rect x="32.0" y="641.0" width="6" height="74.0" rx="3" fill="#6D28D9" opacity="0.82"/>
+<text x="46.0" y="660.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#4C1D95">Restate</text>
+<text x="46.0" y="679.0" font-size="11" fill="#5C6378">日志化 RPC 运行时</text>
+<rect x="46.0" y="684.0" width="103.6" height="18" rx="9" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1"/><text x="97.8" y="696.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4C1D95">日志内联副作用</text>
+<path d="M 218.0 645.1 C 217.8 666.8, 217.8 689.2, 217.6 710.6" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="228.0" y="660.0" font-size="12.2" fill="#2B2D42">服务调用与 ctx.run 结果按顺序</text>
+<text x="228.0" y="678.0" font-size="12.2" fill="#2B2D42">写入持久 Journal，故障时按索</text>
+<text x="228.0" y="696.0" font-size="12.2" fill="#2B2D42">引确定性回放</text>
+<path d="M 447.0 644.6 C 446.5 666.8, 448.0 689.2, 447.6 711.1" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="457.3" y="660.0" font-size="12.2" fill="#2B2D42">Virtual Objects 按 Key 串行化并</text>
+<text x="457.3" y="678.0" font-size="12.2" fill="#2B2D42">发请求，消除同一订单上的并发重</text>
+<text x="457.3" y="696.0" font-size="12.2" fill="#2B2D42">入竞争</text>
+<path d="M 683.4 645.0 C 683.7 666.8, 682.3 689.2, 683.3 711.5" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="693.1" y="660.0" font-size="12.2" fill="#2B2D42">Journal 仅记录已完成应答；若在</text>
+<text x="693.1" y="678.0" font-size="12.2" fill="#2B2D42">外部副作用生效后、写回 Journal</text>
+<text x="693.1" y="696.0" font-size="12.2" fill="#2B2D42">前宕机仍需下游幂等</text>
+<path d="M 918.7 645.1 C 918.2 666.8, 917.9 689.2, 918.8 711.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="928.9" y="660.0" font-size="12.2" fill="#2B2D42">引入独立运行时与代理链路，团队需</text>
+<text x="928.9" y="678.0" font-size="12.2" fill="#2B2D42">运维日志存储集群并遵循 SDK 确定</text>
+<text x="928.9" y="696.0" font-size="12.2" fill="#2B2D42">性边界</text>
+<rect x="34.0" y="729.0" width="1132.0" height="34.5" rx="8.0" fill="#F7F3E8" fill-opacity="0.9"/><path d="M 41.5 728.9 Q 600.4 729.5, 1158.3 728.7 Q 1166.0 729.0, 1165.7 737.4 Q 1165.3 745.5, 1166.5 756.1 Q 1165.7 763.0, 1158.1 763.2 Q 601.1 763.5, 41.8 763.7 Q 33.9 763.6, 34.5 755.7 Q 33.6 745.5, 33.7 736.6 Q 34.0 729.5, 41.8 728.9" fill="none" stroke="#C7BEAA" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 41.9 729.3 Q 599.5 728.1, 1158.7 728.5 Q 1166.4 728.4, 1166.5 736.2 Q 1166.6 747.6, 1166.6 755.6 Q 1166.7 763.1, 1157.8 764.1 Q 600.1 764.3, 42.8 764.1 Q 34.3 763.2, 33.4 755.1 Q 34.8 745.7, 33.4 736.7 Q 34.1 728.7, 41.2 728.9" fill="none" stroke="#C7BEAA" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<text x="46.0" y="749.0" font-size="12.5" fill="#5C6378">注：所有支持崩溃恢复的持久化工作流引擎本质上都在提供可靠的 durableLog，但跨越进程与网络调用外部系统时，均无法替代下游侧的原子 idemStore。</text>
+</svg>

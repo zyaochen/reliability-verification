@@ -1,0 +1,155 @@
+{
+  "type": "spacetime",
+  "title": "TLC 实跑 9 步最短反例：EnableFencing = FALSE 下 c1 僵尸写击穿 NoStaleWrite",
+  "subtitle": "逐状态复原 LeaseFencingBuggy.cfg 反例 Trace（generated=218, distinct=167, depth=9, returncode=12）",
+  "width": 1180,
+  "lane_height": 106,
+  "nodes": [
+    {
+      "id": "c1",
+      "label": "Client c1",
+      "role": "旧租约持有者",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "lock",
+      "label": "LockService",
+      "role": "单调令牌源",
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "c2",
+      "label": "Client c2",
+      "role": "新租约持有者",
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "store",
+      "label": "Storage",
+      "role": "无栅栏存储节点",
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "lock",
+      "t": 0.3,
+      "label": "S1 Init",
+      "tone": "slate",
+      "pos": "above"
+    },
+    {
+      "node": "c1",
+      "t": 2.4,
+      "label": "S3 PrepareWrite(c1)",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "c1",
+      "t": 3.7,
+      "t2": 4.9,
+      "kind": "gc_pause",
+      "label": "S4 GCPauseExceedsLease",
+      "tone": "purple",
+      "pos": "below"
+    },
+    {
+      "node": "lock",
+      "t": 4.1,
+      "label": "leaseHolder=\"none\"",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "c1",
+      "t": 5.5,
+      "label": "S5 GCResume(c1)",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "c2",
+      "t": 7.4,
+      "label": "S7 PrepareWrite(c2)",
+      "tone": "green",
+      "pos": "above"
+    },
+    {
+      "node": "store",
+      "t": 8.7,
+      "kind": "commit",
+      "label": "val=2, max=2",
+      "tone": "green",
+      "pos": "above"
+    },
+    {
+      "node": "store",
+      "t": 10.6,
+      "kind": "crash",
+      "label": "val=1 < max=2 违背",
+      "tone": "red",
+      "pos": "below"
+    }
+  ],
+  "messages": [
+    {
+      "from": "lock",
+      "to": "c1",
+      "t1": 0.9,
+      "t2": 1.6,
+      "label": "S2 Acquire(c1) tok=1",
+      "tone": "blue",
+      "mono": true
+    },
+    {
+      "from": "lock",
+      "to": "c2",
+      "t1": 6.0,
+      "t2": 6.7,
+      "label": "S6 Acquire(c2) tok=2",
+      "tone": "green",
+      "mono": true
+    },
+    {
+      "from": "c2",
+      "to": "store",
+      "t1": 8.0,
+      "t2": 8.7,
+      "label": "S8 ProcessWrite(c2)",
+      "tone": "green",
+      "mono": true
+    },
+    {
+      "from": "c1",
+      "to": "store",
+      "t1": 9.3,
+      "t2": 10.5,
+      "label": "S9 ProcessWrite(c1) tok=1",
+      "tone": "red",
+      "style": "dashed",
+      "mono": true
+    }
+  ],
+  "callouts": [
+    {
+      "node": "c1",
+      "t": 5.5,
+      "text": "TLC 广度优先搜索揭示的微妙顺序：S5 时 c1 已结束 GC 恢复运行，甚至早于 S6 的 c2 拿租约，但只要 c1 的写请求在网络或调度中晚于 S8 到达存储，仍能触发 S9 覆盖。",
+      "side": "bottom",
+      "tone": "amber"
+    },
+    {
+      "node": "store",
+      "t": 10.2,
+      "text": "S9 致命一击：EnableFencing = FALSE 时存储层无条件执行 storageVal' = 1，而 maxToken 保持 2，NoStaleWrite（storageVal >= maxToken）立即宣告失败。",
+      "side": "bottom",
+      "tone": "red"
+    }
+  ],
+  "note": "全部 9 个状态名与动作顺序逐字取自 tla_verified.json 中 LeaseFencing.tla + LeaseFencingBuggy.cfg 的真实 TLC 实跑输出。"
+}

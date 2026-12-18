@@ -1,0 +1,134 @@
+{
+  "type": "state_machine",
+  "title": "SagaCompensation.tla 编排器与下游联合状态机：15 个动作与崩溃重入回路",
+  "subtitle": "对照 labs/tla/SagaCompensation.tla（L21–L273）：9 个状态变量如何刻画正向执行、逆序补偿与任意时点崩溃恢复",
+  "width": 1160,
+  "row_height": 172,
+  "states": [
+    {
+      "id": "init",
+      "label": "Init 初始态",
+      "sub": "sagaStatus=Running\ncharge=0, inv=0",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "charge",
+      "label": "Charge 扣款段",
+      "sub": "ChargeSent -> ChargeDone\nWAL: ChargeLogged",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "reserve",
+      "label": "Reserve 锁库段",
+      "sub": "ReserveSent -> ReserveDone\nWAL: ReserveLogged",
+      "row": 0,
+      "col": 2,
+      "tone": "teal",
+      "icon": "server"
+    },
+    {
+      "id": "committed",
+      "label": "Committed 提交",
+      "sub": "orchStep=Finished\ncharge-refund=1, inv=1",
+      "row": 0,
+      "col": 3,
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "crashed",
+      "label": "Crashed 崩溃态",
+      "sub": "orchStep=Crashed\npendingAck=\"none\"",
+      "row": 1,
+      "col": 0,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "comp",
+      "label": "Compensating 退款",
+      "sub": "ChargeDone->CompSent->CompDone\nWAL: ReserveFailed/RefundLogged",
+      "row": 1,
+      "col": 2,
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "aborted",
+      "label": "Aborted 中止",
+      "sub": "orchStep=Finished\ncharge-refund=0, inv=0",
+      "row": 1,
+      "col": 3,
+      "tone": "purple",
+      "icon": "server"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "init",
+      "to": "charge",
+      "label": "Send/Exec/AckCharge",
+      "tone": "blue"
+    },
+    {
+      "from": "charge",
+      "to": "reserve",
+      "label": "Send/ExecOk/AckReserve",
+      "tone": "teal"
+    },
+    {
+      "from": "reserve",
+      "to": "committed",
+      "label": "FinishCommit",
+      "tone": "green"
+    },
+    {
+      "from": "reserve",
+      "to": "comp",
+      "label": "ExecReserveFail + AckReserveFail",
+      "tone": "amber"
+    },
+    {
+      "from": "comp",
+      "to": "aborted",
+      "label": "Send/Exec/AckComp + FinishAbort",
+      "tone": "purple"
+    },
+    {
+      "from": "charge",
+      "to": "crashed",
+      "label": "OrchestratorCrash",
+      "tone": "red",
+      "curve": 45
+    },
+    {
+      "from": "crashed",
+      "to": "init",
+      "label": "Recover (无WAL或空WAL)",
+      "tone": "red",
+      "style": "dashed",
+      "curve": -30
+    },
+    {
+      "from": "crashed",
+      "to": "comp",
+      "label": "Recover (WAL含ReserveFailed)",
+      "tone": "green",
+      "style": "dashed",
+      "curve": 35
+    }
+  ],
+  "guards_title": "核心安全不变量与双重守卫（SagaCompensation.tla）",
+  "guards": [
+    "ConsistentOutcome：chargeCount <= 1 /\\ refundCount <= chargeCount /\\ invReserved <= 1",
+    "终态守恒：Committed => (chargeCount - refundCount = 1 /\\ invReserved = 1)；Aborted => (chargeCount - refundCount = 0 /\\ invReserved = 0)",
+    "EnableIdempotentLog = TRUE：WAL（durableLog）按 RefundLogged > ReserveFailed > ReserveLogged > ChargeLogged 优先级重放，下游（idemStore）按幂等键去重"
+  ],
+  "note": "任意非 Init、非 Crashed、非 Finished 状态均可触发 OrchestratorCrash（上限 MaxCrashes = 4），包括 Exec* 已执行而 Ack* 尚未写入 WAL 的致命缝隙。"
+}

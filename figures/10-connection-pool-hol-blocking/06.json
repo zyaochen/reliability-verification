@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "多跳连接池容量、排队策略与全链路 Deadline 治理选型决策树",
+  "subtitle": "从连接池水位对齐、队序防老化到跨跳预算传递，避免「盲目扩池反而把吞吐腰斩」的经典陷阱",
+  "width": 1140,
+  "nodes": [
+    {
+      "id": "q_pool",
+      "kind": "question",
+      "label": "上游 B 连接池上限是否大于下游 C 有效并发？",
+      "tone": "amber"
+    },
+    {
+      "id": "anti_oversize",
+      "kind": "anti_pattern",
+      "label": "先收缩 B 连接池对齐 C 并发",
+      "detail": "扩池只会把排队推入下游 FIFO 引发队头老化（实测扩至 100 令 Goodput 跌 47%）",
+      "tone": "red"
+    },
+    {
+      "id": "q_proto",
+      "kind": "question",
+      "label": "跨跳协议是否支持透传剩余 Deadline 与取消？",
+      "tone": "amber"
+    },
+    {
+      "id": "add_header",
+      "kind": "choice",
+      "label": "补齐 grpc-timeout / x-envoy-upstream-rq-timeout-ms",
+      "detail": "全链路以单调剩余预算取代各跳固定超时，出队与下游入口双重守卫",
+      "tone": "blue"
+    },
+    {
+      "id": "q_queue",
+      "kind": "question",
+      "label": "过载时连接池等待队列是否仍为无界 FIFO？",
+      "tone": "amber"
+    },
+    {
+      "id": "lifo_codel",
+      "kind": "choice",
+      "label": "有界队列 + Adaptive LIFO / CoDel + 预算剪枝",
+      "detail": "新鲜请求优先拿槽，栈底超期请求快速弃载，消灭故障窗与恢复瞬间僵尸海啸",
+      "tone": "green"
+    },
+    {
+      "id": "db_mux",
+      "kind": "choice",
+      "label": "数据库层叠 PgBouncer 事务级复用 + statement_timeout",
+      "detail": "把剩余 Deadline 映射为 SQL 语句超时与舱壁隔离，防止慢查询锁死全部槽位",
+      "tone": "purple"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q_pool",
+      "to": "anti_oversize",
+      "label": "是（过度扩池）",
+      "tone": "red"
+    },
+    {
+      "from": "q_pool",
+      "to": "q_proto",
+      "label": "否（按 Little 定律对齐）",
+      "tone": "green"
+    },
+    {
+      "from": "q_proto",
+      "to": "add_header",
+      "label": "否（逐跳写死超时）",
+      "tone": "blue"
+    },
+    {
+      "from": "q_proto",
+      "to": "q_queue",
+      "label": "是（已透传预算）",
+      "tone": "green"
+    },
+    {
+      "from": "q_queue",
+      "to": "lifo_codel",
+      "label": "是（FIFO 积压）",
+      "tone": "green"
+    },
+    {
+      "from": "q_queue",
+      "to": "db_mux",
+      "label": "否（落至存储层）",
+      "tone": "purple"
+    }
+  ],
+  "note": "连接池的本质是并发闸门而非缓冲区；把排队留在支持 LIFO 与快速弃载的受控边界，并向后端透传剩余 Deadline，才能在局部退化时守住有效吞吐。"
+}

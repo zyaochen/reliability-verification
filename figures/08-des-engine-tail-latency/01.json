@@ -1,0 +1,49 @@
+{
+  "type": "evolution_chain",
+  "title": "从均值容量估算到纯标准库 DES 内核：为什么传统模型抓不住重尾突发",
+  "subtitle": "容量建模工具的四代演进——每一代都解决前一代的盲区，直到事件驱动优先队列落地",
+  "width": 1140,
+  "cols": 2,
+  "steps": [
+    {
+      "era": "第 1 代 · 静态均值",
+      "title": "均值容量与利特尔定律",
+      "tone": "slate",
+      "problem": "仅算 ρ = λ / (c·μ) = 0.80，看到 20% 冗余就认为容量安全。",
+      "breakthrough": "单行公式秒出吞吐上限（c=8, E[S]=20ms → 400 req/s）。",
+      "new_pain": "完全无视服务时间方差 Cs² 与突发过载，把 225ms 重尾误判为 20ms。"
+    },
+    {
+      "era": "第 2 代 · 稳态排队论",
+      "title": "Erlang-C 与 Allen-Cunneen 近似",
+      "tone": "blue",
+      "problem": "均值公式无法刻画排队等待时间 Wq 与多槽并发池化收益。",
+      "breakthrough": "导出 M/M/8 精确 E[Wq]=5.72ms、P99=103.04ms 与重尾 2.875x 方差放大。",
+      "new_pain": "假设 ρ<1 且系统处于无限长时间稳态，遇到 ρ=1.20 瞬态突发直接无解。"
+    },
+    {
+      "era": "第 3 代 · 固定步长",
+      "title": "时间步进仿真（Time-Stepping Δt）",
+      "tone": "amber",
+      "problem": "解析排队公式算不出 8 秒突发里的积压爬坡与恢复排空曲线。",
+      "breakthrough": "按固定节拍 Δt 推进时钟，可模拟任意时变到达率与有界队列。",
+      "new_pain": "粗步长 Δt=10ms 令峰值 P99 畸变 +174%（4588ms）；细步长 Δt=0.1ms 需 46 万轮空转。"
+    },
+    {
+      "era": "第 4 代 · 事件驱动",
+      "title": "纯标准库 DESEngine（heapq 优先队列）",
+      "tone": "green",
+      "problem": "需要兼得微秒级事件精度、毫秒级执行速度与跨版本确定性复现。",
+      "breakthrough": "直接跳至下一事件时间戳，3.2 万事件仅耗时 ~35ms 且 0 量化畸变，单调 _seq 打破平局。",
+      "new_pain": "仍受单种子方差与模型抽象边界约束，需配多随机种子区间统计与真实负载校准。"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "核心跃迁",
+      "text": "DES 不是要取代解析排队论，而是用 Erlang-C / Allen-Cunneen 校准稳态基线，再用 heapq 事件驱动攻克 ρ>1 的瞬态非线性相变。",
+      "tone": "amber"
+    }
+  ],
+  "note": "全部误差与步数数据均来自与 tools/sim.py des_queue 同构的 46s 实跑对照（c=8, E[S]=20ms, seed=42）。"
+}

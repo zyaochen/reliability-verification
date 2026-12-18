@@ -1,0 +1,134 @@
+{
+  "type": "spacetime",
+  "title": "TLC 实跑 5 步最短反例：UseWitnessQuorum = FALSE 下双区连通 Witness 却仍爆发脑裂",
+  "subtitle": "逐状态复原 RegionFailoverBuggy.cfg 反例 Trace（generated=59, distinct=26, depth=5, returncode=12）",
+  "width": 1180,
+  "lane_height": 112,
+  "nodes": [
+    {
+      "id": "east",
+      "label": "us_east",
+      "role": "原 Active（Epoch 1）",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "wit",
+      "label": "Witness",
+      "role": "第三方仲裁站（全程在线）",
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "west",
+      "label": "us_west",
+      "role": "原 Standby（盲目切主）",
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "east",
+      "t": 0.6,
+      "label": "S1 Init: Active(ep=1)",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "wit",
+      "t": 0.6,
+      "label": "owner=us_east, ep=1",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "west",
+      "t": 0.6,
+      "label": "S1 Init: Standby(ep=1)",
+      "tone": "slate",
+      "pos": "below"
+    },
+    {
+      "node": "wit",
+      "t": 4.2,
+      "label": "witReach 双区全 TRUE",
+      "tone": "green",
+      "pos": "above"
+    },
+    {
+      "node": "west",
+      "t": 4.6,
+      "label": "S3 DetectPeerLoss",
+      "tone": "amber",
+      "pos": "below"
+    },
+    {
+      "node": "west",
+      "t": 6.8,
+      "label": "S4 RequestFailover",
+      "tone": "purple",
+      "pos": "below"
+    },
+    {
+      "node": "east",
+      "t": 9.2,
+      "label": "依然 Active(ep=1)",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "west",
+      "t": 9.2,
+      "kind": "crash",
+      "label": "S5 PromoteRegion -> 双 Active 违背",
+      "tone": "red",
+      "pos": "below"
+    }
+  ],
+  "partitions": [
+    {
+      "t1": 2.3,
+      "t2": 10.0,
+      "between": ["east", "west"],
+      "label": "S2 PartitionRegions: regLinkUp = FALSE"
+    }
+  ],
+  "messages": [
+    {
+      "from": "east",
+      "to": "wit",
+      "t1": 1.3,
+      "t2": 1.9,
+      "label": "心跳健康",
+      "tone": "blue",
+      "dashed": true
+    },
+    {
+      "from": "west",
+      "to": "east",
+      "t1": 3.0,
+      "t2": 3.8,
+      "label": "跨区心跳超时",
+      "tone": "red",
+      "lost": true
+    }
+  ],
+  "callouts": [
+    {
+      "node": "wit",
+      "t": 6.8,
+      "text": "最反直觉的机器发现：全程未发生 CutWitnessLink，双区到 Witness 完全畅通，us_east 从未失活且 witnessOwner 始终为 us_east。",
+      "side": "top",
+      "tone": "amber"
+    },
+    {
+      "node": "west",
+      "t": 9.0,
+      "text": "S5 击穿 SingleActiveRegion：因 UseWitnessQuorum = FALSE，PromoteRegion(\"us_west\") 绕过仲裁直接置 regState[\"us_west\"]=\"Active\"，双主同时接写。",
+      "side": "bottom",
+      "tone": "red"
+    }
+  ],
+  "note": "全部 5 个状态名与变量取值逐字取自 tla_verified.json 中 RegionFailover.tla + RegionFailoverBuggy.cfg 的真实 TLC 实跑输出。"
+}

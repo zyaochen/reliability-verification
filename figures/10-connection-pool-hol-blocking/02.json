@@ -1,0 +1,121 @@
+{
+  "type": "state_machine",
+  "title": "3 跳连接池排队状态机与四道 Deadline 快速止血闸门",
+  "subtitle": "对应 tools/sim.py conn_pool 的全链路请求生命周期：LIFO 保新鲜度 + 4 处剩余预算守卫联合拦截僵尸工作",
+  "width": 1240,
+  "row_height": 225,
+  "states": [
+    {
+      "id": "hop_a",
+      "label": "A 跳到达打标",
+      "sub": "deadline = now + 200ms · A ~6ms",
+      "row": 0,
+      "col": 0,
+      "tone": "blue",
+      "icon": "clock"
+    },
+    {
+      "id": "b_queue",
+      "label": "B 跳等待队列 b_wait",
+      "sub": "上限 600 · Fixed=LIFO / Buggy=FIFO",
+      "row": 0,
+      "col": 1,
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "b_pool",
+      "label": "持有 B 连接槽 + 本地处理",
+      "sub": "b_pool_busy ≤ 20 · B ~8ms",
+      "row": 0,
+      "col": 2,
+      "tone": "teal",
+      "icon": "bolt"
+    },
+    {
+      "id": "fast_shed",
+      "label": "快速止血 Fast-Shed",
+      "sub": "立即弃载（seed=42 拦截 849 次）",
+      "row": 1,
+      "col": 0,
+      "tone": "purple",
+      "icon": "crash"
+    },
+    {
+      "id": "c_exec",
+      "label": "C 跳执行 (20 槽 + c_wait)",
+      "sub": "健康 10ms / 故障窗 115ms",
+      "row": 1,
+      "col": 1,
+      "tone": "red",
+      "icon": "server"
+    },
+    {
+      "id": "done",
+      "label": "完成结算 (有效 vs 僵尸)",
+      "sub": "now ≤ deadline → Goodput，否则 Zombie",
+      "row": 1,
+      "col": 2,
+      "tone": "green",
+      "icon": "crown"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "hop_a",
+      "to": "b_queue",
+      "label": "rem ≥ 30ms 入队",
+      "tone": "amber",
+      "curve": -16
+    },
+    {
+      "from": "hop_a",
+      "to": "fast_shed",
+      "label": "闸门1：rem < 30ms",
+      "tone": "purple",
+      "curve": 24
+    },
+    {
+      "from": "b_queue",
+      "to": "b_pool",
+      "label": "rem ≥ 25ms 取槽",
+      "tone": "teal",
+      "curve": -16
+    },
+    {
+      "from": "b_queue",
+      "to": "fast_shed",
+      "label": "闸门2：出队 rem < 25ms",
+      "tone": "purple",
+      "curve": 24
+    },
+    {
+      "from": "b_pool",
+      "to": "c_exec",
+      "label": "rem ≥ 20ms 发往 C",
+      "tone": "blue",
+      "curve": 22
+    },
+    {
+      "from": "b_pool",
+      "to": "fast_shed",
+      "label": "闸门3/4：C 侧 rem < 20ms",
+      "tone": "purple",
+      "style": "dashed",
+      "curve": -28
+    },
+    {
+      "from": "c_exec",
+      "to": "done",
+      "label": "c_done 归还 B 槽",
+      "tone": "green",
+      "curve": 18
+    }
+  ],
+  "guards": [
+    "预算单调递减守卫：A 入口设绝对截止时间 deadline，跨跳只传剩余时间 rem = deadline - now，闸门阈值逐跳收窄（B 入队 30ms → B 出队 25ms → C 入/出队 20ms）。",
+    "连接槽原子归还守卫：凡是在闸门 3/4 被拦截的请求，必须同步调用 finish_b_conn() 释放已占用的 B 连接槽，严防半开连接泄漏。",
+    "新鲜优先排空守卫：B 跳满池时采用 LIFO（b_wait.appendleft），让最新鲜请求优先获得剩余 180ms+ 预算进入 C 跳，把过老请求推到栈底交由闸门 2 批量清理。"
+  ],
+  "note": "所有阈值（30ms / 25ms / 20ms）、池容量（20）与队列上限（600）均逐字取自 tools/sim.py conn_pool。"
+}

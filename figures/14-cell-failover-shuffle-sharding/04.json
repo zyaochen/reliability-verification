@@ -1,0 +1,131 @@
+{
+  "type": "quorum_ring",
+  "mode": "gossip",
+  "title": "固定 4 分片全组连坐 vs Shuffle Sharding C(16, 2) 最小负载逃逸拓扑",
+  "subtitle": "租户 0 毒丸打满 Cell 0 与 Cell 1 时，固定分片 15 个邻居无处可逃；Shuffle Sharding 邻居凭第二候选 Cell 零连坐",
+  "width": 1100,
+  "body_height": 480,
+  "nodes": [
+    {
+      "id": "c0",
+      "label": "Cell 0",
+      "tag": "毒丸占满",
+      "x": 0.13,
+      "y": 0.25,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "c1",
+      "label": "Cell 1",
+      "tag": "毒丸占满",
+      "x": 0.30,
+      "y": 0.25,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "c2",
+      "label": "Cell 2",
+      "tag": "固定分片连坐",
+      "x": 0.13,
+      "y": 0.72,
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "c3",
+      "label": "Cell 3",
+      "tag": "固定分片连坐",
+      "x": 0.30,
+      "y": 0.72,
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "c4",
+      "label": "Cell 4",
+      "tag": "健康逃逸目标",
+      "x": 0.54,
+      "y": 0.24,
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "c5",
+      "label": "Cell 5",
+      "tag": "健康逃逸目标",
+      "x": 0.54,
+      "y": 0.52,
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "c6",
+      "label": "Cell 6..15",
+      "tag": "其余 10 健康单元",
+      "x": 0.54,
+      "y": 0.80,
+      "tone": "teal",
+      "icon": "server"
+    }
+  ],
+  "groups": [
+    {
+      "label": "固定分片 0：Cell 0..3（16 租户共命运，15 邻居连坐）",
+      "members": ["c0", "c1", "c2", "c3"],
+      "tone": "red",
+      "dashed": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "c1",
+      "to": "c4",
+      "label": "邻居 (1,4) 逃逸→Cell 4",
+      "tone": "green",
+      "curve": -14
+    },
+    {
+      "from": "c1",
+      "to": "c5",
+      "label": "邻居 (1,5) 逃逸→Cell 5",
+      "tone": "green",
+      "curve": 18
+    },
+    {
+      "from": "c0",
+      "to": "c2",
+      "label": "固定分片毒丸溢出",
+      "tone": "red",
+      "style": "dashed",
+      "curve": -10
+    },
+    {
+      "from": "c1",
+      "to": "c3",
+      "label": "4 单元齐打穿",
+      "tone": "red",
+      "style": "dashed",
+      "curve": 10
+    }
+  ],
+  "side_notes": [
+    {
+      "title": "组合数隔离算术",
+      "text": "16 Cell 选 2 枚产生 C(16,2)=120 种不重复组合；64 租户各占唯一二元组，没有任何无辜租户与租户 0 完全重合。",
+      "tone": "blue"
+    },
+    {
+      "title": "Power-of-Two-Choices 逃逸",
+      "text": "28 个仅与租户 0 共享 1 枚 Cell 的邻居，路由器按 min(busy+queue) 自动把请求导流至其另一枚健康 Cell，峰值 P99 稳在 61.29ms。",
+      "tone": "green"
+    },
+    {
+      "title": "固定 4 分片的悲剧",
+      "text": "租户 0 突发 210 req/s 毒丸（单次 105ms）溢出占满 Shard 0 全部 4 个 Cell，同分片 15/63 无辜租户 P99 飙升至 6950.58ms（23.81% 连坐）。",
+      "tone": "red"
+    }
+  ],
+  "note": "对应 tools/sim.py cell_failover（16 Cell × 4 worker，64 租户）：Shuffle Sharding 需同时配合负载感知路由，否则静态随机轮询仍有 50% 请求误入毒丸 Cell。"
+}

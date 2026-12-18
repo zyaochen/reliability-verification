@@ -1,0 +1,133 @@
+{
+  "type": "spacetime",
+  "title": "DESEngine 事件循环与 M/G/8 重尾队头阻塞的微观时空解剖",
+  "subtitle": "最小堆 FEL 按 (t, _seq, fn) 推进虚拟时钟；5% 的 210ms 慢请求如何撑爆槽位并拖垮 10ms 快请求",
+  "width": 1100,
+  "lane_height": 112,
+  "nodes": [
+    {
+      "id": "fel",
+      "label": "未来事件表 FEL",
+      "role": "heapq (t, _seq, fn)",
+      "tone": "blue",
+      "icon": "clock"
+    },
+    {
+      "id": "arr",
+      "label": "泊松到达流",
+      "role": "320 / 480 req/s",
+      "tone": "teal",
+      "icon": "bolt"
+    },
+    {
+      "id": "queue",
+      "label": "FIFO 等待队列",
+      "role": "collections.deque",
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "pool",
+      "label": "8 槽并发执行池",
+      "role": "95% 10ms + 5% 210ms",
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "fel",
+      "t": 1.2,
+      "label": "heappop 推进 now",
+      "tone": "blue",
+      "pos": "above"
+    },
+    {
+      "node": "pool",
+      "t": 3.0,
+      "t2": 6.2,
+      "kind": "gc_pause",
+      "label": "多笔 210ms 重尾占满 8 槽",
+      "tone": "red",
+      "pos": "below"
+    },
+    {
+      "node": "queue",
+      "t": 5.0,
+      "label": "快请求被迫排队等待",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "fel",
+      "t": 8.2,
+      "label": "同毫秒靠 _seq 严 FIFO",
+      "tone": "green",
+      "pos": "above"
+    }
+  ],
+  "messages": [
+    {
+      "from": "arr",
+      "to": "fel",
+      "t1": 0.4,
+      "t2": 1.1,
+      "label": "schedule_in(exp(λ))",
+      "tone": "teal",
+      "label_pos": 0.45
+    },
+    {
+      "from": "fel",
+      "to": "pool",
+      "t1": 1.6,
+      "t2": 2.6,
+      "label": "busy<8 立即 start_job",
+      "tone": "blue",
+      "label_pos": 0.55
+    },
+    {
+      "from": "arr",
+      "to": "queue",
+      "t1": 3.6,
+      "t2": 4.4,
+      "label": "t=10..18s 突发 480 req/s 溢出入队",
+      "tone": "amber",
+      "label_pos": 0.45
+    },
+    {
+      "from": "pool",
+      "to": "fel",
+      "t1": 6.5,
+      "t2": 7.3,
+      "label": "finish() 记分位并释放槽位",
+      "tone": "green",
+      "label_pos": 0.5
+    },
+    {
+      "from": "queue",
+      "to": "pool",
+      "t1": 7.5,
+      "t2": 8.4,
+      "label": "popleft() 拉起下一笔排队请求",
+      "tone": "blue",
+      "label_pos": 0.5
+    }
+  ],
+  "callouts": [
+    {
+      "node": "pool",
+      "t": 4.6,
+      "text": "5% 慢请求虽然占比极小，却占据全部服务工时的 52.5%（0.05×210 / 20）",
+      "tone": "red",
+      "side": "bottom"
+    },
+    {
+      "node": "fel",
+      "t": 8.7,
+      "text": "仅依赖 MT19937 53 位 rand() 与单调 _seq，Python 3.9–3.12 比特级一致",
+      "tone": "green",
+      "side": "top"
+    }
+  ],
+  "note": "对应 tools/sim.py 的 DESEngine 与 _run_queue_variant 实现：到达、服务完成、出队接力均映射为 O(log N) 堆事件。"
+}

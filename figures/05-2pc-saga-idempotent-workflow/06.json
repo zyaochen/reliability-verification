@@ -1,0 +1,78 @@
+{
+  "type": "decision_tree",
+  "title": "跨服务一致性与持久化工作流选型决策树：从 2PC 到 Saga 与幂等护栏",
+  "subtitle": "按参与者边界、长锁容忍度与下游幂等能力四层剪枝，明确何时该上 2PC、Outbox 还是持久化 Saga",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "所有写操作是否全在\n同一分布式 SQL 内核内？",
+      "tone": "amber"
+    },
+    {
+      "id": "r_spanner",
+      "kind": "choice",
+      "label": "内核级 2PC over Consensus",
+      "detail": "如 Spanner / CockroachDB：Paxos/Raft 护航协调者，无单点阻塞且免写补偿",
+      "tone": "blue"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "能否容忍跨服务长锁\n与单协调者阻塞风险？",
+      "tone": "amber"
+    },
+    {
+      "id": "r_xa_warn",
+      "kind": "anti_pattern",
+      "label": "反模式警告：跨微服务 XA 2PC",
+      "detail": "协调者宕机触发 PREPARED 阻塞窗，拖垮连接池与 VACUUM，仅限同机房专有闭环库",
+      "tone": "red"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "业务需求是单跳事件发布\n还是多步编排与逆序补偿？",
+      "tone": "amber"
+    },
+    {
+      "id": "r_outbox",
+      "kind": "choice",
+      "label": "Transactional Outbox + CDC",
+      "detail": "本地事务同写业务表与发件箱，Debezium 投递，消费端用唯一键去重表兜底",
+      "tone": "teal"
+    },
+    {
+      "id": "q4",
+      "kind": "question",
+      "label": "全部下游接口是否具备\n同事务原子幂等键？",
+      "tone": "amber"
+    },
+    {
+      "id": "r_durable",
+      "kind": "choice",
+      "label": "持久化工作流 + 原子幂等表",
+      "detail": "Temporal / Step Functions / 自研 WAL 编排器 + 下游 Idempotency-Key，等价 Fixed 闭环",
+      "tone": "green"
+    },
+    {
+      "id": "r_pivot",
+      "kind": "choice",
+      "label": "隔离 Pivot 步骤 + 实时对账兜底",
+      "detail": "将不可幂等/不可撤销的外部调用置于枢轴点，辅以查询反查 API、死信队列与人工核销",
+      "tone": "purple"
+    }
+  ],
+  "edges": [
+    { "from": "q1", "to": "r_spanner", "label": "是（同内核多片）", "tone": "blue" },
+    { "from": "q1", "to": "q2", "label": "否（跨服务/异构）", "tone": "slate" },
+    { "from": "q2", "to": "r_xa_warn", "label": "强行要求跨服务锁", "tone": "red" },
+    { "from": "q2", "to": "q3", "label": "否（解耦短事务）", "tone": "green" },
+    { "from": "q3", "to": "r_outbox", "label": "仅单跳发事件", "tone": "teal" },
+    { "from": "q3", "to": "q4", "label": "多步编排与补偿", "tone": "blue" },
+    { "from": "q4", "to": "r_durable", "label": "是（双向闭环）", "tone": "green" },
+    { "from": "q4", "to": "r_pivot", "label": "否（含外部黑盒）", "tone": "purple" }
+  ],
+  "note": "工程红线：禁止在不具备 durableLog 的无状态服务里拼接多步 Saga，更禁止向无幂等键保护的资金/库存写接口盲目配置自动重试。"
+}

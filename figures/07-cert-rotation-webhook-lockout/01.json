@@ -1,0 +1,49 @@
+{
+  "type": "evolution_chain",
+  "title": "从长周期静态证书到双根重叠与逃生门：三代集群 CA 轮换防自锁演进",
+  "subtitle": "为什么单纯把证书周期缩短并自动化，反而在共享信任链与准入 Webhook 耦合下放大控制面自锁风险",
+  "width": 1080,
+  "cols": 3,
+  "steps": [
+    {
+      "era": "第一代 · 长周期静态根",
+      "title": "数年期静态 CA 与人工停窗换证",
+      "tone": "slate",
+      "problem": "证书签发后手工拷贝到节点磁盘，运维团队害怕触发大面积握手失败而尽量推迟轮换。",
+      "breakthrough": "将根 CA 与叶证书有效期拉长至 3–10 年，以极低变更频率换取表面稳定。",
+      "new_pain": "私钥泄露爆炸半径按年计，且临期前缺乏日常演练，到期瞬间因无人记得全量依赖而集体雪崩。",
+      "paper": "RFC 5280 / Legacy PKI"
+    },
+    {
+      "era": "第二代 · 单根自动替换",
+      "title": "短周期自动签发但原地覆盖信任包",
+      "tone": "red",
+      "problem": "合规要求将证书有效期压至数天或数小时（如 SPIFFE、47 天路线），必须全面交由控制器自动轮换。",
+      "breakthrough": "引入 cert-manager 等自动化控制器周期生成新 CA，并更新 API Server 信任包与 Webhook caBundle。",
+      "new_pain": "单根覆盖使 trustBundle 变为 {nextCA} 时，旧叶证书与 Webhook 尚未重签，TLS 认证与控制面自愈写操作瞬间互锁。",
+      "paper": "CertRotationLockBuggy.cfg (5 步自锁)"
+    },
+    {
+      "era": "第三代 · 双根重叠 + 逃生门",
+      "title": "双根信任窗交集与系统命名空间豁免",
+      "tone": "green",
+      "problem": "分布式工作负载与 Webhook 无法在同一原子瞬间完成密钥重载，且 Webhook 重启本身会造成短暂失联。",
+      "breakthrough": "先激活并集 trustBundle={oldCA, nextCA}，待全量重签完毕再裁剪旧根；同时为关键系统命名空间配置 Webhook 逃生豁免。",
+      "new_pain": "轮换状态机从 2 步扩为 5 阶段，必须严格校验全量就绪门槛（ReadyToPrune）并防止豁免规则被误删或过度放大。",
+      "paper": "SPIRE / trust-manager / CertRotationLockFixed.cfg"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "传统测试为什么漏掉自锁",
+      "text": "集成测试常把 Webhook failurePolicy 设为 Ignore 或跳过 CA 根轮换，只在测试环境换叶证书，从不触发「trustBundle 已换根而 cert-manager 被 Webhook 拦在门外」的环形死锁。",
+      "tone": "amber"
+    },
+    {
+      "title": "TLC 双配置直接给出硬边界",
+      "text": "在 CertRotationLock.tla 中，EnableDualRootEscape=FALSE 仅生成 6 个状态就在第 5 步捕获 NoClusterLockout 违背；开启后穷举 479 个生成状态（146 个唯一状态，深度 24）全绿通过。",
+      "tone": "blue"
+    }
+  ],
+  "note": "数据口径对应 labs/tla/CertRotationLock.tla 与 spec/tla_verified.json 实跑结果（MaxCA=3，4 个核心工作负载）。"
+}

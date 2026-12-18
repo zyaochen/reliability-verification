@@ -1,0 +1,97 @@
+{
+  "type": "state_machine",
+  "title": "万卡同步训练三态生命周期：检查点提交、故障打断与未落盘回滚",
+  "subtitle": "对应 tools/sim.py ai_training_ettr 的 DES 状态转移与 step_token 定时器撤销机制",
+  "badge": "VER-15A 状态机",
+  "width": 1120,
+  "row_height": 175,
+  "states": [
+    {
+      "id": "train",
+      "label": "训练推进 (train)",
+      "sub": "推进 since_ckpt\n计入有效进度",
+      "row": 0,
+      "col": 0,
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "ckpt",
+      "label": "快照落盘 (ckpt)",
+      "sub": "同步停顿 6.0m\n异步快照 0.5m",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "clock"
+    },
+    {
+      "id": "rollback",
+      "label": "未提交回滚",
+      "sub": "step_token++\n作废当前区间进度",
+      "row": 1,
+      "col": 1,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "recover",
+      "label": "故障重启 (recover)",
+      "sub": "冷备重启 25.0m\n2%热备切换 6.0m",
+      "row": 1,
+      "col": 0,
+      "tone": "amber",
+      "icon": "server"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "train",
+      "to": "ckpt",
+      "label": "到达周期 τ / 累加 useful",
+      "tone": "blue",
+      "curve": 45
+    },
+    {
+      "from": "ckpt",
+      "to": "train",
+      "label": "落盘完成 / since_ckpt = 0",
+      "tone": "green",
+      "curve": 45
+    },
+    {
+      "from": "ckpt",
+      "to": "rollback",
+      "label": "落盘期故障 / 扣回 τ",
+      "tone": "red",
+      "curve": 0
+    },
+    {
+      "from": "rollback",
+      "to": "recover",
+      "label": "重置状态进入恢复",
+      "tone": "amber",
+      "curve": 0
+    },
+    {
+      "from": "train",
+      "to": "recover",
+      "label": "训练期故障 Exp(1/240m)\n丢弃未落盘段",
+      "tone": "red",
+      "curve": 52
+    },
+    {
+      "from": "recover",
+      "to": "train",
+      "label": "热备顶替 + NCCL 重建完毕",
+      "tone": "green",
+      "curve": 52
+    }
+  ],
+  "guards_title": "仿真核心不变量与有效算力折算口径",
+  "guards": [
+    "只有完整提交 Checkpoint 后才锁定持久化有效时间，训练期中途故障直接作废自上次落盘以来的未提交段",
+    "故障触发时立即递增 step_token[0] 使挂起的 on_ckpt_start / on_ckpt_done / on_recovered 旧回调失效，防止幽灵事件串态",
+    "最终 ETTR = 100% × (useful / 43200m) × spare_factor，2% 热备池按 0.98 实打实扣除备用 GPU 算力成本"
+  ],
+  "note": "MTBF=4.0h (240m)，30 天 (43,200m) 连续仿真；当停顿 C 与重启 R 同步压低，最优周期 τ* 同步左移并拉升曲线顶点。"
+}

@@ -1,0 +1,84 @@
+{
+  "type": "matrix_diff",
+  "title": "三条路线 20 种子实跑与多节点扩容失效对照矩阵",
+  "subtitle": "热 Key 800 req/s，TTL=5s，10 槽 DB（容量 83 req/s），涵盖 seed=42 明细、20 种子区间与多节点本地 Singleflight 扫参",
+  "width": 1140,
+  "name_col_title": "缓存防护策略",
+  "name_col_width": 200,
+  "columns": [
+    "峰值 DB QPS",
+    "34s 总回源次数",
+    "P99 / P999 (seed=42)",
+    "20 种子稳定性 (42..61)",
+    "核心代价与工程边界"
+  ],
+  "col_weights": [0.85, 0.90, 1.15, 1.15, 1.35],
+  "rows": [
+    {
+      "name": "同步 TTL（Naive）",
+      "subtitle": "无合并 · 无早刷新",
+      "badge": "周期击穿",
+      "tone": "red",
+      "cells": [
+        "81 req/s（maxQ=71）",
+        "446 次（6 轮惊群）",
+        "388.55 ms / 844.92 ms",
+        "峰值 69–99 · P999 均值 825.3 ms",
+        "P95 仅 1.0ms 掩盖真相，每 5s 周期性打满 DB 队列"
+      ]
+    },
+    {
+      "name": "单机 Singleflight",
+      "subtitle": "N=1 · 同步合并锁",
+      "badge": "护 DB 留尾刺",
+      "tone": "blue",
+      "cells": [
+        "1 req/s（maxQ=0）",
+        "6 次（压低 98.7%）",
+        "42.77 ms / 99.74 ms",
+        "20/20 峰值 1 · P999 99.7–241.0 ms",
+        "每轮 62–88 笔请求集体同步阻塞，领航慢则全员慢"
+      ]
+    },
+    {
+      "name": "本地 Singleflight (N=40)",
+      "subtitle": "40 实例各自本地锁",
+      "badge": "分布式退化",
+      "tone": "amber",
+      "cells": [
+        "35 req/s（maxQ=25）",
+        "198 次（放大 33x）",
+        "144.00 ms / 371.28 ms",
+        "每实例各放 1 领航，合力打爆 10 槽 DB",
+        "水平扩容直接削弱本地合并，需一致性路由或分布式租约"
+      ]
+    },
+    {
+      "name": "本地 Singleflight (N=100)",
+      "subtitle": "100 实例各自本地锁",
+      "badge": "近似惊群",
+      "tone": "red",
+      "cells": [
+        "55 req/s（maxQ=45）",
+        "292 次（放大 48.7x）",
+        "190.33 ms / 522.30 ms",
+        "并发穿透逼近无锁基线 65% 烈度",
+        "微服务大集群切忌误把进程内 Singleflight 当全局防线"
+      ]
+    },
+    {
+      "name": "XFetch 概率早刷新",
+      "subtitle": "β=1.8 · 异步后台续期",
+      "badge": "零尾延迟",
+      "tone": "green",
+      "cells": [
+        "1 req/s（maxQ=0）",
+        "8 次（多 2 次早刷）",
+        "1.00 ms / 1.00 ms",
+        "20/20 P999 恒为 1.0 ms · 回源 8–9 次",
+        "以约 33% 温和额外回源与秒级陈旧度换取前台零阻塞"
+      ]
+    }
+  ],
+  "note": "全部数据来自 tools/sim.py cache_stampede 及同构多节点实跑（seed=42 与 seeds=42..61）。"
+}

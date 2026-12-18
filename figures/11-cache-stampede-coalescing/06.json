@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "生产级缓存防惊群架构选型决策树：从多 Key 雪崩到单热 Key 零尾延迟",
+  "subtitle": "区分多 Key 批量过期与单热 Key 击穿，结合强一致要求与多实例拓扑选择防线组合",
+  "width": 1100,
+  "nodes": [
+    {
+      "id": "q_scope",
+      "kind": "question",
+      "label": "风险源是大量 Key 同时过期还是单热 Key？",
+      "tone": "amber"
+    },
+    {
+      "id": "jitter",
+      "kind": "choice",
+      "label": "TTL 随机抖动 + 预热 + 限流降级",
+      "detail": "对数万 Key 加 ±15%–25% TTL Jitter 打散过期相位（治缓存雪崩）",
+      "tone": "blue"
+    },
+    {
+      "id": "q_stale",
+      "kind": "question",
+      "label": "热 Key 能否容忍秒级软陈旧（SWR）？",
+      "tone": "amber"
+    },
+    {
+      "id": "q_multi",
+      "kind": "question",
+      "label": "上游应用是否为多实例无状态集群（N≫1）？",
+      "tone": "amber"
+    },
+    {
+      "id": "local_sf",
+      "kind": "choice",
+      "label": "单机 Singleflight + Context 隔离",
+      "detail": "领航请求脱离首个调用方取消信号，防领航取消拖死全体等待者",
+      "tone": "teal"
+    },
+    {
+      "id": "dist_sf",
+      "kind": "choice",
+      "label": "一致性哈希路由或分布式 Lease 合并",
+      "detail": "如 Facebook Memcache Lease 或 L7 代理 Collapsed Forwarding，消灭 N 倍领航",
+      "tone": "purple"
+    },
+    {
+      "id": "xfetch_combo",
+      "kind": "choice",
+      "label": "XFetch 早刷新 + Stale-While-Revalidate + 单飞兜底",
+      "detail": "热 Key 后台平滑续期（P999≈1ms）；冷 Key 偶发硬过期由 Singleflight 兜底防穿透",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q_scope",
+      "to": "jitter",
+      "label": "大量不同 Key 齐到期",
+      "tone": "blue"
+    },
+    {
+      "from": "q_scope",
+      "to": "q_stale",
+      "label": "单个/少数超级热 Key",
+      "tone": "amber"
+    },
+    {
+      "from": "q_stale",
+      "to": "xfetch_combo",
+      "label": "可容忍秒级陈旧",
+      "tone": "green"
+    },
+    {
+      "from": "q_stale",
+      "to": "q_multi",
+      "label": "要求读到最新值（不返旧值）",
+      "tone": "blue"
+    },
+    {
+      "from": "q_multi",
+      "to": "local_sf",
+      "label": "否（单点网关/边缘节点）",
+      "tone": "teal"
+    },
+    {
+      "from": "q_multi",
+      "to": "dist_sf",
+      "label": "是（数十至百台应用 Pod）",
+      "tone": "purple"
+    }
+  ],
+  "note": "切忌把本地 Singleflight 或 ±20% TTL Jitter 单独当作大集群热 Key 终极护栏；生产最佳实践是将 XFetch/SWR、分布式合并与空值占位/布隆过滤器分层叠加。"
+}

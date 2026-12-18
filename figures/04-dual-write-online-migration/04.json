@@ -1,0 +1,73 @@
+{
+  "type": "log_tape",
+  "title": "同一 5 步交错序列在 NewDB 落盘端的状态纸带对照：盲目覆盖与单调 CAS 拦截",
+  "subtitle": "追踪 S1–S5 上键 k1 的 oldVer、backfillBuf、pendingDual、newVer 与 maxNewVer 演进分叉",
+  "width": 1100,
+  "panels": [
+    {
+      "label": "场景 A · DualWriteMigrationBuggy.cfg（EnableVersionCAS = FALSE）：S5 回填盲写导致版本倒退",
+      "replicas": [
+        {
+          "label": "OldDB & 通道",
+          "role": "old / buf / dual",
+          "tone": "amber",
+          "icon": "clock",
+          "entries": [
+            {"idx": "S1", "term": 1, "cmd": "old=1 b=0 d=0", "state": "committed"},
+            {"idx": "S2", "term": 1, "cmd": "old=1 b=1 d=0", "state": "committed"},
+            {"idx": "S3", "term": 2, "cmd": "old=2 b=1 d=2", "state": "committed"},
+            {"idx": "S4", "term": 2, "cmd": "old=2 b=1 d=0", "state": "committed"},
+            {"idx": "S5", "term": 2, "cmd": "old=2 b=0 d=0", "state": "committed"}
+          ]
+        },
+        {
+          "label": "NewDB (Buggy)",
+          "role": "newVer / maxNewVer",
+          "tone": "red",
+          "icon": "server",
+          "entries": [
+            {"idx": "S1", "term": 0, "cmd": "new=0 max=0", "state": "empty"},
+            {"idx": "S2", "term": 0, "cmd": "new=0 max=0", "state": "empty"},
+            {"idx": "S3", "term": 0, "cmd": "new=0 max=0", "state": "uncommitted"},
+            {"idx": "S4", "term": 2, "cmd": "new=2 max=2", "state": "committed"},
+            {"idx": "S5", "term": 1, "cmd": "new=1 max=2", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "S5 处无条件应用 v=1，k1 从 v2 静默倒退回 v1 且双端均返回成功；TLC 仅生成 71 状态（47 唯一状态，深度 5）即捕获违背"
+    },
+    {
+      "label": "场景 B · DualWriteMigrationFixed.cfg（EnableVersionCAS = TRUE）：S5 命中 Max(2,1)=2 守住不变量",
+      "replicas": [
+        {
+          "label": "OldDB & 通道",
+          "role": "old / buf / dual",
+          "tone": "amber",
+          "icon": "clock",
+          "entries": [
+            {"idx": "S1", "term": 1, "cmd": "old=1 b=0 d=0", "state": "committed"},
+            {"idx": "S2", "term": 1, "cmd": "old=1 b=1 d=0", "state": "committed"},
+            {"idx": "S3", "term": 2, "cmd": "old=2 b=1 d=2", "state": "committed"},
+            {"idx": "S4", "term": 2, "cmd": "old=2 b=1 d=0", "state": "committed"},
+            {"idx": "S5", "term": 2, "cmd": "old=2 b=0 d=0", "state": "committed"}
+          ]
+        },
+        {
+          "label": "NewDB (Fixed)",
+          "role": "newVer / maxNewVer",
+          "tone": "green",
+          "icon": "server",
+          "entries": [
+            {"idx": "S1", "term": 0, "cmd": "new=0 max=0", "state": "empty"},
+            {"idx": "S2", "term": 0, "cmd": "new=0 max=0", "state": "empty"},
+            {"idx": "S3", "term": 0, "cmd": "new=0 max=0", "state": "uncommitted"},
+            {"idx": "S4", "term": 2, "cmd": "new=2 max=2", "state": "committed"},
+            {"idx": "S5", "term": 2, "cmd": "保留 new=2", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "S5 处计算 applied = Max(2, 1) = 2，清零 backfillBuf[\"k1\"] 并维持 newVer=maxNewVer=2；TLC 穷举 2350 状态（650 唯一，深度 13）全部 PASS"
+    }
+  ],
+  "note": "即使 S4 与 S5 的角色对调（两条线上双写乱序到达），LiveDualWriteNew 同样执行 Max(newVer[k], v)，彻底封死乱序回退。"
+}

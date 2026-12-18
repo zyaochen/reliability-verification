@@ -1,0 +1,90 @@
+{
+  "type": "matrix_diff",
+  "title": "主流协调与存储系统的租约发号与存储端 Fencing 落地对照矩阵",
+  "subtitle": "对照 LeaseFencing.tla 的两段式契约：谁颁发单调 lockToken，谁原子校验 maxToken",
+  "width": 1160,
+  "name_col_title": "系统 / 组件",
+  "name_col_width": 168,
+  "columns": [
+    "单调令牌来源（lockToken）",
+    "客户端续约与超时模型",
+    "存储端校验方式（maxToken）",
+    "常见生产失守盲区"
+  ],
+  "col_weights": [1.0, 0.95, 1.1, 1.05],
+  "rows": [
+    {
+      "name": "Google Chubby",
+      "subtitle": "OSDI 2006",
+      "badge": "教科书标杆",
+      "tone": "blue",
+      "cells": [
+        "Sequencer（锁路径 + 读写模式 + 64 位单调 generation）",
+        "KeepAlive 长轮询续期，网络闪断期间提供短时本地宽限期",
+        "下游文件服务器校验 Sequencer 不低于已见最大 generation",
+        "下游服务偷懒只依赖 lock-delay 而不校验 Sequencer，超宽限仍被覆盖"
+      ]
+    },
+    {
+      "name": "Apache ZooKeeper",
+      "subtitle": "USENIX ATC 2010",
+      "badge": "临时顺序节点",
+      "tone": "teal",
+      "cells": [
+        "ZAB 协议全局单调 64 位 zxid 或临时顺序节点单调序号",
+        "客户端心跳维持 Session Timeout，超时即删除临时节点",
+        "ZK 本身不托管业务存储，须把 zxid/序号透传至外部库做 CAS",
+        "仅监听 Watcher 或判断临时节点存在就直写外部存储，无栅栏保护"
+      ]
+    },
+    {
+      "name": "etcd v3",
+      "subtitle": "Raft MVCC",
+      "badge": "集群内原生Txn",
+      "tone": "green",
+      "cells": [
+        "全局单调 64 位 Revision（租约键的 CreateRevision）",
+        "gRPC KeepAlive 流周期续租，TTL 过期自动回收绑定键",
+        "同集群内用 Txn If(CreateRevision = tok) 原子提交；跨库须透传",
+        "将 etcd 仅当外部选主器，写下游 MySQL/S3 时忘记携带 CreateRevision"
+      ]
+    },
+    {
+      "name": "Kubernetes Lease",
+      "subtitle": "coordination.k8s.io",
+      "badge": "控制器选主",
+      "tone": "purple",
+      "cells": [
+        "Lease 对象的 leaseTransitions 单调计数与 resourceVersion",
+        "client-go leaderelection 周期续约（LeaseDuration / RenewDeadline）",
+        "修改 K8s 对象可用 resourceVersion 乐观锁，外部云 API 多缺原生校验",
+        "多副本 Controller 失租前发出外部云 API 调用，滞后抵达引发双写"
+      ]
+    },
+    {
+      "name": "Redis Redlock",
+      "subtitle": "多独立实例",
+      "badge": "仅限效率锁",
+      "tone": "red",
+      "cells": [
+        "无共识单调计数器，仅生成客户端随机 nonce 标识持锁者",
+        "依赖各独立 Redis 实例本地物理时钟与 TTL 倒计时",
+        "无法为不同客户端构造全局单调顺序，存储端无从判断新旧",
+        "NTP 时钟跃变、AOF 落盘停顿或客户端 Full GC 直接击穿互斥性"
+      ]
+    },
+    {
+      "name": "SQL / S3 存储端",
+      "subtitle": "数据面最终防线",
+      "badge": "条件写执行者",
+      "tone": "amber",
+      "cells": [
+        "不自产令牌，严格消费协调层随请求透传的 fencing_token",
+        "对客户端时钟、心跳与进程存活声明采取零信任立场",
+        "SQL 用 UPDATE ... WHERE token <= :tok；S3 用 If-Match ETag 条件写",
+        "多库多表或分片之间未共享单调水位，或管理员手工回卷 token 列"
+      ]
+    }
+  ],
+  "note": "安全边界的本质：锁服务只能保证发号单调递增，真正拦截僵尸写的最后一道门必须建在数据落盘的原子提交点上。"
+}

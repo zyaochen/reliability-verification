@@ -1,0 +1,132 @@
+{
+  "type": "spacetime",
+  "title": "TLC 实跑 7 步最短反例：崩溃击穿 RPC 与 WAL 缝隙导致重复扣款",
+  "subtitle": "逐状态复原 SagaCompensationBuggy.cfg 反例 Trace（generated=22, distinct=19, depth=7, returncode=12）",
+  "width": 1180,
+  "lane_height": 106,
+  "nodes": [
+    {
+      "id": "orch",
+      "label": "Orchestrator",
+      "role": "Saga 编排器",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "wal",
+      "label": "Durable WAL",
+      "role": "Buggy 下未启用",
+      "tone": "slate",
+      "icon": "clock"
+    },
+    {
+      "id": "pay",
+      "label": "Payment Service",
+      "role": "无幂等表支付服务",
+      "tone": "red",
+      "icon": "server"
+    },
+    {
+      "id": "inv",
+      "label": "Inventory Service",
+      "role": "库存服务（未触达）",
+      "tone": "teal",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "orch",
+      "t": 0.4,
+      "label": "S1 Init",
+      "tone": "slate",
+      "pos": "above"
+    },
+    {
+      "node": "pay",
+      "t": 3.0,
+      "kind": "commit",
+      "label": "S3 chargeCount=1",
+      "tone": "amber",
+      "pos": "below"
+    },
+    {
+      "node": "wal",
+      "t": 4.2,
+      "label": "durableLog={}",
+      "tone": "slate",
+      "pos": "below"
+    },
+    {
+      "node": "orch",
+      "t": 4.8,
+      "kind": "crash",
+      "label": "S4 OrchestratorCrash",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "orch",
+      "t": 6.6,
+      "label": "S5 Recover -> Init",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "pay",
+      "t": 9.4,
+      "kind": "crash",
+      "label": "S7 chargeCount=2 违背",
+      "tone": "red",
+      "pos": "below"
+    }
+  ],
+  "messages": [
+    {
+      "from": "orch",
+      "to": "pay",
+      "t1": 1.3,
+      "t2": 2.4,
+      "label": "S2 SendCharge",
+      "tone": "blue",
+      "mono": true
+    },
+    {
+      "from": "pay",
+      "to": "orch",
+      "t1": 3.3,
+      "t2": 4.6,
+      "label": "ChargeAck 在途丢失",
+      "tone": "red",
+      "style": "drop",
+      "mono": true
+    },
+    {
+      "from": "orch",
+      "to": "pay",
+      "t1": 7.6,
+      "t2": 8.9,
+      "label": "S6 SendCharge (重入)",
+      "tone": "red",
+      "style": "dashed",
+      "mono": true
+    }
+  ],
+  "callouts": [
+    {
+      "node": "orch",
+      "t": 4.8,
+      "text": "致命窗口在 S3 与 AckCharge 之间：支付服务已扣款（chargeCount=1）并发出 ChargeAck，但编排器在落盘前宕机，内存态 orchStep 与在途应答一并蒸发。",
+      "side": "bottom",
+      "tone": "amber"
+    },
+    {
+      "node": "pay",
+      "t": 9.4,
+      "text": "S7 击穿 ConsistentOutcome：无幂等键去重时，编排器重启后发出的第二次 SendCharge 再次执行扣款，chargeCount 变为 2，直接违背 chargeCount <= 1。",
+      "side": "bottom",
+      "tone": "red"
+    }
+  ],
+  "note": "全部 7 个状态与动作顺序逐字取自 tla_verified.json 中 SagaCompensation.tla + SagaCompensationBuggy.cfg 的真实 TLC 实跑输出；库存服务甚至来不及介入，不变量便已被击穿。"
+}
