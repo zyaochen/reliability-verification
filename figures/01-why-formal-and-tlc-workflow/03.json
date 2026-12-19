@@ -118,5 +118,5 @@
       "tone": "red"
     }
   ],
-  "note": "全部 5 个状态名、行号与动作顺序逐字取自 tla_verified.json 中 SimpleFailover.tla + SimpleFailoverBuggy.cfg 的真实 TLC 实跑输出。"
+  "note": "全部 5 个状态名、行号与动作顺序取自 TLC 实跑 SimpleFailover.tla + SimpleFailoverBuggy.cfg 的真实 TLC 实跑输出。"
 }

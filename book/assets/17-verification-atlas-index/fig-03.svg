@@ -59,6 +59,6 @@
 <line x1="817.0" y1="381.9" x2="826.0" y2="381.9" stroke="#2563EB" stroke-width="1.1" opacity="0.7"/><rect x="826.0" y="370.7" width="152.2" height="22.5" rx="5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.1" opacity="0.96"/>
 <text x="833.0" y="385.2" font-size="10.8" font-weight="700" fill="#1E3A8A">CI 秒级验证预算线 (1k)</text>
 <rect x="34.0" y="492.0" width="992.0" height="53.0" rx="8.0" fill="#F7F3E8" fill-opacity="0.9"/><path d="M 42.4 491.7 Q 530.6 491.6, 1017.6 491.8 Q 1026.1 492.6, 1025.9 499.7 Q 1026.0 519.8, 1026.3 536.8 Q 1025.7 544.9, 1017.4 545.6 Q 529.7 544.2, 41.6 545.1 Q 34.1 544.4, 34.5 536.9 Q 34.4 518.9, 33.4 499.9 Q 33.5 491.7, 42.5 491.7" fill="none" stroke="#C7BEAA" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 42.8 492.4 Q 529.2 492.1, 1018.5 491.8 Q 1025.5 491.6, 1025.9 500.2 Q 1025.5 519.8, 1026.0 536.1 Q 1025.2 545.0, 1017.8 544.7 Q 530.9 544.2, 41.1 544.8 Q 33.4 545.1, 34.6 537.1 Q 33.0 519.3, 33.8 499.9 Q 34.6 492.8, 42.5 491.8" fill="none" stroke="#C7BEAA" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
-<text x="46.0" y="512.0" font-size="12.5" fill="#5C6378">注：数据直出 spec/tla_verified.json（tla2tools.jar v1.8.0）。有缺陷设计在广度优先 5–9 步即触发反例，而开启防线后 TLC 遍历全部合法路径证</text>
-<text x="46.0" y="530.5" font-size="12.5" fill="#5C6378">明安全不变量永不失守。</text>
+<text x="46.0" y="512.0" font-size="12.5" fill="#5C6378">注：数据由 labs/tla/run_tlc.py --verify（tla2tools.jar v1.8.0）实跑验证。有缺陷设计在广度优先 5–9 步即触发反例，而开启防线后 TLC 遍历全</text>
+<text x="46.0" y="530.5" font-size="12.5" fill="#5C6378">部合法路径证明安全不变量永不失守。</text>
 </svg>

@@ -45,5 +45,5 @@
       "tone": "blue"
     }
   ],
-  "note": "数据口径对应 labs/tla/CertRotationLock.tla 与 spec/tla_verified.json 实跑结果（MaxCA=3，4 个核心工作负载）。"
+  "note": "数据口径对应 labs/tla/CertRotationLock.tla 实跑结果（MaxCA=3，4 个核心工作负载）。"
 }

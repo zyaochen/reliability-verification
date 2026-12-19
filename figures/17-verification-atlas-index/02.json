@@ -10,7 +10,11 @@
     "Buggy 违背不变量与最短反例",
     "Fixed 穷举状态数与深度"
   ],
-  "col_weights": [1.05, 1.3, 1.05],
+  "col_weights": [
+    1.05,
+    1.3,
+    1.05
+  ],
   "rows": [
     {
       "name": "VER-01 SimpleFailover",
@@ -69,8 +73,8 @@
     },
     {
       "name": "VER-06 ConfigRollout",
-      "subtitle": "149 行 · 配置推送防毒丸",
-      "badge": "全局毒丸",
+      "subtitle": "149 行 · 配置推送防异常配置扩散",
+      "badge": "全局异常配置",
       "tone": "red",
       "cells": [
         "EnableCanaryGate (MaxVer=4)",
@@ -102,7 +106,7 @@
     },
     {
       "name": "VER-16 CIWorkflow",
-      "subtitle": "139 行 · 三锁门禁防漂移",
+      "subtitle": "139 行 · 三项必检机制防漂移",
       "badge": "热修旁路",
       "tone": "green",
       "cells": [

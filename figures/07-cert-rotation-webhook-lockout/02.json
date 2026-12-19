@@ -1,7 +1,7 @@
 {
   "type": "state_machine",
-  "title": "CertRotationLock.tla 五阶段轮换状态机：10 个动作与 EnableDualRootEscape 护栏",
-  "subtitle": "对照 labs/tla/CertRotationLock.tla（L63–L172）：两道护栏在 StageTrust 与 RotateCerts 阶段分别守住认证与自愈",
+  "title": "CertRotationLock.tla 五阶段轮换状态机：10 个动作与 EnableDualRootEscape 保护机制",
+  "subtitle": "对照 labs/tla/CertRotationLock.tla（L63–L172）：两道保护机制在 StageTrust 与 RotateCerts 阶段分别守住认证与自愈",
   "width": 1120,
   "row_height": 172,
   "states": [

@@ -19,8 +19,8 @@
 | 复现命令（Buggy） | `python3 labs/tla/run_tlc.py --spec SimpleFailover.tla --config SimpleFailoverBuggy.cfg` |
 | 复现命令（Fixed） | `python3 labs/tla/run_tlc.py --spec SimpleFailover.tla --config SimpleFailoverFixed.cfg` |
 | Buggy 实跑结果 | 违背 `SingleLeaderSafety`（TLC `returncode=12`）；`states_generated=39`，`distinct_states=20`，`depth=5`，最短反例 5 步 |
-| Fixed 实跑结果 | 全部通过 `PASS`（`returncode=0`）；`states_generated=1435`，`distinct_states=404`，`depth=16`，0 违背 |
-| 核心安全不变量 | `TypeOK`（9 个状态变量值域闭环）与 `SingleLeaderSafety`（$`|\{n \in \text{Nodes} : \text{serving}[n]\}| \le 1`$） |
+| Fixed 实跑结果 | 全部通过 PASS（`returncode=0`）；`states_generated=1435`，`distinct_states=404`，`depth=16`，0 违背 |
+| 核心安全不变量 | `TypeOK`（9 个状态变量值域约束）与 `SingleLeaderSafety`（$`|\{n \in \text{Nodes} : \text{serving}[n]\}| \le 1`$） |
 | 适用工程边界 | 适用于主备数据库切换、有状态控制器选主、独占任务调度等并发状态机；若故障主因是排队尾延迟与反馈振荡，须转入离散事件仿真（[VER-08](./08-des-engine-tail-latency.md) 至 [VER-13](./13-circuit-breaker-adaptive-limit.md)）；旧主停顿引发的僵尸写需叠加 [VER-02](./02-lease-gc-fencing-tokens.md) 的存储端栅栏 |
 
 ---
@@ -42,7 +42,7 @@
 
 Fischer、Lynch 与 Paterson 在 1985 年的 FLP 不可能定理中从数学上证明：在完全异步网络下，即便只允许至多一个节点崩溃，也不存在确定性协议能在有限步内同时兼顾永不出错与必然达成一致[[6]](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)，完整故障模型边界可参阅 [DIST-03｜不可能三角与现实边界：FLP、CAP、PACELC 与故障模型](https://zyaochen.github.io/distributed-algorithms/03-flp-cap-pacelc/)。
 
-这一理论边界在生产中屡次兑现。2018 年 10 月 21 日，GitHub 美国东海岸骨干网仅发生 43 秒的短暂连通性闪断，便触发数据库编排系统自动切主，而分区中的旧主仍持续接收写入，酿成 MySQL 双主数据分叉与长达 24 小时 11 分钟的恢复攻坚[[16]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)，逐分钟级联解剖见 [PM-11｜GitHub 2018 43 秒闪断：跨洋光缆抖动如何演变为 24 小时 MySQL 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/)。心跳超时给出的永远只是「怀疑」（Suspicion），把怀疑直接当成「旧主已停服」来本地升主，脑裂只是时间问题。
+这一理论边界在生产中屡次兑现。2018 年 10 月 21 日，GitHub 美国东海岸网络枢纽与主数据中心之间的光链路仅发生 43 秒的短暂中断，便触发数据库编排系统自动将美西备库升主，而分区中的美东旧主仍持续接收写入，酿成 MySQL 双主数据分叉与长达 24 小时 11 分钟的恢复攻坚[[16]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)，逐分钟级联解剖见 [PM-11｜GitHub 2018 43 秒闪断：美东光链路中断如何演变为 24 小时 MySQL 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/)。心跳超时给出的永远只是「怀疑」（Suspicion），把怀疑直接当成「旧主已停服」来本地升主，脑裂只是时间问题。
 
 ### 1.2 安全性与活性的硬切分：为什么工程师总在「快切」与「防脑裂」间踩空
 
@@ -63,7 +63,7 @@ $$
 
 从单元测试到随机混沌，传统手段本质上都是「示例采样」，在并发状态空间面前存在三道盲区：
 
-1. **单元测试只检验作者想到的确定路径**：Google SRE 著作指出，单测擅长验证孤立组件在受控输入下的局部契约[[17]](https://sre.google/sre-book/testing-reliability/)。写切主单测时，研发通常会覆盖「心跳正常」与「Mock 旧主宕机后备机升主」两条用例，却下意识把「收不到心跳」和「旧主停服」绑在同一 Mock 里，恰好漏掉「心跳超时但 `serving["n1"]` 仍为 `TRUE`」的致命组合。
+1. **单元测试只检验作者想到的确定路径**：Google SRE 著作指出，单测擅长验证孤立组件在受控输入下的局部约定[[17]](https://sre.google/sre-book/testing-reliability/)。写切主单测时，研发通常会覆盖「心跳正常」与「Mock 旧主宕机后备机升主」两条用例，却下意识把「收不到心跳」和「旧主停服」绑在同一 Mock 里，恰好漏掉「心跳超时但 `serving["n1"]` 仍为 `TRUE`」的致命组合。
 2. **预发与压测环境过于干净**：测试集群常跑在同区低负载局域网内，亚毫秒 RTT 与充裕堆内存几乎不会自发制造单向丢包或超长停顿；即便人工 `kill -9` 旧主，测的也是真宕机而非假死抖动。
 3. **随机混沌面临组合爆炸与复现难题**：仅 3 台节点各自推进 4 步异步动作，合法交错总数就达到：
 
@@ -71,11 +71,11 @@ $$
 N_{\text{interleave}} = \frac{(3k)!}{(k!)^3} = \frac{12!}{(4!)^3} = 34650
 $$
 
-加入多轮任期与网络闪断后路径数呈指数膨胀。包括 Jepsen 在内的真实黑盒故障注入[[18]](https://jepsen.io/analyses)必须消耗真实墙钟等待超时，每分钟仅能采样寥寥数条轨迹，即便撞出异常也往往夹杂大量重试噪音，实验假说与效度边界详见 [PLT-17｜混沌工程实验设计与安全护栏](https://zyaochen.github.io/sre-platform/17-chaos-engineering-game-days/)。
+加入多轮任期与网络闪断后路径数呈指数膨胀。包括 Jepsen 在内的真实黑盒故障注入[[18]](https://jepsen.io/analyses)必须消耗真实墙钟等待超时，每分钟仅能采样寥寥数条轨迹，即便撞出异常也往往夹杂大量重试噪音，实验假说与效度边界详见 [PLT-17｜混沌工程实验设计与安全保护](https://zyaochen.github.io/sre-platform/17-chaos-engineering-game-days/)。
 
 ![从单元测试到 TLA+ 双配置模型检验：高可用切换验证的三代演进](assets/01-why-formal-and-tlc-workflow/fig-01.svg)
 
-Chris Newcombe 等人在 2015 年 CACM 论文中披露，AWS 在 S3、DynamoDB 与 EBS 的设计期引入 TLA+ 后，TLC 多次在几分钟内抓出需 35 个精确并发步骤才会触发的数据丢失 Bug——这些缺陷均已通过资深工程师人工评审，在传统压测与混沌中几乎无法稳定复现[[5]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。形式化验证与单元测试、混沌工程各司其职，核心价值在于把高可用验证重心前移：写第一行生产代码之前，先用不到 200 行数学状态机穷举全部并发交错，让机器替人类揪出最隐蔽的反例。
+Chris Newcombe 等人在 2015 年 CACM 论文中披露，AWS 自 2011 年起在 S3、DynamoDB 与 EBS 等核心系统设计期引入 TLA+，其中针对 DynamoDB 复制协议在 10 台 `cc1.4xlarge` EC2 实例上并行运行 TLC 时，成功抓出了需要 35 个精确并发步骤才会触发的数据丢失 Bug——这类缺陷均已通过资深工程师人工评审，在传统压测与混沌中几乎无法稳定复现[[5]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。形式化验证与单元测试、混沌工程各司其职，核心价值在于把高可用验证重心前移：写第一行生产代码之前，先用不到 200 行数学状态机穷举全部并发交错，让机器替人类找出最隐蔽的反例。
 
 ---
 
@@ -131,11 +131,11 @@ Init ==
 |---|---|---|---|---|
 | `role` | 集群节点 | `[Nodes -> {"Leader", "Standby"}]` | `n1` 为 `"Leader"`，余为 `"Standby"` | 节点进程内自认的主备角色标签 |
 | `serving` | 集群节点 | `[Nodes -> BOOLEAN]` | 仅 `n1` 为 `TRUE` | 是否打开主写流量开关（脑裂的核心观测面） |
-| `epoch` | 集群节点 | `[Nodes -> 1..MaxEpoch]` | 全 `1` | 节点本地持有的任期号（如 Raft Term / Leader Epoch） |
+| `epoch` | 集群节点 | `[Nodes -> 1..MaxEpoch]` | 全 1 | 节点本地持有的任期号（如 Raft Term / Leader Epoch） |
 | `hbDelayed` | 探活通路 | `BOOLEAN` | `FALSE` | 心跳链路是否处于抖动、丢包或原主停顿延迟态 |
 | `suspected` | 备节点集 | `SUBSET Nodes` | `{}` | 观测到心跳超时、怀疑旧主失联的备节点集合 |
 | `candidate` | 备节点集 | `SUBSET Nodes` | `{}` | 已正式进入切换候选态、准备升主的备节点集合 |
-| `coordEpoch` | 协调器 | `1..MaxEpoch` | `1` | 协调器持久维护的全局单调递增任期号 |
+| `coordEpoch` | 协调器 | `1..MaxEpoch` | 1 | 协调器持久维护的全局单调递增任期号 |
 | `leaseOwner` | 协调器 | `Nodes \cup {"none"}` | `"n1"` | 协调器当前承认的唯一租约持有者 |
 | `leaseActive` | 协调器 | `BOOLEAN` | `TRUE` | 当前协调器租约是否仍处于激活状态 |
 
@@ -227,7 +227,7 @@ Spec == Init /\ [][Next]_vars
 
 ![SimpleFailover.tla 联合状态机：8 个原子动作与 UseQuorumEpoch 守卫门](assets/01-why-formal-and-tlc-workflow/fig-02.svg)
 
-如上图所示，红色虚线是无门禁时的非法捷径，允许备机与未退位原主同时踏入 `Leader` 态；绿色实线则强迫切主路径先经 `LeaseFree` 清空旧主，再经 `EpochLease` 递增任期，把新旧主交替严格串行化。
+如上图所示，红色虚线是无校验机制时的非法捷径，允许备机与未退位原主同时踏入 `Leader` 态；绿色实线则强迫切主路径先经 `LeaseFree` 清空旧主，再经 `EpochLease` 递增任期，把新旧主交替严格串行化。
 
 ### 2.3 安全不变量 `SingleLeaderSafety` 与双配置对照设计（Buggy vs Fixed）
 
@@ -238,9 +238,9 @@ SingleLeaderSafety ==
     Cardinality({n \in Nodes : serving[n]}) <= 1
 ```
 
-这里写 `<= 1` 而非 `= 1`，是因为合法切换必然包含旧主停服与新主晋升之间的短暂空窗（基数为 `0`），体现「宁可短暂不可写、绝不允许双主写」的 CP 底线，与 Raft Election Safety 同源[[8]](https://raft.github.io/raft.pdf)。
+这里写 `<= 1` 而非 `= 1`，是因为合法切换必然包含旧主停服与新主晋升之间的短暂空窗（基数为 0），体现「宁可短暂不可写、绝不允许双主写」的 CP 底线，与 Raft Election Safety 同源[[8]](https://raft.github.io/raft.pdf)。
 
-在工程实践里，单跑一次 `PASS` 暗藏三种「假绿」（Vacuous Truth）陷阱：动作前置条件过紧导致死锁在 `Init`、不变量错写成恒真式、或故障动作过温和根本测不到护栏。为此，全书 9 套 TLA+ 规约统一执行 TLC 双配置对照工作流（Dual-Config Workflow），用两份仅差一个布尔常量的 `.cfg` 构成受控对照实验：
+在工程实践里，单跑一次 PASS 暗藏三种「假绿」（Vacuous Truth）陷阱：动作前置条件过紧导致死锁在 `Init`、不变量错写成恒真式、或故障动作过温和根本测不到保护机制。为此，全书 9 套 TLA+ 规约统一执行 TLC 双配置对照工作流（Dual-Config Workflow），用两份仅差一个布尔常量的 `.cfg` 构成受控对照实验：
 
 ```cfg
 \* labs/tla/SimpleFailoverBuggy.cfg（Fixed.cfg 仅将 UseQuorumEpoch 改为 TRUE）
@@ -257,10 +257,10 @@ INVARIANTS
 CHECK_DEADLOCK FALSE
 ```
 
-- **Buggy 配置作猎雷试金石**：关闭守卫后必须红灯违背 `SingleLeaderSafety`（而非 `TypeOK`），且吐出 4–10 步清晰反例，证明故障动作与不变量均真正生效。
+- **Buggy 配置作缺陷排查试金石**：关闭守卫后必须红灯违背 `SingleLeaderSafety`（而非 `TypeOK`），且吐出 4–10 步清晰反例，证明故障动作与不变量均真正生效。
 - **Fixed 配置作修复证明机**：同一规约与规模下开启守卫，TLC 必须全图 0 违背通过，且唯一状态数明显扩张，证明系统并未被守卫锁死在原点。
 
-参数层面，`MaxEpoch = 2` 已完整覆盖「原主任期 1 → 退位收租 → 新主获任期 2 升主 → 再次抖动或优雅退位」的切主闭环；`CHECK_DEADLOCK FALSE` 则是因为 `coordEpoch < MaxEpoch` 的有界截断会在任期用尽且主节点退位后产生预期终态，而非真实协议死锁。
+参数层面，`MaxEpoch = 2` 已完整覆盖「原主任期 1 → 退位收租 → 新主获任期 2 升主 → 再次抖动或优雅退位」的切主完整链路；`CHECK_DEADLOCK FALSE` 则是因为 `coordEpoch < MaxEpoch` 的有界截断会在任期用尽且主节点退位后产生预期终态，而非真实协议死锁。
 
 ---
 
@@ -277,7 +277,7 @@ python3 labs/tla/run_tlc.py --spec SimpleFailover.tla --config SimpleFailoverBug
 python3 labs/tla/run_tlc.py --spec SimpleFailover.tla --config SimpleFailoverFixed.cfg
 ```
 
-以下是在本机 `tla2tools.jar v1.8.0` 上实跑得到的真实终端输出（全部状态计数、深度、不变量名与 5 步动作序列与黄金校验文件 `tla_verified.json` 100% 逐字一致；墙钟耗时随 JVM 冷热启动略有浮动，状态数与反例路径完全确定性不变）：
+以下是在本机 `tla2tools.jar v1.8.0` 上实跑得到的真实终端输出（全部状态计数、深度、不变量名与 5 步动作序列可经 `python3 labs/tla/run_tlc.py --verify` 复现；墙钟耗时随 JVM 冷热启动略有浮动，状态数与反例路径完全确定性不变）：
 
 ```text
 SimpleFailover.tla + SimpleFailoverBuggy.cfg: VIOLATED(SingleLeaderSafety, trace=5 states) | generated=39 distinct=20 depth=5 (2.46s)
@@ -290,26 +290,26 @@ SimpleFailover.tla + SimpleFailoverFixed.cfg: PASS | generated=1435 distinct=404
 
 | 配置名称 | `UseQuorumEpoch` | `MaxEpoch` | 检验结论 | TLC 退出码（`returncode`） | 违背不变量 | 生成状态数（`states_generated`） | 唯一状态数（`distinct_states`） | 搜索深度（`depth`） |
 |---|---|---|---|---|---|---|---|---|
-| `SimpleFailoverBuggy.cfg` | `FALSE` | `2` | `VIOLATED`（5 步反例） | `12` | `SingleLeaderSafety` | `39` | `20` | `5` |
-| `SimpleFailoverFixed.cfg` | `TRUE` | `2` | `PASS`（全图 0 违背） | `0` | 无 | `1435` | `404` | `16` |
+| `SimpleFailoverBuggy.cfg` | `FALSE` | 2 | `VIOLATED`（5 步反例） | 12 | `SingleLeaderSafety` | 39 | 20 | 5 |
+| `SimpleFailoverFixed.cfg` | `TRUE` | 2 | PASS（全图 0 违背） | 0 | 无 | 1435 | 404 | 16 |
 
 这里有两个极具教学价值的量化细节值得拆解：
 
-第一，注意 `SimpleFailoverBuggy.cfg` 中 TLC 底层返回的退出码为 `12`（在 TLC 规范里，`12` 专指「安全不变量违背」，区别于语法错误或死锁；`run_tlc.py` 封装 CLI 则统一在未通过时返回非零退出码 `1` 以便接入 CI），而且它仅仅生成了 `39` 个状态、去重得到 `20` 个唯一状态、走到深度 `5` 就骤然停机。这是因为 TLC 默认采用广度优先搜索（BFS）逐层探索状态图[[2]](https://lamport.azurewebsites.net/tla/tools.html)：第 1 层是初始状态 `Init`，第 2 层展开所有 1 步可达状态，以此类推，一旦在第 5 层撞见第一个令 `SingleLeaderSafety` 为假的状态，搜索立即终止并回溯父指针吐出全局最短反例路径。
+第一，注意 `SimpleFailoverBuggy.cfg` 中 TLC 底层返回的退出码为 12（在 TLC 规范里，12 专指「安全不变量违背」，区别于语法错误或死锁；`run_tlc.py` 封装 CLI 则统一在未通过时返回非零退出码 1 以便接入 CI），而且它仅仅生成了 39 个状态、去重得到 20 个唯一状态、走到深度 5 就骤然停机。这是因为 TLC 默认采用广度优先搜索（BFS）逐层探索状态图[[2]](https://lamport.azurewebsites.net/tla/tools.html)：第 1 层是初始状态 `Init`，第 2 层展开所有 1 步可达状态，以此类推，一旦在第 5 层撞见第一个令 `SingleLeaderSafety` 为假的状态，搜索立即终止并回溯父指针吐出全局最短反例路径。
 
-第二，为什么加上了严格门禁的 `SimpleFailoverFixed.cfg`，其生成状态数（`1435`）是 Buggy（`39`）的 36.8 倍，唯一状态数（`404`）是 Buggy（`20`）的 20.2 倍，搜索深度也拉长到了 `16`？这恰恰体现了「证伪只需一例，证真必须穷举」的计算不对称性。在 `UseQuorumEpoch = TRUE` 下，第 5 层没有出现任何违背，TLC 不得不沿着 `HeartbeatStall`、`HeartbeatRecover`、`DetectTimeout`、`StartFailover`、`LeaseExpire`、`VoluntaryStepDown`、`GrantEpochLease`、`PromoteLeader` 八个动作的所有合法组合一路向下深挖，直到把深度 `16` 内的全部 `404` 个唯一可达状态及其 `1435` 条转移边全部检验完毕、待探索队列彻底清空，才签发零违背的 `PASS` 证明。
+第二，为什么加上了严格校验机制的 `SimpleFailoverFixed.cfg`，其生成状态数（1435）是 Buggy（39）的 36.8 倍，唯一状态数（404）是 Buggy（20）的 20.2 倍，搜索深度也拉长到了 16？这恰恰体现了「证伪只需一例，证真必须穷举」的计算不对称性。在 `UseQuorumEpoch = TRUE` 下，第 5 层没有出现任何违背，TLC 不得不沿着 `HeartbeatStall`、`HeartbeatRecover`、`DetectTimeout`、`StartFailover`、`LeaseExpire`、`VoluntaryStepDown`、`GrantEpochLease`、`PromoteLeader` 八个动作的所有合法组合一路向下深挖，直到把深度 16 内的全部 404 个唯一可达状态及其 1435 条转移边全部检验完毕、待探索队列彻底清空，才签发零违背的 PASS 证明。
 
 ### 3.2 5 步最短反例 Trace 逐状态解剖
 
-下面逐行拆解 `SimpleFailoverBuggy.cfg` 吐出的 5 步最短反例 Trace。下表严格按 `tla_verified.json` 实跑记录，完整还原 State 1 至 State 5 每一步的触发动作、规约源码行号区间以及全部 9 个状态变量的实时快照：
+下面逐行拆解 `SimpleFailoverBuggy.cfg` 吐出的 5 步最短反例 Trace。下表按 TLC 实跑反例记录，完整还原 State 1 至 State 5 每一步的触发动作、规约源码行号区间以及全部 9 个状态变量的实时快照：
 
 | 状态步 | 触发动作与规约源码位置 | `role` (`n1`,`n2`,`n3`) | `serving` (`n1`,`n2`,`n3`) | `epoch` (`n1`,`n2`,`n3`) | `hbDelayed` | `suspected` | `candidate` | `coordEpoch` | `leaseOwner` | `leaseActive` |
 |---|---|---|---|---|---|---|---|---|---|---|
-| State 1 | `Init`（初始谓词） | `(L, S, S)` | `(T, F, F)` | `(1, 1, 1)` | `FALSE` | `{}` | `{}` | `1` | `"n1"` | `TRUE` |
-| State 2 | `HeartbeatStall`（L59–L62） | `(L, S, S)` | `(T, F, F)` | `(1, 1, 1)` | `TRUE` | `{}` | `{}` | `1` | `"n1"` | `TRUE` |
-| State 3 | `DetectTimeout("n2")`（L73–L77） | `(L, S, S)` | `(T, F, F)` | `(1, 1, 1)` | `TRUE` | `{"n2"}` | `{}` | `1` | `"n1"` | `TRUE` |
-| State 4 | `StartFailover("n2")`（L81–L85） | `(L, S, S)` | `(T, F, F)` | `(1, 1, 1)` | `TRUE` | `{"n2"}` | `{"n2"}` | `1` | `"n1"` | `TRUE` |
-| State 5 | `PromoteLeader("n2")`（L112–L122） | `(L, L, S)` | `(T, T, F)` | `(1, 1, 1)` | `TRUE` | `{}` | `{}` | `1` | `"n1"` | `TRUE` |
+| State 1 | `Init`（初始谓词） | `(L, S, S)` | `(T, F, F)` | `(1, 1, 1)` | `FALSE` | `{}` | `{}` | 1 | `"n1"` | `TRUE` |
+| State 2 | `HeartbeatStall`（L59–L62） | `(L, S, S)` | `(T, F, F)` | `(1, 1, 1)` | `TRUE` | `{}` | `{}` | 1 | `"n1"` | `TRUE` |
+| State 3 | `DetectTimeout("n2")`（L73–L77） | `(L, S, S)` | `(T, F, F)` | `(1, 1, 1)` | `TRUE` | `{"n2"}` | `{}` | 1 | `"n1"` | `TRUE` |
+| State 4 | `StartFailover("n2")`（L81–L85） | `(L, S, S)` | `(T, F, F)` | `(1, 1, 1)` | `TRUE` | `{"n2"}` | `{"n2"}` | 1 | `"n1"` | `TRUE` |
+| State 5 | `PromoteLeader("n2")`（L112–L122） | `(L, L, S)` | `(T, T, F)` | `(1, 1, 1)` | `TRUE` | `{}` | `{}` | 1 | `"n1"` | `TRUE` |
 
 注：表中 `role` 列用 `L` 简写 `"Leader"`、`S` 简写 `"Standby"`，`serving` 列用 `T` 简写 `TRUE`、`F` 简写 `FALSE`。
 
@@ -319,7 +319,7 @@ SimpleFailover.tla + SimpleFailoverFixed.cfg: PASS | generated=1435 distinct=404
 
 逐帧放大 State 1 到 State 5 的状态变迁，可以挖出三个在口头评审时极易被忽略的深层结论：
 
-1. **协调器全程纹丝不动，却依然爆发脑裂**：对照表格最右侧三列，从 State 1 到 State 5，`coordEpoch` 始终等于 `1`，`leaseOwner` 始终等于 `"n1"`，`leaseActive` 始终为 `TRUE`。也就是说，就算你在机房里花重金部署了一套五节点强一致的 etcd 或 ZooKeeper 集群来保存主节点租约，只要备节点的 `PromoteLeader` 代码路径里存在一条绕过协调器校验的本地快速升主分支（例如故障应急脚本、老版本兼容开关，或仅检查本地心跳状态的决策逻辑），强一致协调器就会沦为彻底的摆设。
+1. **协调器全程纹丝不动，却依然爆发脑裂**：对照表格最右侧三列，从 State 1 到 State 5，`coordEpoch` 始终等于 1，`leaseOwner` 始终等于 `"n1"`，`leaseActive` 始终为 `TRUE`。也就是说，就算你在机房里花重金部署了一套五节点强一致的 etcd 或 ZooKeeper 集群来保存主节点租约，只要备节点的 `PromoteLeader` 代码路径里存在一条绕过协调器校验的本地快速升主分支（例如故障应急脚本、老版本兼容开关，或仅检查本地心跳状态的决策逻辑），强一致协调器就会沦为彻底的摆设。
 2. **双主脑裂甚至不需要第二台备机参与竞争**：整个 5 步反例里，`n3` 从头到尾保持 `role["n3"] = "Standby"`、`serving["n3"] = FALSE`，既未观测到超时也未加入候选。脑裂并不是「两台备机同时抢主」才会发生的罕见事故，哪怕只有一台备机 `n2` 触发了单点误判，只要原主 `n1` 尚未退位，集群就已经瞬间进入双主写入的危险区。
 3. **心跳立刻恢复也拦不住已经进入 `candidate` 的切换**：在 State 4 之后，即便系统紧接着插入一步 `HeartbeatRecover`（将 `hbDelayed` 重置为 `FALSE` 并清空 `suspected`），因为 `n2` 已经在 State 4 被写入了 `candidate = {"n2"}`，在 `UseQuorumEpoch = FALSE` 下，`PromoteLeader("n2")` 的前置条件 `n \in candidate /\ role[n] = "Standby"` 依然全部满足，State 6 仍会照常完成非法升主。这解释了为什么生产中「网络明明只抖了 2 秒就已经完全恢复，结果第 5 秒数据库照样切成了双主」的经典怪象。
 
@@ -338,7 +338,7 @@ $$
 在 `SimpleFailoverFixed.cfg` 的合法可达空间里，`n2` 想要真正晋升为新主，必须严格走完一条三段式安全通道：
 
 1. **旧主退位与租约清空**：触发 `LeaseExpire`（租约超时撤销）或 `VoluntaryStepDown("n1")`（计划内主动退位），将 `serving["n1"]` 置为 `FALSE`、`role["n1"]` 降为 `"Standby"`，并把协调器的 `leaseActive` 置为 `FALSE`、`leaseOwner` 清空为 `"none"`。此时活跃服务集短暂收缩为空集 `{}`。
-2. **协调器颁发递增新任期**：触发 `GrantEpochLease("n2")`，前置条件确认 `~leaseActive /\ leaseOwner = "none" /\ "n2" \in candidate /\ coordEpoch < MaxEpoch`，将全局 `coordEpoch` 从 `1` 推进到 `2`，锁定 `leaseOwner' = "n2"`、`leaseActive' = TRUE`，并更新 `epoch'["n2"] = 2`。如果 `n3` 此时也在 `candidate` 里并发争抢，由于 `GrantEpochLease` 原子翻新了 `leaseActive' = TRUE`，`n3` 的争抢必然被前置条件 `~leaseActive` 挡在门外。
+2. **协调器颁发递增新任期**：触发 `GrantEpochLease("n2")`，前置条件确认 `~leaseActive /\ leaseOwner = "none" /\ "n2" \in candidate /\ coordEpoch < MaxEpoch`，将全局 `coordEpoch` 从 1 推进到 2，锁定 `leaseOwner' = "n2"`、`leaseActive' = TRUE`，并更新 `epoch'["n2"] = 2`。如果 `n3` 此时也在 `candidate` 里并发争抢，由于 `GrantEpochLease` 原子翻新了 `leaseActive' = TRUE`，`n3` 的争抢必然被前置条件 `~leaseActive` 挡在门外。
 3. **持新任期合法升主**：此时 `PromoteLeader("n2")` 的三条守卫全部为真，`n2` 正式将 `role["n2"]` 置为 `"Leader"`、`serving["n2"]` 置为 `TRUE`，活跃服务集平稳过渡为 `{"n2"}`。
 
 ![同一心跳抖动场景下 Buggy 与 Fixed 的状态纸带对照：本地越权升主与仲裁任期切主](assets/01-why-formal-and-tlc-workflow/fig-04.svg)
@@ -365,23 +365,23 @@ $$
   4. `PromoteLeader(n)` 在 `UseQuorumEpoch = TRUE` 下要求 `leaseActive /\ leaseOwner = n /\ epoch[n] = coordEpoch`，并将 `serving'[n]` 设为 `TRUE`、`role'[n]` 设为 `"Leader"`，同时保持 `leaseActive` 与 `leaseOwner` 不变。对于 $`m = n`$，后件 `leaseActive' /\ leaseOwner' = n /\ role'[n] = "Leader"` 全部为真；对于任意 $`m \ne n`$，因 `leaseOwner = n \ne m`，由归纳假设必有 `serving[m] = FALSE`，故 `serving'[m] = FALSE`。于是 $`I_{\text{ind}}`$ 对全部节点成立。
   5. `VoluntaryStepDown(n)` 的前置条件包含 `serving[n] = TRUE`。由归纳假设，此时必有 `leaseOwner = n`，且对所有 $`m \ne n`$ 必有 `serving[m] = FALSE`。该动作将 `serving'[n]` 置为 `FALSE`，因此 $`s'`$ 中全部节点的 `serving'` 归零，$`I_{\text{ind}}`$ 自动成立。
 
-至此，我们不仅拥有了 TLC 在 404 个唯一状态上的机器穷举证据，还补齐了对任意集群规模与无界任期的闭环数学证明。而且这份证明还顺带点破了一个极关键的架构洞察：在 `PromoteLeader(n)` 的三项守卫里，真正支撑单主互斥的决定性条件是 `leaseActive /\ leaseOwner = n` 以及「旧主必须在租约失效瞬间停服」这一原子约定——而一旦把最后这条约定放回充满 GC 停顿与异步网络分区的真实机房，恰恰就是下一章边界拆解和后续章节要攻克的真正硬骨头。
+至此，我们不仅拥有了 TLC 在 404 个唯一状态上的机器穷举证据，还补齐了对任意集群规模与无界任期的完整链路数学证明。而且这份证明还顺带点破了一个极关键的架构洞察：在 `PromoteLeader(n)` 的三项守卫里，真正支撑单主互斥的决定性条件是 `leaseActive /\ leaseOwner = n` 以及「旧主必须在租约失效瞬间停服」这一原子约定——而一旦把最后这条约定放回充满 GC 停顿与异步网络分区的真实机房，恰恰就是下一章边界拆解和后续章节要攻克的真正硬骨头。
 
 ---
 
-## 第 4 章 · 模型抽象边界与落到真实生产的护栏
+## 第 4 章 · 模型抽象边界与落到真实生产的保护机制
 
-形式化验证的最高准则，是对「模型证明了什么」和「模型省略了什么」保持绝对诚实。如果一个团队拿到 TLC 的 `PASS` 报告就以为线上高可用切换万事大吉，那恰恰违背了形式化方法追求精确边界的初衷。本章先摊开 `SimpleFailover.tla` 的五道抽象边界，再将 TLA+ 双配置放进六类验证工具全景图中校准定位，最后给出把这套工作流接进日常研发与 CI 门禁的落地路线。
+形式化验证的最高准则，是对「模型证明了什么」和「模型省略了什么」保持绝对诚实。如果一个团队拿到 TLC 的 PASS 报告就以为线上高可用切换万事大吉，那恰恰违背了形式化方法追求精确边界的初衷。本章先摊开 `SimpleFailover.tla` 的五道抽象边界，再将 TLA+ 双配置放进六类验证工具全景图中校准定位，最后给出把这套工作流接进日常研发与 CI 校验的落地路线。
 
 ### 4.1 诚实拆解 `SimpleFailover.tla` 的五道抽象边界
 
-把 `SimpleFailover.tla` 与真实生产中的数据库或控制器切换逐行对照，可以清晰识别出五处被刻意简化的物理假设——每一处简化都对应着生产环境里必须单独补齐的工程护栏：
+把 `SimpleFailover.tla` 与真实生产中的数据库或控制器切换逐行对照，可以清晰识别出五处被刻意简化的物理假设——每一处简化都对应着生产环境里必须单独补齐的工程保护机制：
 
 1. **「租约过期」与「旧主停止服务」的原子合并假设**：仔细回看 `SimpleFailover.tla` 的 `LeaseExpire` 动作（L88–L95），它在同一原子步里既把协调器的 `leaseActive'` 置为 `FALSE`，又瞬间把远端旧主节点的 `serving'[leaseOwner]` 改成了 `FALSE`。在真实异步网络里，协调器只能宣布租约到期，却无法用意念瞬间冻结远端机器上已经通过本地检查、正在发往磁盘或网络的写请求。如果旧主 `n1` 恰巧卡在长达 20 秒的 Full GC 里，租约过期、新主 `n2` 获任期 2 并写入之后，`n1` 突然苏醒把一条滞后的旧写包砸进存储，数据依然会被静默覆盖[[11]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。这正是 `SimpleFailover.tla` 留给下一篇的接力棒：在 [VER-02｜租约、GC 停顿与单调 Fencing Token 防僵尸写证明](./02-lease-gc-fencing-tokens.md) 中，我们把「租约回收」与「旧主在途写入」拆成独立异步动作，用 TLC 证明必须把单调递增的 Fencing Token 校验下沉到存储数据面原子提交点，才能彻底封杀僵尸写。
 2. **协调器自身强一致与高可用假设**：规约把协调器抽象成一组原子读写的全局变量 `coordEpoch / leaseOwner / leaseActive`，隐含假设了协调器本身不会发生脑裂、不会重启回卷 `coordEpoch`，且总能被健康节点可达。生产落地时，协调器必须建立在多数派共识状态机之上——例如 Google Chubby（Paxos）[[10]](https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf)、etcd（Raft）[[8]](https://raft.github.io/raft.pdf) 或 ZooKeeper（ZAB），且副本跨越独立物理故障域。如果是跨地域双中心部署，连协调器与集群之间的连通性本身都会被跨洋光缆切断，必须引入第三地域独立仲裁 Witness，相关状态机验证将在 [VER-03｜跨区域自动切主、分区隔离与仲裁任期防双主脑裂](./03-region-failover-split-brain.md) 展开；共识多数派算术与 Pre-Vote 细节可参阅 [DATA-06｜多数派共识算术](https://zyaochen.github.io/sre-data/06-raft-paxos-quorum/)。
 3. **仅校验安全性、未校验活性与防抖动边界**：`SimpleFailoverFixed.cfg` 关闭了死锁检测，也没有声明时序活性公式（如 `[]<>( \E n \in Nodes : serving[n] )`）。如果生产中把租约 TTL 设得过短、或协调器频繁遭遇磁盘 fsync 毛刺导致 `LeaseExpire` 不断触发，集群虽然严格满足 `SingleLeaderSafety`（服务集始终 $`\le 1`$），却可能反复在「退位 → 重选 → 再退位」之间震荡，对外表现为可用性归零。工程上需要配合退避窗口、合理的心跳与租约比例（通常续约周期不超过租约 TTL 的三分之一），以及主机级硬件看门狗（如 Patroni 集成的 Linux `/dev/watchdog` 硬复位机制，在主库续租失败前主动强制降级或重启宿主机，避免假死持锁[[19]](https://patroni.readthedocs.io/en/latest/)）。
 4. **忽略数据复制进度与 RPO 零丢数约束**：`SimpleFailover.tla` 只检验了「同一瞬间至多一个主节点对外写」，并没有对三台节点之间的 WAL / binlog 复制偏移量建模。在真实的 MySQL 或 PostgreSQL 高可用切换中，如果 `n2` 的复制日志落后于 `n1` 几千条事务，就算 `n2` 合法拿到了 `coordEpoch = 2` 的排他租约并成功避开了脑裂，直接升主仍会造成已提交事务丢失（RPO > 0）。生产数据库选主必须叠加复制位点比对（LSN / GTID）与半同步 `AFTER_SYNC` 或 Raft 日志匹配约束，详参 [DATA-10｜主从复制与高可用切换](https://zyaochen.github.io/sre-data/10-mysql-pg-replication-ha/) 与白板演练题 [DRILL-03｜数据库高可用、在线迁移与冷备 RTO 五题推演](https://zyaochen.github.io/sre-review-drills/03-database-ha-online-migration/)。
-5. **规约与实现代码之间的漂移风险**：TLC 检查的是 `SimpleFailover.tla`，线上跑的是 Go / Java / Python 代码。即便规约 100% 通过，如果业务代码里某条降级分支忘了校验 `epoch[n] == coordEpoch`，或者配置热更新把协调器超时改坏，真实系统依然会违背不变量。弥合规约到实现的最后一公里，需要把 TLC 反例固化为代码级自动化测试，并在高关键度存储系统中引入确定性故障仿真（DST），这一闭环将在 [VER-16｜从 TLA+ 规约到实现：属性测试、确定性故障仿真与 CI 猎雷](./16-from-spec-to-dst-ci.md) 系统展开。
+5. **规约与实现代码之间的漂移风险**：TLC 检查的是 `SimpleFailover.tla`，线上跑的是 Go / Java / Python 代码。即便规约 100% 通过，如果业务代码里某条降级分支忘了校验 `epoch[n] == coordEpoch`，或者配置热更新把协调器超时改坏，真实系统依然会违背不变量。弥合规约到实现的最后一公里，需要把 TLC 反例固化为代码级自动化测试，并在高关键度存储系统中引入确定性故障仿真（DST），这一完整链路将在 [VER-16｜从 TLA+ 规约到实现：属性测试、确定性故障仿真与 CI 缺陷排查](./16-from-spec-to-dst-ci.md) 系统展开。
 
 ### 4.2 六类验证手段定位与工业界 TLA+ 实践地图
 
@@ -391,24 +391,24 @@ $$
 
 从工业界过去十余年的公开实践看，顶尖基础设施团队恰恰是按这张矩阵做组合拳，而不是孤注一掷押宝单一手段：
 
-- **Amazon Web Services（设计期 TLA+ 猎雷）**：在 S3、DynamoDB 与 EBS 的架构迭代中，AWS 团队把复杂的复制、成员变更与容错切换协议写成精炼的 TLA+ 规约交给 TLC 检验，不仅在编码前截获了十余个深层并发缺陷，更重要的是让工程师敢于大胆实施高收益的性能优化——因为每一次协议简化都能在几分钟内通过 TLC 回归确认没有破坏安全不变量[[5]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。同时 AWS Builders' Library 也反复强调，选主租约、时钟偏斜与单调代际号是高可用架构评审必须前置验证的核心契约[[9]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)。
-- **Microsoft Azure Cosmos DB（公开一致性规约）**：微软直接把 Cosmos DB 的五级一致性模型（从强一致、有界陈旧到会话一致、最终一致）与多区域切换语义写成 TLA+ 规约并开源在 `Azure/azure-cosmos-tla`[[13]](https://github.com/Azure/azure-cosmos-tla)，让架构文档本身成为可被机器检验的精确契约，而非容易产生歧义的自然语言。社区也沉淀了覆盖 Paxos、Raft、两阶段提交与分布式锁的官方范例库 `tlaplus/Examples`[[14]](https://github.com/tlaplus/Examples)，极大降低了编写首个最小忠实模型的起步门槛。
-- **Apple / FoundationDB（代码级确定性仿真 DST）**：针对「规约对了但代码写歪了」的鸿沟，FoundationDB 团队在 SIGMOD 2021 论文中系统展示了确定性仿真框架：所有网络 I/O、磁盘读写、随机数与虚拟时钟全部注入可编程仿真层，在单进程内以确定性种子高倍速跑完相当于数百台物理机运行数年的崩溃与网络分区组合，只要发现违背断言，凭一个 64 位整数种子即可 100% 重放整场分布式事故[[12]](https://www.foundationdb.org/files/fdb-paper.pdf)。
+- **Amazon Web Services（设计期 TLA+ 缺陷排查）**：在 S3、DynamoDB 与 EBS 的架构迭代中，AWS 团队把复杂的复制、成员变更与容错切换协议写成精炼的 TLA+ 规约交给 TLC 检验，不仅在编码前截获了十余个深层并发缺陷，更重要的是让工程师敢于大胆实施高收益的性能优化——因为每一次协议简化都能在几分钟内通过 TLC 回归确认没有破坏安全不变量[[5]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。同时 AWS Builders' Library 也反复强调，选主租约、时钟偏斜与单调代际号是高可用架构评审必须前置验证的核心约定[[9]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)。
+- **Microsoft Azure Cosmos DB（公开一致性规约）**：微软直接把 Cosmos DB 的五级一致性模型（从强一致、有界陈旧到会话一致、最终一致）与多区域切换语义写成 TLA+ 规约并开源在 `Azure/azure-cosmos-tla`[[13]](https://github.com/Azure/azure-cosmos-tla)，让架构文档本身成为可被机器检验的精确约定，而非容易产生歧义的自然语言。社区也沉淀了覆盖 Paxos、Raft、两阶段提交与分布式锁的官方范例库 `tlaplus/Examples`[[14]](https://github.com/tlaplus/Examples)，极大降低了编写首个最小忠实模型的起步门槛。
+- **Apple / FoundationDB（代码级确定性仿真 DST）**：针对「规约正确但实现存在偏差」的鸿沟，FoundationDB 团队在 SIGMOD 2021 论文中系统总结了确定性仿真架构：所有网络 I/O、磁盘读写、随机数与虚拟时钟全部经由可编程仿真层注入，在单进程内高倍速跑完相当于大量节点长期运行的崩溃与网络分区组合，只要触发断言违背即可凭单个确定性种子在开发机上 100% 重放整场分布式故障[[12]](https://www.foundationdb.org/files/fdb-paper.pdf)。
 - **Jepsen 与离散事件仿真（黑盒实证与瞬态动力学）**：对于现成的开源数据库与中间件，Jepsen 长期以真实容器故障注入与线性一致性检验揭露实现层缺陷[[18]](https://jepsen.io/analyses)；而对于协议完全正确、单主安全不变量从未被击穿，却在高负载下因重试放大、队列积压、缓存惊群或自动扩缩相位滞后而雪崩的系统（亚稳态故障），TLA+ 的离散逻辑状态机并不擅长刻画连续排队延迟，必须交由本书下半部（[VER-08](./08-des-engine-tail-latency.md) 至 [VER-15](./15-ai-cluster-ettr-inference-des.md)）的离散事件仿真器（DES）来定量跑出相变拐点。关于 TLA+、DST 与 Jepsen 三条验证路线的完整演进脉络，可延伸阅读 [DIST-18｜分布式算法的验钞机：TLA+、确定性仿真与 Jepsen](https://zyaochen.github.io/distributed-algorithms/18-verification-testing/)。
 
 ### 4.3 把 TLC 双配置工作流装进日常研发与 CI 流水线
 
 对一线研发与 SRE 团队而言，把形式化验证用起来的最大障碍很少卡在语法本身（TLA+ 常用核心语法不超过二十个操作符），真正缺少的是一套低摩擦、可嵌入现有研发节奏的工程 SOP。试图给每个无状态 CRUD 接口都写规约会迅速拖垮团队，但将其精准狙击在「一旦出错即脑裂、丢数或全局自锁」的高危状态机上，一两天的建模投入往往就能省下数周的数据修复与深夜救火。
 
-![从架构评审到 CI 门禁：何时应当启动 TLA+ 双配置验证工作流](assets/01-why-formal-and-tlc-workflow/fig-06.svg)
+![从架构评审到 CI 校验：何时应当启动 TLA+ 双配置验证工作流](assets/01-why-formal-and-tlc-workflow/fig-06.svg)
 
 对照选型决策树，当架构评审命中「跨节点并发交错 + 独占状态切换 / 租约移交 / 不可逆迁移」时，可按以下五步接入日常研发与 CI：
 
-1. **先写安全不变量，再画状态图**：动笔前先把最不能接受的故障写成清晰谓词（如 `Cardinality({n \in Nodes : serving[n]}) <= 1`）；连「坏事是什么」都写不成数学断言时，说明契约尚模糊，不应匆忙编码。
-2. **构建 100–200 行的最小忠实模型与护栏开关**：把核心状态压在 5–12 个离散变量内，把心跳抖动、停顿、分区与乱序写成非确定性动作，把拟议护栏做成布尔常量并第一时间配上 `TypeOK`。
-3. **先跑红灯 `Buggy.cfg`，再跑绿灯 `Fixed.cfg`**：关闭护栏确认数秒内吐出 4–10 步目标反例；开启护栏确认全图 0 违背且唯一状态数显著覆盖正常业务路径。
-4. **接入仓库 CI 回归门禁**：将 `.tla`、双 `.cfg` 与零依赖驱动 `python3 labs/tla/run_tlc.py --verify` 一并入仓。凡修改切主超时、降级分支或续租逻辑的 PR，必须同步更新规约并保持双配置门禁全绿。
-5. **将最短反例固化为代码级确定性测试**：按本章 5 步轨迹构造集成测试夹具——仅阻断 `n1 -> n2` 心跳而保持 `n1` 持续写入，推进 `n2` 触发切主并硬断言 `n1` 退位前 `n2` 绝不打开读写开关，把设计期反例变成长期看护代码的自动卫士。
+1. **先写安全不变量，再画状态图**：动笔前先把最不能接受的故障写成清晰谓词（如 `Cardinality({n \in Nodes : serving[n]}) <= 1`）；连「坏事是什么」都写不成数学断言时，说明约定尚模糊，不应匆忙编码。
+2. **构建 100–200 行的最小忠实模型与保护开关**：把核心状态压在 5–12 个离散变量内，把心跳抖动、停顿、分区与乱序写成非确定性动作，把拟议保护机制做成布尔常量并第一时间配上 `TypeOK`。
+3. **先跑红灯 `Buggy.cfg`，再跑绿灯 `Fixed.cfg`**：关闭保护确认数秒内吐出 4–10 步目标反例；开启保护确认全图 0 违背且唯一状态数显著覆盖正常业务路径。
+4. **接入仓库 CI 回归校验机制**：将 `.tla`、双 `.cfg` 与零依赖驱动 `python3 labs/tla/run_tlc.py --verify` 一并入仓。凡修改切主超时、降级分支或续租逻辑的 PR，必须同步更新规约并保持双配置校验机制全绿。
+5. **将最短反例固化为代码级确定性测试**：按本章 5 步轨迹构造集成测试脚手架——仅阻断 `n1 -> n2` 心跳而保持 `n1` 持续写入，推进 `n2` 触发切主并硬断言 `n1` 退位前 `n2` 绝不打开读写开关，把设计期反例变成长期看护代码的自动卫士。
 
 掌握双配置实跑范式后，下一篇 [VER-02](./02-lease-gc-fencing-tokens.md) 将直接打破本章 `SimpleFailover.tla` 里最危险的原子假设——把「租约回收」与「旧主写盘」拆成异步并发路径，让 TLC 用 9 步演示 GC 停顿如何击穿租约，并证明存储端单调 Fencing Token 的不可替代性。
 

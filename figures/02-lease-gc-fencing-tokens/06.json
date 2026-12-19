@@ -1,7 +1,7 @@
 {
   "type": "decision_tree",
   "title": "分布式独占资源写入的防僵尸写架构决策树：何时必须把栅栏压进存储层",
-  "subtitle": "区分效率锁与正确性锁，把 TLA+ 验证出的 Fencing 契约转化为可落地的工程选型路径",
+  "subtitle": "区分效率锁与正确性锁，把 TLA+ 验证出的 Fencing 约定转化为可落地的工程选型路径",
   "width": 1120,
   "nodes": [
     {
@@ -52,12 +52,42 @@
     }
   ],
   "edges": [
-    {"from": "q1", "to": "c_eff", "label": "否（仅追求效率）", "tone": "teal"},
-    {"from": "q1", "to": "q2", "label": "是（强正确性）", "tone": "blue"},
-    {"from": "q2", "to": "q3", "label": "支持条件写", "tone": "green"},
-    {"from": "q2", "to": "c_proxy", "label": "不支持条件写", "tone": "purple"},
-    {"from": "q3", "to": "c_fence", "label": "能（共识单调号）", "tone": "green"},
-    {"from": "q3", "to": "a_redlock", "label": "不能（仅随机值/时钟）", "tone": "red"}
+    {
+      "from": "q1",
+      "to": "c_eff",
+      "label": "否（仅追求效率）",
+      "tone": "teal"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（强正确性）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "支持条件写",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "c_proxy",
+      "label": "不支持条件写",
+      "tone": "purple"
+    },
+    {
+      "from": "q3",
+      "to": "c_fence",
+      "label": "能（共识单调号）",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "a_redlock",
+      "label": "不能（仅随机值/时钟）",
+      "tone": "red"
+    }
   ],
   "note": "切记区分「锁服务发号」与「存储端验号」：缺少任一环都退化回 EnableFencing = FALSE 的不安全状态空间。"
 }

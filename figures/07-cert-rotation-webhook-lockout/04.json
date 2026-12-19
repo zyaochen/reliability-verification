@@ -13,11 +13,31 @@
           "tone": "red",
           "icon": "crown",
           "entries": [
-            {"idx": "S1", "cmd": "{1} Steady", "state": "committed"},
-            {"idx": "S2", "cmd": "{1} GenCA", "state": "committed"},
-            {"idx": "S3", "cmd": "{1} Stage", "state": "committed"},
-            {"idx": "S4", "cmd": "stg={2}", "state": "ghost"},
-            {"idx": "S5", "cmd": "{2} 违背", "state": "conflict"}
+            {
+              "idx": "S1",
+              "cmd": "{1} Steady",
+              "state": "committed"
+            },
+            {
+              "idx": "S2",
+              "cmd": "{1} GenCA",
+              "state": "committed"
+            },
+            {
+              "idx": "S3",
+              "cmd": "{1} Stage",
+              "state": "committed"
+            },
+            {
+              "idx": "S4",
+              "cmd": "stg={2}",
+              "state": "ghost"
+            },
+            {
+              "idx": "S5",
+              "cmd": "{2} 违背",
+              "state": "conflict"
+            }
           ]
         },
         {
@@ -26,11 +46,31 @@
           "tone": "purple",
           "icon": "server",
           "entries": [
-            {"idx": "S1", "cmd": "wh=1 w=1", "state": "committed"},
-            {"idx": "S2", "cmd": "wh=1 w=1", "state": "committed"},
-            {"idx": "S3", "cmd": "wh=1 w=1", "state": "committed"},
-            {"idx": "S4", "cmd": "wh=1 w=1", "state": "uncommitted"},
-            {"idx": "S5", "cmd": "1∉{2} 锁死", "state": "conflict"}
+            {
+              "idx": "S1",
+              "cmd": "wh=1 w=1",
+              "state": "committed"
+            },
+            {
+              "idx": "S2",
+              "cmd": "wh=1 w=1",
+              "state": "committed"
+            },
+            {
+              "idx": "S3",
+              "cmd": "wh=1 w=1",
+              "state": "committed"
+            },
+            {
+              "idx": "S4",
+              "cmd": "wh=1 w=1",
+              "state": "uncommitted"
+            },
+            {
+              "idx": "S5",
+              "cmd": "1∉{2} 锁死",
+              "state": "conflict"
+            }
           ]
         }
       ],
@@ -45,13 +85,41 @@
           "tone": "green",
           "icon": "crown",
           "entries": [
-            {"idx": "Init", "cmd": "{1} Steady", "state": "committed"},
-            {"idx": "Stage", "cmd": "stg={1,2}", "state": "uncommitted"},
-            {"idx": "Active", "cmd": "{1,2} Rot", "state": "committed"},
-            {"idx": "Reload", "cmd": "{1,2} up=F", "state": "ghost"},
-            {"idx": "Ready", "cmd": "{1,2} Prn", "state": "committed"},
-            {"idx": "Prune", "cmd": "{2} Steady", "state": "committed"},
-            {"idx": "Gen3", "cmd": "{3} Steady", "state": "committed"}
+            {
+              "idx": "Init",
+              "cmd": "{1} Steady",
+              "state": "committed"
+            },
+            {
+              "idx": "Stage",
+              "cmd": "stg={1,2}",
+              "state": "uncommitted"
+            },
+            {
+              "idx": "Active",
+              "cmd": "{1,2} Rot",
+              "state": "committed"
+            },
+            {
+              "idx": "Reload",
+              "cmd": "{1,2} up=F",
+              "state": "ghost"
+            },
+            {
+              "idx": "Ready",
+              "cmd": "{1,2} Prn",
+              "state": "committed"
+            },
+            {
+              "idx": "Prune",
+              "cmd": "{2} Steady",
+              "state": "committed"
+            },
+            {
+              "idx": "Gen3",
+              "cmd": "{3} Steady",
+              "state": "committed"
+            }
           ]
         },
         {
@@ -60,17 +128,45 @@
           "tone": "teal",
           "icon": "server",
           "entries": [
-            {"idx": "Init", "cmd": "wh=1 w=1", "state": "committed"},
-            {"idx": "Stage", "cmd": "wh=1 w=1", "state": "committed"},
-            {"idx": "Active", "cmd": "1,2∈{1,2}", "state": "committed"},
-            {"idx": "Reload", "cmd": "逃生门生效", "state": "committed"},
-            {"idx": "Ready", "cmd": "wh=2 w=2", "state": "committed"},
-            {"idx": "Prune", "cmd": "2∈{2} OK", "state": "committed"},
-            {"idx": "Gen3", "cmd": "3∈{3} PASS", "state": "committed"}
+            {
+              "idx": "Init",
+              "cmd": "wh=1 w=1",
+              "state": "committed"
+            },
+            {
+              "idx": "Stage",
+              "cmd": "wh=1 w=1",
+              "state": "committed"
+            },
+            {
+              "idx": "Active",
+              "cmd": "1,2∈{1,2}",
+              "state": "committed"
+            },
+            {
+              "idx": "Reload",
+              "cmd": "逃生门生效",
+              "state": "committed"
+            },
+            {
+              "idx": "Ready",
+              "cmd": "wh=2 w=2",
+              "state": "committed"
+            },
+            {
+              "idx": "Prune",
+              "cmd": "2∈{2} OK",
+              "state": "committed"
+            },
+            {
+              "idx": "Gen3",
+              "cmd": "3∈{3} PASS",
+              "state": "committed"
+            }
           ]
         }
       ],
-      "callout": "全周期保持 {old,next} 覆盖全部新旧叶证书，Webhook 重载宕机由 systemExempt=TRUE 兜底；TLC 穷举 479 生成 / 146 唯一状态（深度 24）全绿 PASS"
+      "callout": "全周期保持 {old,next} 覆盖全部新旧叶证书，Webhook 重载宕机由 systemExempt=TRUE 备用保护；TLC 穷举 479 生成 / 146 唯一状态（深度 24）全绿 PASS"
     }
   ],
   "note": "场景 B 覆盖 MaxCA=3 的两轮完整 CA 轮换（1→2→3）及 RotateCerts 期间任意 WebhookReloadStart/Done 交错。"

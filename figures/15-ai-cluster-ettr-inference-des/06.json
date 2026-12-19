@@ -1,7 +1,7 @@
 {
   "type": "decision_tree",
   "title": "AI 集群训练容错与在线推理调度架构选型决策树",
-  "subtitle": "按故障到达率 MTBF、长上下文占比与互联带宽，选择经 DES 验证达标的架构护栏",
+  "subtitle": "按故障到达率 MTBF、长上下文占比与互联带宽，选择经 DES 验证达标的架构保护机制",
   "badge": "架构选型树",
   "width": 1180,
   "nodes": [

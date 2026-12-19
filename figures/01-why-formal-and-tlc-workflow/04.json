@@ -5,7 +5,7 @@
   "width": 1100,
   "panels": [
     {
-      "label": "场景 A · SimpleFailoverBuggy.cfg（UseQuorumEpoch = FALSE）：S5 无门禁直接升主，双主并存",
+      "label": "场景 A · SimpleFailoverBuggy.cfg（UseQuorumEpoch = FALSE）：S5 无校验机制直接升主，双主并存",
       "replicas": [
         {
           "label": "Coordinator",
@@ -13,11 +13,36 @@
           "tone": "amber",
           "icon": "clock",
           "entries": [
-            {"idx": "S1", "term": 1, "cmd": "owner=n1", "state": "committed"},
-            {"idx": "S2", "term": 1, "cmd": "owner=n1", "state": "committed"},
-            {"idx": "S3", "term": 1, "cmd": "owner=n1", "state": "committed"},
-            {"idx": "S4", "term": 1, "cmd": "owner=n1", "state": "committed"},
-            {"idx": "S5", "term": 1, "cmd": "owner=n1", "state": "ghost"}
+            {
+              "idx": "S1",
+              "term": 1,
+              "cmd": "owner=n1",
+              "state": "committed"
+            },
+            {
+              "idx": "S2",
+              "term": 1,
+              "cmd": "owner=n1",
+              "state": "committed"
+            },
+            {
+              "idx": "S3",
+              "term": 1,
+              "cmd": "owner=n1",
+              "state": "committed"
+            },
+            {
+              "idx": "S4",
+              "term": 1,
+              "cmd": "owner=n1",
+              "state": "committed"
+            },
+            {
+              "idx": "S5",
+              "term": 1,
+              "cmd": "owner=n1",
+              "state": "ghost"
+            }
           ]
         },
         {
@@ -26,11 +51,36 @@
           "tone": "red",
           "icon": "server",
           "entries": [
-            {"idx": "S1", "term": 1, "cmd": "{n1}", "state": "committed"},
-            {"idx": "S2", "term": 1, "cmd": "{n1} hb=T", "state": "uncommitted"},
-            {"idx": "S3", "term": 1, "cmd": "{n1} susp", "state": "uncommitted"},
-            {"idx": "S4", "term": 1, "cmd": "{n1} cand", "state": "uncommitted"},
-            {"idx": "S5", "term": 1, "cmd": "{n1,n2} 2>1", "state": "conflict"}
+            {
+              "idx": "S1",
+              "term": 1,
+              "cmd": "{n1}",
+              "state": "committed"
+            },
+            {
+              "idx": "S2",
+              "term": 1,
+              "cmd": "{n1} hb=T",
+              "state": "uncommitted"
+            },
+            {
+              "idx": "S3",
+              "term": 1,
+              "cmd": "{n1} susp",
+              "state": "uncommitted"
+            },
+            {
+              "idx": "S4",
+              "term": 1,
+              "cmd": "{n1} cand",
+              "state": "uncommitted"
+            },
+            {
+              "idx": "S5",
+              "term": 1,
+              "cmd": "{n1,n2} 2>1",
+              "state": "conflict"
+            }
           ]
         }
       ],
@@ -45,12 +95,42 @@
           "tone": "green",
           "icon": "clock",
           "entries": [
-            {"idx": "S1", "term": 1, "cmd": "owner=n1", "state": "committed"},
-            {"idx": "S2-4", "term": 1, "cmd": "owner=n1", "state": "committed"},
-            {"idx": "Gate", "term": 1, "cmd": "拦截升主", "state": "empty"},
-            {"idx": "Exp", "term": 1, "cmd": "owner=none", "state": "ghost"},
-            {"idx": "Grant", "term": 2, "cmd": "owner=n2", "state": "committed"},
-            {"idx": "Prom", "term": 2, "cmd": "owner=n2", "state": "committed"}
+            {
+              "idx": "S1",
+              "term": 1,
+              "cmd": "owner=n1",
+              "state": "committed"
+            },
+            {
+              "idx": "S2-4",
+              "term": 1,
+              "cmd": "owner=n1",
+              "state": "committed"
+            },
+            {
+              "idx": "Gate",
+              "term": 1,
+              "cmd": "拦截升主",
+              "state": "empty"
+            },
+            {
+              "idx": "Exp",
+              "term": 1,
+              "cmd": "owner=none",
+              "state": "ghost"
+            },
+            {
+              "idx": "Grant",
+              "term": 2,
+              "cmd": "owner=n2",
+              "state": "committed"
+            },
+            {
+              "idx": "Prom",
+              "term": 2,
+              "cmd": "owner=n2",
+              "state": "committed"
+            }
           ]
         },
         {
@@ -59,12 +139,42 @@
           "tone": "green",
           "icon": "server",
           "entries": [
-            {"idx": "S1", "term": 1, "cmd": "{n1}", "state": "committed"},
-            {"idx": "S2-4", "term": 1, "cmd": "{n1} cand", "state": "uncommitted"},
-            {"idx": "Gate", "term": 1, "cmd": "{n1} 阻断", "state": "committed"},
-            {"idx": "Exp", "term": 1, "cmd": "{} 已退位", "state": "empty"},
-            {"idx": "Grant", "term": 2, "cmd": "{} 获新租", "state": "uncommitted"},
-            {"idx": "Prom", "term": 2, "cmd": "{n2} 合法", "state": "committed"}
+            {
+              "idx": "S1",
+              "term": 1,
+              "cmd": "{n1}",
+              "state": "committed"
+            },
+            {
+              "idx": "S2-4",
+              "term": 1,
+              "cmd": "{n1} cand",
+              "state": "uncommitted"
+            },
+            {
+              "idx": "Gate",
+              "term": 1,
+              "cmd": "{n1} 阻断",
+              "state": "committed"
+            },
+            {
+              "idx": "Exp",
+              "term": 1,
+              "cmd": "{} 已退位",
+              "state": "empty"
+            },
+            {
+              "idx": "Grant",
+              "term": 2,
+              "cmd": "{} 获新租",
+              "state": "uncommitted"
+            },
+            {
+              "idx": "Prom",
+              "term": 2,
+              "cmd": "{n2} 合法",
+              "state": "committed"
+            }
           ]
         }
       ],

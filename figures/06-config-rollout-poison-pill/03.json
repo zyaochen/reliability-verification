@@ -1,6 +1,6 @@
 {
   "type": "spacetime",
-  "title": "TLC 实跑 5 步最短反例：EnableCanaryGate = FALSE 下毒丸抢跑击穿 NoGlobalOutage",
+  "title": "TLC 实跑 5 步最短反例：EnableCanaryGate = FALSE 下异常配置抢跑击穿 NoGlobalOutage",
   "subtitle": "逐状态复原 ConfigRolloutBuggy.cfg 反例 Trace（generated=28, distinct=22, depth=5, returncode=12）",
   "width": 1180,
   "lane_height": 108,
@@ -112,10 +112,10 @@
     {
       "node": "cell_a",
       "t": 8.6,
-      "text": "S5 致命竞态：EnableCanaryGate=FALSE 令 PushFleetCell 守卫恒为真，毒丸抢在熔断前冲入 cell_a，健康单元骤降至 2/4。",
+      "text": "S5 致命竞态：EnableCanaryGate=FALSE 令 PushFleetCell 守卫恒为真，异常配置抢在熔断前冲入 cell_a，健康单元骤降至 2/4。",
       "side": "bottom",
       "tone": "red"
     }
   ],
-  "note": "全部 5 个状态与动作名逐字取自 tla_verified.json 中 ConfigRollout.tla + ConfigRolloutBuggy.cfg 的真实 TLC 输出。"
+  "note": "全部 5 个状态与动作名取自 TLC 实跑 ConfigRollout.tla + ConfigRolloutBuggy.cfg 的真实 TLC 输出。"
 }

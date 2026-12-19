@@ -26,7 +26,7 @@
     {
       "id": "q3",
       "kind": "question",
-      "label": "CA 轮换管线是否强制执行\n双根重叠窗与全量就绪门禁？",
+      "label": "CA 轮换管线是否强制执行\n双根重叠窗与全量就绪校验机制？",
       "tone": "amber"
     },
     {
@@ -52,12 +52,42 @@
     }
   ],
   "edges": [
-    {"from": "q1", "to": "c_cel", "label": "能（无外部查表）", "tone": "green"},
-    {"from": "q1", "to": "q2", "label": "不能（需外部 Webhook）", "tone": "blue"},
-    {"from": "q2", "to": "a_lock", "label": "能且 failurePolicy=Fail", "tone": "red"},
-    {"from": "q2", "to": "q3", "label": "已显式豁免核心空间", "tone": "green"},
-    {"from": "q3", "to": "c_fixed", "label": "是（先并集后裁剪）", "tone": "teal"},
-    {"from": "q3", "to": "a_single", "label": "否（单根直接替换）", "tone": "red"}
+    {
+      "from": "q1",
+      "to": "c_cel",
+      "label": "能（无外部查表）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "不能（需外部 Webhook）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "a_lock",
+      "label": "能且 failurePolicy=Fail",
+      "tone": "red"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "已显式豁免核心空间",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "c_fixed",
+      "label": "是（先并集后裁剪）",
+      "tone": "teal"
+    },
+    {
+      "from": "q3",
+      "to": "a_single",
+      "label": "否（单根直接替换）",
+      "tone": "red"
+    }
   ],
   "note": "对应 CertRotationLock.tla：双根重叠窗守住 ClientsCanAuth，系统命名空间豁免守住 Webhook 重载窗内的 CanSelfHeal，两者缺一不可。"
 }

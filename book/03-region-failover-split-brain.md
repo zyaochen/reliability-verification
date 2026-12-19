@@ -1,6 +1,6 @@
 # VER-03｜形式化状态机｜跨区域自动切主、分区隔离与仲裁任期防双主脑裂
 
-> 在跨区域主备容灾架构里，一次持续数十秒的跨洋光缆闪断，在备区心跳探测器眼中与「主区机房彻底断电」呈现出完全相同的静默信号；仅凭备区本地超时就地升主，看似压缩了 RTO，实则在网络恢复前将系统撕裂成两个彼此不知情、同时接写并持续分叉的双主脑裂现场。通过把双区域链路分区、第三站点独立 Witness 仲裁站、旧主自隔离与单调任期交接抽象为可执行的 TLA+ 状态机，TLC 模型检验器无需等待真实骨干网故障，仅生成 59 个状态便在深度 5 确定性打印出双主脑裂最短反例，并在开启仲裁任期守卫后穷举 4,509 个生成状态（968 个唯一状态，深度 23）给出零脑裂的机器证明。
+> 在跨区域主备容灾架构里，一次持续数十秒的跨区域光链路闪断，在备区心跳探测器眼中与「主区机房彻底断电」呈现出完全相同的静默信号；仅凭备区本地超时就地升主，看似压缩了 RTO，实则在网络恢复前将系统撕裂成两个彼此不知情、同时接写并持续分叉的双主脑裂现场。通过把双区域链路分区、第三站点独立 Witness 仲裁站、旧主自隔离与单调任期交接抽象为可执行的 TLA+ 状态机，TLC 模型检验器无需等待真实骨干网故障，仅生成 59 个状态便在深度 5 确定性打印出双主脑裂最短反例，并在开启仲裁任期守卫后穷举 4,509 个生成状态（968 个唯一状态，深度 23）给出零脑裂的机器证明。
 
 ## 核心结论
 
@@ -19,8 +19,8 @@
 | 复现命令（Buggy） | `python3 labs/tla/run_tlc.py --spec RegionFailover.tla --config RegionFailoverBuggy.cfg` |
 | 复现命令（Fixed） | `python3 labs/tla/run_tlc.py --spec RegionFailover.tla --config RegionFailoverFixed.cfg` |
 | Buggy 实跑结果 | 违背 `SingleActiveRegion`（TLC `returncode=12`）；`states_generated=59`，`distinct_states=26`，`depth=5`，最短反例 5 步 |
-| Fixed 实跑结果 | 全部通过 `PASS`（TLC `returncode=0`）；`states_generated=4509`，`distinct_states=968`，`depth=23`，0 违背 |
-| 核心安全不变量 | `TypeOK`（9 个变量值域闭环）与 `SingleActiveRegion`（$`|\{r \in \text{Regions} : \text{regState}[r] = \text{"Active"}\}| \le 1`$） |
+| Fixed 实跑结果 | 全部通过 PASS（TLC `returncode=0`）；`states_generated=4509`，`distinct_states=968`，`depth=23`，0 违背 |
+| 核心安全不变量 | `TypeOK`（9 个变量值域约束）与 `SingleActiveRegion`（$`|\{r \in \text{Regions} : \text{regState}[r] = \text{"Active"}\}| \le 1`$） |
 | 适用工程边界 | 适用于跨区域主备核心数据库、全局控制面与路由调度主控；若无物理与网络均解耦的第三站点 Witness，或旧主缺乏硬隔离能力，严禁开启全自动切主 |
 
 ---
@@ -47,9 +47,9 @@ $$
 
 ### 1.2 从 GitHub 2018 43 秒闪断看盲目自动切主的真实代价
 
-2018 年 10 月 21 日，GitHub 美国东海岸主数据中心与相邻数据中心之间的网络互联发生了一次仅持续 43 秒的中断[[1]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。若系统按兵不动，用户最多承受不到一分钟的抖动；但彼时运行的自动化 MySQL 高可用组件（Orchestrator）在跨区心跳中断后迅速将对端备库集群提升为新主。几乎同一时刻，原主数据中心并未宕机，残留写入仍在落盘，短短数十秒内两侧数据库产生了彼此冲突的已提交写入。
+2018 年 10 月 21 日，GitHub 美国东海岸网络枢纽与美东主数据中心之间的光链路发生了一次仅持续 43 秒的中断[[1]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。若系统按兵不动，用户最多承受不到一分钟的抖动；但彼时运行的自动化 MySQL 高可用组件（Orchestrator）在东西海岸跨区心跳中断后迅速将美西备库集群提升为新主。几乎同一时刻，美东原主数据中心并未宕机，残留写入仍在落盘，短短数十秒内东西海岸两侧数据库产生了彼此冲突的已提交写入。
 
-43 秒后跨区网络恢复，SRE 团队面对的不再是一次短时闪断，而是长达 24 小时 11 分钟的全站降级与手工数据修复——被迫锁死写入、停用自动恢复，逐库从备份与二进制日志比对并重建拓扑，完整复盘见 [PM-11｜GitHub 2018 43 秒闪断：跨洋光缆抖动如何演变为 24 小时 MySQL 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/)。这起事故清晰划出一条工程底线：在不满足多数派仲裁与旧主硬隔离的前提下，把自动切主做得越快，越容易在骨干网抖动时将分钟级故障放大上千倍。
+43 秒后跨区网络恢复，SRE 团队面对的不再是一次短时闪断，而是长达 24 小时 11 分钟的全站降级与手工数据修复——被迫锁死写入、停用自动恢复，逐库从备份与二进制日志比对并重建拓扑，完整复盘见 [PM-11｜GitHub 2018 43 秒闪断：美东光链路中断如何演变为 24 小时 MySQL 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/)。这起事故清晰划出一条工程底线：在不满足多数派仲裁与旧主硬隔离的前提下，把自动切主做得越快，越容易在骨干网抖动时将分钟级故障放大上千倍。
 
 ### 1.3 引入第三站点 Witness：用不对称仲裁打破偶数票僵局
 
@@ -107,12 +107,12 @@ VARIABLES
 | 状态变量 | 所属角色 | 类型域（`TypeOK`） | 初始值（`Init`） | 工程语义映射 |
 |---|---|---|---|---|
 | `regState` | 双业务区 | `[Regions -> {"Active", "Standby", "Fenced"}]` | `us_east -> "Active"`, `us_west -> "Standby"` | 数据面角色：`Active` 接写、`Standby` 同步待命、`Fenced` 自隔离停写 |
-| `regEpoch` | 双业务区 | `[Regions -> 1..MaxEpoch]` | 双区均为 `1` | 各区本地持有并对外宣称的任期号（对应 Ballot / Term / Timeline） |
+| `regEpoch` | 双业务区 | `[Regions -> 1..MaxEpoch]` | 双区均为 1 | 各区本地持有并对外宣称的任期号（对应 Ballot / Term / Timeline） |
 | `regLinkUp` | 跨区专线 | `BOOLEAN` | `TRUE` | `us_east` 与 `us_west` 间的复制与直连心跳链路连通性 |
 | `witReach` | 仲裁外联 | `[Regions -> BOOLEAN]` | 双区均为 `TRUE` | 各区独立通往第三站点 Witness 的网络可达性 |
 | `peerLost` | 备区探测 | `[Regions -> BOOLEAN]` | 双区均为 `FALSE` | 备区本地探测器是否因跨区心跳超时怀疑对端失联 |
 | `failoverReq` | 切换编排 | `[Regions -> BOOLEAN]` | 双区均为 `FALSE` | 备区是否已进入自动切主申请工作流 |
-| `witnessEpoch` | Witness | `1..MaxEpoch` | `1` | 第三站点持久维护的全局单调递增任期号 |
+| `witnessEpoch` | Witness | `1..MaxEpoch` | 1 | 第三站点持久维护的全局单调递增任期号 |
 | `witnessOwner` | Witness | `Regions \cup {"none"}` | `"us_east"` | Witness 当前正式授权的唯一主区；`"none"` 表示租约已吊销 |
 | `leaseExpired` | Witness 租约 | `BOOLEAN` | `FALSE` | 旧主自隔离后原有租约是否已进入可吊销失效状态 |
 
@@ -189,7 +189,7 @@ RejoinAsStandby(r) ==
 
 ![RegionFailover.tla 的跨区切换状态机：11 个动作与 UseWitnessQuorum 安全闸](assets/03-region-failover-split-brain/fig-02.svg)
 
-如上图所示，关闭守卫时存在一条从 `FailoverReq` 直插 `Active` 的红色旁路；开启守卫后该旁路被彻底焊死，任何晋升都必须严格走完 `SelfFence -> WitnessRevoke -> WitnessGrant -> PromoteRegion` 闭环。
+如上图所示，关闭守卫时存在一条从 `FailoverReq` 直插 `Active` 的红色旁路；开启守卫后该旁路被彻底焊死，任何晋升都必须严格走完 `SelfFence -> WitnessRevoke -> WitnessGrant -> PromoteRegion` 完整链路。
 
 规约用以下两条不变量约束全部可达状态，其中 `SingleActiveRegion` 直接以集合基数封堵双主脑裂：
 
@@ -218,7 +218,7 @@ CHECK_DEADLOCK FALSE
 
 ### 2.4 有界参数 `MaxEpoch = 2` 与关闭 `CHECK_DEADLOCK` 的取舍
 
-将 `MaxEpoch` 设为 `2` 已足以完整覆盖「初始 `Epoch 1` 归属 `us_east` → 完整跨区切换至 `Epoch 2` 归属 `us_west` → 原主降级回流及后续二次网络震荡」的全部异构交错（共 968 个唯一状态）；继续调大 `MaxEpoch` 只会对称重复多轮互切，第 3.3 节将用数学归纳法推广至无界任期。显式设置 `CHECK_DEADLOCK FALSE`，是因为 `WitnessGrant` 中人为引入了有界截断守卫 `witnessEpoch < MaxEpoch`，避免因任期封顶被误报为协议死锁，使 TLC 聚焦于安全性证明。
+将 `MaxEpoch` 设为 2 已足以完整覆盖「初始 `Epoch 1` 归属 `us_east` → 完整跨区切换至 `Epoch 2` 归属 `us_west` → 原主降级回流及后续二次网络震荡」的全部异构交错（共 968 个唯一状态）；继续调大 `MaxEpoch` 只会对称重复多轮互切，第 3.3 节将用数学归纳法推广至无界任期。显式设置 `CHECK_DEADLOCK FALSE`，是因为 `WitnessGrant` 中人为引入了有界截断守卫 `witnessEpoch < MaxEpoch`，避免因任期封顶被误报为协议死锁，使 TLC 聚焦于安全性证明。
 
 ---
 
@@ -235,7 +235,7 @@ python3 labs/tla/run_tlc.py --spec RegionFailover.tla --config RegionFailoverBug
 python3 labs/tla/run_tlc.py --spec RegionFailover.tla --config RegionFailoverFixed.cfg
 ```
 
-以下是与仓库黄金验证数据 `tla_verified.json` 100% 逐字对齐的实跑结果：
+以下是 `python3 labs/tla/run_tlc.py --verify` 的真实运行结果：
 
 ```text
 RegionFailover.tla + RegionFailoverBuggy.cfg: VIOLATED(SingleActiveRegion, trace=5 states) | generated=59 distinct=26 depth=5 (0.36s)
@@ -248,22 +248,22 @@ RegionFailover.tla + RegionFailoverFixed.cfg: PASS | generated=4509 distinct=968
 
 | 配置名称 | `UseWitnessQuorum` | `MaxEpoch` | 检验结论 | TLC 退出码（`returncode`） | 违背不变量 | 生成状态数（`states_generated`） | 唯一状态数（`distinct_states`） | 搜索深度（`depth`） |
 |---|---|---|---|---|---|---|---|---|
-| `RegionFailoverBuggy.cfg` | `FALSE` | `2` | `VIOLATED`（5 步反例） | `12` | `SingleActiveRegion` | `59` | `26` | `5` |
-| `RegionFailoverFixed.cfg` | `TRUE` | `2` | `PASS`（全图 0 违背） | `0` | 无 | `4509` | `968` | `23` |
+| `RegionFailoverBuggy.cfg` | `FALSE` | 2 | `VIOLATED`（5 步反例） | 12 | `SingleActiveRegion` | 59 | 26 | 5 |
+| `RegionFailoverFixed.cfg` | `TRUE` | 2 | PASS（全图 0 违背） | 0 | 无 | 4509 | 968 | 23 |
 
 `RegionFailoverBuggy.cfg` 仅生成 59 个状态、去重 26 个唯一状态便在深度 5 击穿防线；而 `RegionFailoverFixed.cfg` 把可达状态图彻底穷举到深度 23，检查 4,509 个生成状态与 968 个唯一状态（生成状态数为前者的 76.4 倍）后仍保持 0 违背。
 
 ### 3.2 5 步最短反例 Trace 逐状态解剖
 
-下表逐状态还原 `RegionFailoverBuggy.cfg` 的 5 步最短反例 Trace（表内以 `E`/`W` 简记 `us_east`/`us_west`，以 `T`/`F` 简记 `TRUE`/`FALSE`，所有取值与源码行号逐字对齐 `tla_verified.json`）：
+下表逐状态还原 `RegionFailoverBuggy.cfg` 的 5 步最短反例 Trace（表内以 `E`/`W` 简记 `us_east`/`us_west`，以 `T`/`F` 简记 `TRUE`/`FALSE`，所有取值与源码行号取自 TLC 实跑反例）：
 
 | 状态步 | 触发动作与规约位置 | `regState` (`E`,`W`) | `regEpoch` (`E`,`W`) | `regLinkUp` | `witReach` (`E`,`W`) | `peerLost` (`E`,`W`) | `failoverReq` (`E`,`W`) | `witnessEpoch` | `witnessOwner` | `leaseExpired` |
 |---|---|---|---|---|---|---|---|---|---|---|
-| State 1 | `Init`（L48–L57） | `("Active","Standby")` | `(1,1)` | `T` | `(T,T)` | `(F,F)` | `(F,F)` | `1` | `"us_east"` | `F` |
-| State 2 | `PartitionRegions`（L61–L64） | `("Active","Standby")` | `(1,1)` | `F` | `(T,T)` | `(F,F)` | `(F,F)` | `1` | `"us_east"` | `F` |
-| State 3 | `DetectPeerLoss("us_west")`（L90–L95） | `("Active","Standby")` | `(1,1)` | `F` | `(T,T)` | `(F,T)` | `(F,F)` | `1` | `"us_east"` | `F` |
-| State 4 | `RequestFailover("us_west")`（L99–L104） | `("Active","Standby")` | `(1,1)` | `F` | `(T,T)` | `(F,T)` | `(F,T)` | `1` | `"us_east"` | `F` |
-| State 5 | `PromoteRegion("us_west")`（L139–L148） | `("Active","Active")` | `(1,1)` | `F` | `(T,T)` | `(F,T)` | `(F,F)` | `1` | `"us_east"` | `F` |
+| State 1 | `Init`（L48–L57） | `("Active","Standby")` | `(1,1)` | `T` | `(T,T)` | `(F,F)` | `(F,F)` | 1 | `"us_east"` | `F` |
+| State 2 | `PartitionRegions`（L61–L64） | `("Active","Standby")` | `(1,1)` | `F` | `(T,T)` | `(F,F)` | `(F,F)` | 1 | `"us_east"` | `F` |
+| State 3 | `DetectPeerLoss("us_west")`（L90–L95） | `("Active","Standby")` | `(1,1)` | `F` | `(T,T)` | `(F,T)` | `(F,F)` | 1 | `"us_east"` | `F` |
+| State 4 | `RequestFailover("us_west")`（L99–L104） | `("Active","Standby")` | `(1,1)` | `F` | `(T,T)` | `(F,T)` | `(F,T)` | 1 | `"us_east"` | `F` |
+| State 5 | `PromoteRegion("us_west")`（L139–L148） | `("Active","Active")` | `(1,1)` | `F` | `(T,T)` | `(F,T)` | `(F,F)` | 1 | `"us_east"` | `F` |
 
 把这 5 个状态投影到 `us_east`、`Witness` 与 `us_west` 三条泳道，即可一眼看清脑裂是如何仅凭 4 次状态跃迁就突然爆发的：
 
@@ -279,7 +279,7 @@ RegionFailover.tla + RegionFailoverFixed.cfg: PASS | generated=4509 distinct=968
 在 `RegionFailoverFixed.cfg`（`UseWitnessQuorum = TRUE`）下，两类典型故障呈现出截然不同的收敛轨迹：
 
 - **纯跨区专线断开（与反例相同的前 4 步）**：走到 State 4 时 `failoverReq["us_west"] = TRUE`，但因 `witnessOwner = "us_east"` 且 `witReach["us_east"] = TRUE`，`PromoteRegion("us_west")` 的三元守卫不成立、`SelfFence("us_east")` 与 `WitnessRevoke` 均不可触发。备区误切被精准拦下，系统稳守 `us_east` 单主直至 `HealRegions` 恢复专线。
-- **主区真故障或孤立失联 Witness**：一旦 `CutWitnessLink("us_east")` 切断原主区对 Witness 的连通，状态机严格沿五阶段完成移交：（1）`SelfFence("us_east")` 将 `us_east` 置为 `"Fenced"` 并设 `leaseExpired = TRUE`；（2）`WitnessRevoke` 在确认原主非 `"Active"` 后将 `witnessOwner` 置为 `"none"`；（3）`WitnessGrant("us_west")` 将 `witnessEpoch` 递增至 `2`、授予 `witnessOwner = "us_west"`、复位 `leaseExpired = FALSE` 并同步 `regEpoch["us_west"] = 2`；（4）`PromoteRegion("us_west")` 通过三元守卫校验正式升主；（5）未来原主恢复连通后经 `RejoinAsStandby("us_east")` 安全降级为 `"Standby"`。
+- **主区真故障或孤立失联 Witness**：一旦 `CutWitnessLink("us_east")` 切断原主区对 Witness 的连通，状态机严格沿五阶段完成移交：（1）`SelfFence("us_east")` 将 `us_east` 置为 `"Fenced"` 并设 `leaseExpired = TRUE`；（2）`WitnessRevoke` 在确认原主非 `"Active"` 后将 `witnessOwner` 置为 `"none"`；（3）`WitnessGrant("us_west")` 将 `witnessEpoch` 递增至 2、授予 `witnessOwner = "us_west"`、复位 `leaseExpired = FALSE` 并同步 `regEpoch["us_west"] = 2`；（4）`PromoteRegion("us_west")` 通过三元守卫校验正式升主；（5）未来原主恢复连通后经 `RejoinAsStandby("us_east")` 安全降级为 `"Standby"`。
 
 ![安全切主与盲目切主的状态纸带对照：SelfFence、WitnessRevoke 与任期递增如何闭合交错](assets/03-region-failover-split-brain/fig-04.svg)
 
@@ -303,9 +303,9 @@ $$
 
 ---
 
-## 第 4 章 · 模型抽象边界与落到真实生产的护栏
+## 第 4 章 · 模型抽象边界与落到真实生产的保护机制
 
-TLC 返回 `PASS` 证明的是「在模型刻画的抽象前提下零脑裂」；模型省略的物理时钟、硬件故障域与复制延迟，必须在生产落地时用对应工程护栏逐一封堵。
+TLC 返回 PASS 证明的是「在模型刻画的抽象前提下零脑裂」；模型省略的物理时钟、硬件故障域与复制延迟，必须在生产落地时用对应工程保护机制逐一封堵。
 
 ### 4.1 诚实拆解 `RegionFailover.tla` 的五道抽象边界
 
@@ -313,11 +313,11 @@ TLC 返回 `PASS` 证明的是「在模型刻画的抽象前提下零脑裂」�
 2. **Witness 自身的单点与隐蔽故障域共因**：规约假定 Witness 永不宕机且双区外联彼此独立。真实生产中 Witness 必须部署为跨多可用区的奇数节点 Raft/Paxos 共识集群（3 或 5 节点）[[5]](https://raft.github.io/raft.pdf)[[13]](https://sre.google/sre-book/managing-critical-state/)，且其电力、骨干光缆出口、BGP ASN、云账户控制面与权威 DNS 必须与双业务区彻底解耦；跨地域物理网络与静态稳定性边界参见 [NET-12｜多活与跨地域网络：光速时延下限、同城双活、异地单元化与流量逃逸](https://zyaochen.github.io/sre-network/12-multi-dc-ha/) 与 AWS 静态稳定性指南[[12]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)。
 3. **跨区域复制延迟与 RPO 权衡**：规约仅验证控制面单主互斥，未建模异步数据复制丢数。跨大陆 30–150 ms 的光速 RTT 迫使架构师在两条路径中做显式选择：采用跨区同步多数派提交（如跨区 Raft/Paxos）可实现 $`\text{RPO} = 0`$ 且新主必含全部已提交日志（参见 [DIST-06｜Raft 的可理解性革命：任期、日志匹配与教科书里的四个暗礁](https://zyaochen.github.io/distributed-algorithms/06-raft-design/)），代价是每笔写入承受跨区 RTT；采用异步复制（如 MySQL 半同步退化或 Aurora Global DB）虽换取本地低写延迟，但非计划切换存在 $`\text{RPO} > 0`$，旧主降级回流时必须截断或旁路归档未同步日志，详见 [DATA-10｜主从复制与高可用切换](https://zyaochen.github.io/sre-data/10-mysql-pg-replication-ha/)。
 4. **入口流量收敛滞后（DNS TTL 与长连接残留）**：即便数据库控制面已严格单主，下游运营商递归 DNS 缓存与既有 HTTP/2、gRPC 长连接仍会在降级后持续数分钟向旧主区灌流。旧主数据面接入层必须直接订阅 `Fenced` 状态并主动断开连接拒写，全局切流动力学与迟滞控制参见 [CTL-20｜全局切流作为控制器：切流速率、缓存冷启动、惊群与切回的迟滞](https://zyaochen.github.io/sre-control/20-global-traffic-shift-control/)。
-5. **向多活单元化演进时的分片级约束**：超大规模业务往往按租户拆分为多个单元（Cell），实现「全局多活、单分片单主」，每个分片单元内部的跨区切主依然服从本章的 Witness 任期与自隔离定理，相关验证与双向对账可延伸至 [VER-14](./14-cell-failover-shuffle-sharding.md) 与 [DATA-13｜异地多活数据面：单元化分片路由、CRDT/LWW 双向同步冲突、CDC 延迟护栏与跨地域对账](https://zyaochen.github.io/sre-data/13-multi-region-data-reconcile/)。
+5. **向多活单元化演进时的分片级约束**：超大规模业务往往按租户拆分为多个单元（Cell），实现「全局多活、单分片单主」，每个分片单元内部的跨区切主依然服从本章的 Witness 任期与自隔离定理，相关验证与双向对账可延伸至 [VER-14](./14-cell-failover-shuffle-sharding.md) 与 [DATA-13｜异地多活数据面：单元化分片路由、CRDT/LWW 双向同步冲突、CDC 延迟保护机制与跨地域对账](https://zyaochen.github.io/sre-data/13-multi-region-data-reconcile/)。
 
 ### 4.2 主流工业系统对照：仲裁、自隔离与单调任期如何落地
 
-以 `RegionFailover.tla` 的三段式护栏——独立 Witness、旧主 `SelfFence` 与单调 `witnessEpoch`——为标尺，对照当今六类代表性跨区域容灾方案，其安全边界一目了然：
+以 `RegionFailover.tla` 的三段式保护机制——独立 Witness、旧主 `SelfFence` 与单调 `witnessEpoch`——为标尺，对照当今六类代表性跨区域容灾方案，其安全边界一目了然：
 
 ![主流云与数据库跨区域容灾系统的仲裁、自隔离与防脑裂机制对照矩阵](assets/03-region-failover-split-brain/fig-05.svg)
 
@@ -340,11 +340,11 @@ TLC 返回 `PASS` 证明的是「在模型刻画的抽象前提下零脑裂」�
 3. **人工多源核验后单向切换**：仅有两座机房且无独立第三站点 Witness 时，受制于 $`N = 2`$ 多数派死结，关闭全自动切主是唯一安全选择。自动化负责多维拨测告警、预热备区与汇聚公网拨测/骨干 BGP/云商面板/带外心跳四路证据，由值班指挥官双签确认后再单向执行切换，用几分钟人工研判换取彻底杜绝 24 小时脑裂修复[[1]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。
 4. **反模式：双区无仲裁盲目自动切主（对应 `RegionFailoverBuggy.cfg`）**：无论是否挂了名义上的 Witness，凡存在直连心跳超时即可绕过仲裁本地升主的路径，均应在架构评审阶段直接否决。
 
-### 4.4 防止「规约证明单主、线上照样脑裂」的四条生产护栏
+### 4.4 防止「规约证明单主、线上照样脑裂」的四条生产保护机制
 
 - **把三元守卫与超时不等式写进启动期强校验**：切换控制器启动时强制校验 Witness 多数派配置、禁止任何 `allow_failover_without_witness` 降级开关，并自动核验 $`T_{\text{fence\_max}} + \epsilon_{\text{clock\_skew}} < T_{\text{witness\_ttl}}`$，参数不合规直接拒绝启动。
 - **在季度混沌演练中必测「纯专线分区（双区连 Witness 均通）」反例**：把第 3.2 节的 5 步反例固化为负面验收用例——通过防火墙仅阻断 `us_east` 与 `us_west` 间的跨区专线、保持两区到 Witness 及公网入口畅通并持续超 3 倍心跳超时。验收红线是备区 100% 维持 `Standby` 不乱切、原主区写入 100% 成功。
-- **单独实测 `SelfFence` 停写耗时与网络恢复降级回流闭环**：切断主区到 Witness 出口同时持续压测旧主，精确度量旧主最后一笔写入被拒时刻是否严格早于新主拿到 `Epoch 2` 开放写入的时刻，再恢复旧主网络确认其自动以 `Standby` 回流而非复辟；把此类 TLC 反例固化为持续集成确定性仿真回归的方法将在 [VER-16](./16-from-spec-to-dst-ci.md) 中系统展开。
+- **单独实测 `SelfFence` 停写耗时与网络恢复降级回流完整链路**：切断主区到 Witness 出口同时持续压测旧主，精确度量旧主最后一笔写入被拒时刻是否严格早于新主拿到 `Epoch 2` 开放写入的时刻，再恢复旧主网络确认其自动以 `Standby` 回流而非复辟；把此类 TLC 反例固化为持续集成确定性仿真回归的方法将在 [VER-16](./16-from-spec-to-dst-ci.md) 中系统展开。
 - **定期审计 Witness 隐蔽共因并在架构评审中前置白板拷问**：按季度核查 Witness 的物理光缆、BGP ASN、DNS 与云控制面是否穿过双业务区故障域；多区域容灾架构评审中的 60 分钟交互式推演可配合演练 [DRILL-01｜多活切流、单元化路由与灰故障五题推演](https://zyaochen.github.io/sre-review-drills/01-multi-region-cell-failover/)。下一篇 [VER-04](./04-dual-write-online-migration.md) 将把形式化状态机转向数据面变更的另一大高危战场——在线双写迁移与历史回填，解剖 TLC 如何在 5 步内捕获静默历史数据覆盖漏洞。
 
 ---

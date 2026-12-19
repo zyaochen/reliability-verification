@@ -90,7 +90,10 @@
     {
       "t1": 2.3,
       "t2": 10.0,
-      "between": ["east", "west"],
+      "between": [
+        "east",
+        "west"
+      ],
       "label": "S2 PartitionRegions: regLinkUp = FALSE"
     }
   ],
@@ -130,5 +133,5 @@
       "tone": "red"
     }
   ],
-  "note": "全部 5 个状态名与变量取值逐字取自 tla_verified.json 中 RegionFailover.tla + RegionFailoverBuggy.cfg 的真实 TLC 实跑输出。"
+  "note": "全部 5 个状态名与变量取值取自 TLC 实跑 RegionFailover.tla + RegionFailoverBuggy.cfg 的真实 TLC 实跑输出。"
 }

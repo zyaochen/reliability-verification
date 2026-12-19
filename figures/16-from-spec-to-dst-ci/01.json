@@ -1,6 +1,6 @@
 {
   "type": "evolution_chain",
-  "title": "跨越规约与代码鸿沟：从 TLA+ 到属性测试、DST 与 CI 门禁的四层演进",
+  "title": "跨越规约与代码鸿沟：从 TLA+ 到属性测试、DST 与 CI 校验的四层演进",
   "subtitle": "单一验证手段无法同时覆盖协议逻辑、编码实现与线上交错；四层串联把防线压进每次合并前",
   "cols": 2,
   "width": 1080,
@@ -33,21 +33,21 @@
       "paper": "FoundationDB (SIGMOD 2021) / TigerBeetle VOPR"
     },
     {
-      "era": "第 4 层 · 交付闭环态",
-      "title": "Trace 校验与 CI 三锁硬门禁",
+      "era": "第 4 层 · 交付完整链路态",
+      "title": "Trace 校验与 CI 三项必检机制",
       "tone": "green",
       "problem": "线上紧急热修绕过规约更新与仿真门槛，将未验证版本直接推向生产",
       "breakthrough": "真实执行 Trace 回灌 TLA+ 检验 + CI 强约束对齐、TLC 绿与 DST 种子全过",
-      "new_pain": "需平衡门禁时长与变更吞吐，区分 PR 轻量种子与夜间大批量扫参",
+      "new_pain": "需平衡校验机制时长与变更吞吐，区分 PR 轻量种子与夜间大批量扫参",
       "paper": "MongoDB eXtreme Modelling (VLDB 2020) / CIWorkflow.tla"
     }
   ],
   "sticky_notes": [
     {
       "title": "双验证收口原则",
-      "text": "形式化证明设计没错，DST 证明实现没错，CI 三锁门禁证明两者在长期迭代中永远没有脱节。",
+      "text": "形式化证明设计没错，DST 证明实现没错，CI 三项必检机制证明两者在长期迭代中永远没有脱节。",
       "tone": "amber"
     }
   ],
-  "note": "VER-16 把前三层能力收口进 CIWorkflow.tla 与 mini_chaos_dst 两套可执行载体，形成防规约漂移的交付闭环。"
+  "note": "VER-16 把前三层能力收口进 CIWorkflow.tla 与 mini_chaos_dst 两套可执行载体，形成防规约漂移的交付完整链路。"
 }

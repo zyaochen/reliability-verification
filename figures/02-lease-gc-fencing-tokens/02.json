@@ -44,7 +44,7 @@
     {
       "id": "zombie",
       "label": "Zombie 僵尸态",
-      "sub": "paused[c]=FALSE\n已失租却怀揣旧 tok",
+      "sub": "paused[c]=FALSE\n已租约过期却怀揣旧 tok",
       "row": 1,
       "col": 1,
       "tone": "red",
@@ -108,7 +108,7 @@
       "tone": "red"
     }
   ],
-  "guards_title": "核心不变量与 Fencing 护栏（LeaseFencing.tla）",
+  "guards_title": "核心不变量与 Fencing 保护机制（LeaseFencing.tla）",
   "guards": [
     "TypeOK：7 个状态变量严格落在 0..MaxToken、Clients∪{\"none\"} 与 BOOLEAN 有限域内",
     "NoStaleWrite：storageVal >= maxToken（存储最新生效值永不回退到更早的 Fencing Token）",

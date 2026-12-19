@@ -1,6 +1,6 @@
 {
   "type": "state_machine",
-  "title": "缓存防惊群三条路线的事件状态机：无锁穿透、单飞阻塞与 XFetch 异步早刷新",
+  "title": "缓存防惊群三条路线的事件状态机：无锁穿透、请求合并阻塞与 XFetch 异步早刷新",
   "subtitle": "对照 tools/sim.py cache_stampede：三种策略在缓存命中区与过期临界区的分支与并发约束",
   "width": 1120,
   "row_height": 220,
@@ -16,7 +16,7 @@
     },
     {
       "id": "early_bg",
-      "label": "XFetch 后台单飞刷新",
+      "label": "XFetch 后台请求合并刷新",
       "sub": "前台仍返旧值 1.0ms · 后台 1 槽回源",
       "row": 0,
       "col": 1,
@@ -88,7 +88,7 @@
     }
   ],
   "guards": [
-    "XFetch 概率早刷新不等式：t_now - Δ·β·ln(u) ≥ t_expiry，单次触发率 P(r)=exp(-r/(Δ·β))，叠加 inflight 单飞标志保证后台并发 ≤ 1。",
+    "XFetch 概率早刷新不等式：t_now - Δ·β·ln(u) ≥ t_expiry，单次触发率 P(r)=exp(-r/(Δ·β))，叠加 inflight 请求合并标志保证后台并发 ≤ 1。",
     "Singleflight 单机合并不变量：同一进程内对同一 Key 仅放行 1 笔 DB 查询，但无锁分布式拓扑下 N 台应用节点会放大为 N 并发领航。",
     "惊群规模近似界：首响应下界 E[min S_i]=80+40/c=84ms，叠加入槽偏移 E[T_open]≈89ms，单轮穿透量 E[N_herd] ≈ λ·E[T_open]。"
   ],

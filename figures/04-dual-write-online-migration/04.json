@@ -13,11 +13,36 @@
           "tone": "amber",
           "icon": "clock",
           "entries": [
-            {"idx": "S1", "term": 1, "cmd": "old=1 b=0 d=0", "state": "committed"},
-            {"idx": "S2", "term": 1, "cmd": "old=1 b=1 d=0", "state": "committed"},
-            {"idx": "S3", "term": 2, "cmd": "old=2 b=1 d=2", "state": "committed"},
-            {"idx": "S4", "term": 2, "cmd": "old=2 b=1 d=0", "state": "committed"},
-            {"idx": "S5", "term": 2, "cmd": "old=2 b=0 d=0", "state": "committed"}
+            {
+              "idx": "S1",
+              "term": 1,
+              "cmd": "old=1 b=0 d=0",
+              "state": "committed"
+            },
+            {
+              "idx": "S2",
+              "term": 1,
+              "cmd": "old=1 b=1 d=0",
+              "state": "committed"
+            },
+            {
+              "idx": "S3",
+              "term": 2,
+              "cmd": "old=2 b=1 d=2",
+              "state": "committed"
+            },
+            {
+              "idx": "S4",
+              "term": 2,
+              "cmd": "old=2 b=1 d=0",
+              "state": "committed"
+            },
+            {
+              "idx": "S5",
+              "term": 2,
+              "cmd": "old=2 b=0 d=0",
+              "state": "committed"
+            }
           ]
         },
         {
@@ -26,11 +51,36 @@
           "tone": "red",
           "icon": "server",
           "entries": [
-            {"idx": "S1", "term": 0, "cmd": "new=0 max=0", "state": "empty"},
-            {"idx": "S2", "term": 0, "cmd": "new=0 max=0", "state": "empty"},
-            {"idx": "S3", "term": 0, "cmd": "new=0 max=0", "state": "uncommitted"},
-            {"idx": "S4", "term": 2, "cmd": "new=2 max=2", "state": "committed"},
-            {"idx": "S5", "term": 1, "cmd": "new=1 max=2", "state": "conflict"}
+            {
+              "idx": "S1",
+              "term": 0,
+              "cmd": "new=0 max=0",
+              "state": "empty"
+            },
+            {
+              "idx": "S2",
+              "term": 0,
+              "cmd": "new=0 max=0",
+              "state": "empty"
+            },
+            {
+              "idx": "S3",
+              "term": 0,
+              "cmd": "new=0 max=0",
+              "state": "uncommitted"
+            },
+            {
+              "idx": "S4",
+              "term": 2,
+              "cmd": "new=2 max=2",
+              "state": "committed"
+            },
+            {
+              "idx": "S5",
+              "term": 1,
+              "cmd": "new=1 max=2",
+              "state": "conflict"
+            }
           ]
         }
       ],
@@ -45,11 +95,36 @@
           "tone": "amber",
           "icon": "clock",
           "entries": [
-            {"idx": "S1", "term": 1, "cmd": "old=1 b=0 d=0", "state": "committed"},
-            {"idx": "S2", "term": 1, "cmd": "old=1 b=1 d=0", "state": "committed"},
-            {"idx": "S3", "term": 2, "cmd": "old=2 b=1 d=2", "state": "committed"},
-            {"idx": "S4", "term": 2, "cmd": "old=2 b=1 d=0", "state": "committed"},
-            {"idx": "S5", "term": 2, "cmd": "old=2 b=0 d=0", "state": "committed"}
+            {
+              "idx": "S1",
+              "term": 1,
+              "cmd": "old=1 b=0 d=0",
+              "state": "committed"
+            },
+            {
+              "idx": "S2",
+              "term": 1,
+              "cmd": "old=1 b=1 d=0",
+              "state": "committed"
+            },
+            {
+              "idx": "S3",
+              "term": 2,
+              "cmd": "old=2 b=1 d=2",
+              "state": "committed"
+            },
+            {
+              "idx": "S4",
+              "term": 2,
+              "cmd": "old=2 b=1 d=0",
+              "state": "committed"
+            },
+            {
+              "idx": "S5",
+              "term": 2,
+              "cmd": "old=2 b=0 d=0",
+              "state": "committed"
+            }
           ]
         },
         {
@@ -58,11 +133,36 @@
           "tone": "green",
           "icon": "server",
           "entries": [
-            {"idx": "S1", "term": 0, "cmd": "new=0 max=0", "state": "empty"},
-            {"idx": "S2", "term": 0, "cmd": "new=0 max=0", "state": "empty"},
-            {"idx": "S3", "term": 0, "cmd": "new=0 max=0", "state": "uncommitted"},
-            {"idx": "S4", "term": 2, "cmd": "new=2 max=2", "state": "committed"},
-            {"idx": "S5", "term": 2, "cmd": "保留 new=2", "state": "committed"}
+            {
+              "idx": "S1",
+              "term": 0,
+              "cmd": "new=0 max=0",
+              "state": "empty"
+            },
+            {
+              "idx": "S2",
+              "term": 0,
+              "cmd": "new=0 max=0",
+              "state": "empty"
+            },
+            {
+              "idx": "S3",
+              "term": 0,
+              "cmd": "new=0 max=0",
+              "state": "uncommitted"
+            },
+            {
+              "idx": "S4",
+              "term": 2,
+              "cmd": "new=2 max=2",
+              "state": "committed"
+            },
+            {
+              "idx": "S5",
+              "term": 2,
+              "cmd": "保留 new=2",
+              "state": "committed"
+            }
           ]
         }
       ],

@@ -1,7 +1,7 @@
 {
   "type": "matrix_diff",
   "title": "工业级跨服务事务与持久化工作流实现对照：2PC、Outbox、Temporal、Step Functions 与 Restate",
-  "subtitle": "把 SagaCompensation.tla 的「持久日志 + 下游幂等」双守卫映射到六类主流生产系统的真实契约与盲区",
+  "subtitle": "把 SagaCompensation.tla 的「持久日志 + 下游幂等」双守卫映射到六类主流生产系统的真实约定与盲区",
   "width": 1200,
   "name_col_title": "方案 / 工业系统",
   "name_col_width": 188,
@@ -11,7 +11,12 @@
     "下游副作用去重（对应 idemStore）",
     "典型工程代价与隐藏盲区"
   ],
-  "col_weights": [1.05, 1.08, 1.08, 1.15],
+  "col_weights": [
+    1.05,
+    1.08,
+    1.08,
+    1.15
+  ],
   "rows": [
     {
       "name": "PostgreSQL / MySQL XA",

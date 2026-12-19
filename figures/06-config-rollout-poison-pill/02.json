@@ -26,7 +26,7 @@
     {
       "id": "rolling",
       "label": "Rolling 推送态",
-      "sub": "先推 canary 再审\n门禁锁死 Fleet 推送",
+      "sub": "先推 canary 再审\n校验机制锁死 Fleet 推送",
       "row": 0,
       "col": 2,
       "tone": "blue",
@@ -117,7 +117,7 @@
       "tone": "slate"
     }
   ],
-  "guards_title": "核心安全不变量与金丝雀硬门禁（ConfigRollout.tla）",
+  "guards_title": "核心安全不变量与金丝雀必检机制（ConfigRollout.tla）",
   "guards": [
     "NoGlobalOutage：Cardinality(HealthyCells) >= 3（4 个 Cell 中始终保持严格多数派健康，爆炸半径封顶在 1 个金丝雀 Cell）",
     "EnableCanaryGate => canaryPassed：Fixed 模式下所有 FleetCells 在金丝雀通过健康核验前物理不可达",

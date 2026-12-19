@@ -1,7 +1,7 @@
 {
   "type": "state_machine",
-  "title": "四卷 SRE 编外体系闭环 × 十二卷 SRE 正传全景互链拓扑",
-  "subtitle": "三卷编外姊妹书提供协议原理、真实事故与评审假说，汇入本卷机器验证后回填十二卷 SRE 正传工程底座",
+  "title": "四卷 SRE 编外体系协同 × 十二卷 SRE 正传全景互链拓扑",
+  "subtitle": "三卷编外姊妹书提供协议原理、真实事故与评审假说，汇入本卷机器验证后回填十二卷 SRE 正传工程基础设施",
   "width": 1080,
   "row_height": 185,
   "states": [
@@ -24,7 +24,7 @@
     {
       "id": "drill",
       "label": "SRE 架构评审与故障推演",
-      "sub": "11 篇 50 题 · 评审标尺与信封背面算术",
+      "sub": "11 篇 50 题 · 评审标尺与快速量级估算",
       "row": 0,
       "col": 2,
       "tone": "amber"
@@ -39,7 +39,7 @@
     },
     {
       "id": "canon",
-      "label": "SRE 正传十二书（核心工程底座）",
+      "label": "SRE 正传十二书（核心工程基础设施）",
       "sub": "RunBook / Network / System / Data / Security / Obs / Control / Facility / AI / Runtime / Platform / Edge",
       "row": 2,
       "col": 1,
@@ -48,14 +48,38 @@
     }
   ],
   "transitions": [
-    {"from": "dist", "to": "ver", "label": "协议不变量（11 章）", "tone": "purple", "curve": 45},
-    {"from": "pm", "to": "ver", "label": "真实级联（13 章）", "tone": "red", "curve": 0},
-    {"from": "drill", "to": "ver", "label": "推演假说（7 章）", "tone": "amber", "curve": -45},
-    {"from": "ver", "to": "canon", "label": "安全证明与相变阈值双向回填 12 正传（68 唯一章）", "tone": "green", "curve": 0}
+    {
+      "from": "dist",
+      "to": "ver",
+      "label": "协议不变量（11 章）",
+      "tone": "purple",
+      "curve": 45
+    },
+    {
+      "from": "pm",
+      "to": "ver",
+      "label": "真实级联（13 章）",
+      "tone": "red",
+      "curve": 0
+    },
+    {
+      "from": "drill",
+      "to": "ver",
+      "label": "推演假说（7 章）",
+      "tone": "amber",
+      "curve": -45
+    },
+    {
+      "from": "ver",
+      "to": "canon",
+      "label": "安全证明与相变阈值双向回填 12 正传（68 唯一章）",
+      "tone": "green",
+      "curve": 0
+    }
   ],
   "guards": [
     "VER-01..16 已建立 174 条跨书链接，覆盖 12 本正传（68 唯一章）与 3 本编外姊妹卷（31 唯一章），合计 99 个唯一目标章节",
-    "阅读闭环：查协议原理去《算法演进录》→ 看真实失效去《事故解剖录》→ 练评审权衡去《架构评审推演》→ 跑机器证明用本卷 → 落地 Runbook 回正传十二书"
+    "阅读完整链路：查协议原理去《算法演进录》→ 看真实失效去《事故解剖录》→ 练评审权衡去《架构评审推演》→ 跑机器证明用本卷 → 落地 Runbook 回正传十二书"
   ],
   "note": "本卷为四卷 SRE 编外体系的收官卷，与其余三卷编外专著及十二卷 SRE 正传构成 16 卷立体互链知识网络。"
 }

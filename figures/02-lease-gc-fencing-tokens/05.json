@@ -1,7 +1,7 @@
 {
   "type": "matrix_diff",
   "title": "主流协调与存储系统的租约发号与存储端 Fencing 落地对照矩阵",
-  "subtitle": "对照 LeaseFencing.tla 的两段式契约：谁颁发单调 lockToken，谁原子校验 maxToken",
+  "subtitle": "对照 LeaseFencing.tla 的两段式约定：谁颁发单调 lockToken，谁原子校验 maxToken",
   "width": 1160,
   "name_col_title": "系统 / 组件",
   "name_col_width": 168,
@@ -11,7 +11,12 @@
     "存储端校验方式（maxToken）",
     "常见生产失守盲区"
   ],
-  "col_weights": [1.0, 0.95, 1.1, 1.05],
+  "col_weights": [
+    1.0,
+    0.95,
+    1.1,
+    1.05
+  ],
   "rows": [
     {
       "name": "Google Chubby",
@@ -58,7 +63,7 @@
         "Lease 对象的 leaseTransitions 单调计数与 resourceVersion",
         "client-go leaderelection 周期续约（LeaseDuration / RenewDeadline）",
         "修改 K8s 对象可用 resourceVersion 乐观锁，外部云 API 多缺原生校验",
-        "多副本 Controller 失租前发出外部云 API 调用，滞后抵达引发双写"
+        "多副本 Controller 租约过期前发出外部云 API 调用，滞后抵达引发双写"
       ]
     },
     {

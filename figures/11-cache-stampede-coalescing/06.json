@@ -46,8 +46,8 @@
     {
       "id": "xfetch_combo",
       "kind": "choice",
-      "label": "XFetch 早刷新 + Stale-While-Revalidate + 单飞兜底",
-      "detail": "热 Key 后台平滑续期（P999≈1ms）；冷 Key 偶发硬过期由 Singleflight 兜底防穿透",
+      "label": "XFetch 早刷新 + Stale-While-Revalidate + 请求合并备用保护",
+      "detail": "热 Key 后台平滑续期（P999≈1ms）；冷 Key 偶发硬过期由 Singleflight 备用保护防穿透",
       "tone": "green"
     }
   ],
@@ -89,5 +89,5 @@
       "tone": "purple"
     }
   ],
-  "note": "切忌把本地 Singleflight 或 ±20% TTL Jitter 单独当作大集群热 Key 终极护栏；生产最佳实践是将 XFetch/SWR、分布式合并与空值占位/布隆过滤器分层叠加。"
+  "note": "切忌把本地 Singleflight 或 ±20% TTL Jitter 单独当作大集群热 Key 终极保护机制；生产最佳实践是将 XFetch/SWR、分布式合并与空值占位/布隆过滤器分层叠加。"
 }

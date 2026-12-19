@@ -37,12 +37,18 @@
   "groups": [
     {
       "label": "旧主法定集合 Q1（持有 Epoch 1 租约）",
-      "members": ["east", "wit"],
+      "members": [
+        "east",
+        "wit"
+      ],
       "tone": "blue"
     },
     {
       "label": "新主法定集合 Q2（仅在 Q1 失联并吊销后授予 Epoch 2）",
-      "members": ["west", "wit"],
+      "members": [
+        "west",
+        "wit"
+      ],
       "tone": "green"
     }
   ],

@@ -128,5 +128,5 @@
       "tone": "red"
     }
   ],
-  "note": "全部 7 个状态与动作顺序逐字取自 tla_verified.json 中 SagaCompensation.tla + SagaCompensationBuggy.cfg 的真实 TLC 实跑输出；库存服务甚至来不及介入，不变量便已被击穿。"
+  "note": "全部 7 个状态与动作顺序取自 TLC 实跑 SagaCompensation.tla + SagaCompensationBuggy.cfg 的真实 TLC 实跑输出；库存服务甚至来不及介入，不变量便已被击穿。"
 }
