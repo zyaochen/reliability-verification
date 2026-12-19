@@ -1,6 +1,6 @@
 {
   "type": "spacetime",
-  "title": "同步 TTL 过期 83.4 ms 空窗内，81 笔并发回源如何打穿 10 槽数据库",
+  "title": "同步 TTL 过期 83.4 ms 空窗内，81 笔并发回源如何压垮 10 槽数据库",
   "subtitle": "对应 tools/sim.py cache_stampede (seed=42) 第 1 轮过期：t=5.0001s 缓存失效至 t=5.0835s 首响应回填",
   "width": 1080,
   "lane_height": 116,

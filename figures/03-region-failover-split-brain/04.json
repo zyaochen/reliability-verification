@@ -13,11 +13,36 @@
           "tone": "blue",
           "icon": "crown",
           "entries": [
-            {"idx": "S1", "term": 1, "cmd": "Active", "state": "committed"},
-            {"idx": "S2", "term": 1, "cmd": "Active(断专线)", "state": "committed"},
-            {"idx": "S3", "term": 1, "cmd": "Active", "state": "committed"},
-            {"idx": "S4", "term": 1, "cmd": "Active", "state": "committed"},
-            {"idx": "S5", "term": 1, "cmd": "Active 冲突", "state": "conflict"}
+            {
+              "idx": "S1",
+              "term": 1,
+              "cmd": "Active",
+              "state": "committed"
+            },
+            {
+              "idx": "S2",
+              "term": 1,
+              "cmd": "Active(断专线)",
+              "state": "committed"
+            },
+            {
+              "idx": "S3",
+              "term": 1,
+              "cmd": "Active",
+              "state": "committed"
+            },
+            {
+              "idx": "S4",
+              "term": 1,
+              "cmd": "Active",
+              "state": "committed"
+            },
+            {
+              "idx": "S5",
+              "term": 1,
+              "cmd": "Active 冲突",
+              "state": "conflict"
+            }
           ]
         },
         {
@@ -26,11 +51,36 @@
           "tone": "amber",
           "icon": "clock",
           "entries": [
-            {"idx": "S1", "term": 1, "cmd": "owner=east", "state": "committed"},
-            {"idx": "S2", "term": 1, "cmd": "owner=east", "state": "committed"},
-            {"idx": "S3", "term": 1, "cmd": "owner=east", "state": "committed"},
-            {"idx": "S4", "term": 1, "cmd": "owner=east", "state": "committed"},
-            {"idx": "S5", "term": 1, "cmd": "被绕过(ep=1)", "state": "ghost"}
+            {
+              "idx": "S1",
+              "term": 1,
+              "cmd": "owner=east",
+              "state": "committed"
+            },
+            {
+              "idx": "S2",
+              "term": 1,
+              "cmd": "owner=east",
+              "state": "committed"
+            },
+            {
+              "idx": "S3",
+              "term": 1,
+              "cmd": "owner=east",
+              "state": "committed"
+            },
+            {
+              "idx": "S4",
+              "term": 1,
+              "cmd": "owner=east",
+              "state": "committed"
+            },
+            {
+              "idx": "S5",
+              "term": 1,
+              "cmd": "被绕过(ep=1)",
+              "state": "ghost"
+            }
           ]
         },
         {
@@ -39,11 +89,36 @@
           "tone": "red",
           "icon": "server",
           "entries": [
-            {"idx": "S1", "term": 1, "cmd": "Standby", "state": "normal"},
-            {"idx": "S2", "term": 1, "cmd": "Standby", "state": "normal"},
-            {"idx": "S3", "term": 1, "cmd": "peerLost=T", "state": "normal"},
-            {"idx": "S4", "term": 1, "cmd": "failoverReq=T", "state": "normal"},
-            {"idx": "S5", "term": 1, "cmd": "Active 冲突", "state": "conflict"}
+            {
+              "idx": "S1",
+              "term": 1,
+              "cmd": "Standby",
+              "state": "normal"
+            },
+            {
+              "idx": "S2",
+              "term": 1,
+              "cmd": "Standby",
+              "state": "normal"
+            },
+            {
+              "idx": "S3",
+              "term": 1,
+              "cmd": "peerLost=T",
+              "state": "normal"
+            },
+            {
+              "idx": "S4",
+              "term": 1,
+              "cmd": "failoverReq=T",
+              "state": "normal"
+            },
+            {
+              "idx": "S5",
+              "term": 1,
+              "cmd": "Active 冲突",
+              "state": "conflict"
+            }
           ]
         }
       ],
@@ -58,11 +133,36 @@
           "tone": "blue",
           "icon": "server",
           "entries": [
-            {"idx": "T1", "term": 1, "cmd": "Active(断Wit)", "state": "normal"},
-            {"idx": "T2", "term": 1, "cmd": "SelfFence", "state": "ghost"},
-            {"idx": "T3", "term": 1, "cmd": "Fenced", "state": "ghost"},
-            {"idx": "T4", "term": 1, "cmd": "Fenced", "state": "ghost"},
-            {"idx": "T5", "term": 1, "cmd": "Rejoin备区", "state": "committed"}
+            {
+              "idx": "T1",
+              "term": 1,
+              "cmd": "Active(断Wit)",
+              "state": "normal"
+            },
+            {
+              "idx": "T2",
+              "term": 1,
+              "cmd": "SelfFence",
+              "state": "ghost"
+            },
+            {
+              "idx": "T3",
+              "term": 1,
+              "cmd": "Fenced",
+              "state": "ghost"
+            },
+            {
+              "idx": "T4",
+              "term": 1,
+              "cmd": "Fenced",
+              "state": "ghost"
+            },
+            {
+              "idx": "T5",
+              "term": 1,
+              "cmd": "Rejoin备区",
+              "state": "committed"
+            }
           ]
         },
         {
@@ -71,11 +171,36 @@
           "tone": "amber",
           "icon": "clock",
           "entries": [
-            {"idx": "T1", "term": 1, "cmd": "owner=east", "state": "committed"},
-            {"idx": "T2", "term": 1, "cmd": "leaseExp=T", "state": "normal"},
-            {"idx": "T3", "term": 1, "cmd": "Revoke->none", "state": "committed"},
-            {"idx": "T4", "term": 2, "cmd": "Grant->west", "state": "committed"},
-            {"idx": "T5", "term": 2, "cmd": "owner=west", "state": "committed"}
+            {
+              "idx": "T1",
+              "term": 1,
+              "cmd": "owner=east",
+              "state": "committed"
+            },
+            {
+              "idx": "T2",
+              "term": 1,
+              "cmd": "leaseExp=T",
+              "state": "normal"
+            },
+            {
+              "idx": "T3",
+              "term": 1,
+              "cmd": "Revoke->none",
+              "state": "committed"
+            },
+            {
+              "idx": "T4",
+              "term": 2,
+              "cmd": "Grant->west",
+              "state": "committed"
+            },
+            {
+              "idx": "T5",
+              "term": 2,
+              "cmd": "owner=west",
+              "state": "committed"
+            }
           ]
         },
         {
@@ -84,11 +209,36 @@
           "tone": "green",
           "icon": "crown",
           "entries": [
-            {"idx": "T1", "term": 1, "cmd": "Standby(req)", "state": "normal"},
-            {"idx": "T2", "term": 1, "cmd": "等待Revoke", "state": "normal"},
-            {"idx": "T3", "term": 1, "cmd": "等待Grant", "state": "normal"},
-            {"idx": "T4", "term": 2, "cmd": "获ep=2租约", "state": "committed"},
-            {"idx": "T5", "term": 2, "cmd": "Active(ep=2)", "state": "committed"}
+            {
+              "idx": "T1",
+              "term": 1,
+              "cmd": "Standby(req)",
+              "state": "normal"
+            },
+            {
+              "idx": "T2",
+              "term": 1,
+              "cmd": "等待Revoke",
+              "state": "normal"
+            },
+            {
+              "idx": "T3",
+              "term": 1,
+              "cmd": "等待Grant",
+              "state": "normal"
+            },
+            {
+              "idx": "T4",
+              "term": 2,
+              "cmd": "获ep=2租约",
+              "state": "committed"
+            },
+            {
+              "idx": "T5",
+              "term": 2,
+              "cmd": "Active(ep=2)",
+              "state": "committed"
+            }
           ]
         }
       ],

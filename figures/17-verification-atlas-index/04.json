@@ -10,7 +10,11 @@
     "Fixed / 治理收敛实测",
     "核心相变边界与判定公式"
   ],
-  "col_weights": [1.15, 1.15, 1.15],
+  "col_weights": [
+    1.15,
+    1.15,
+    1.15
+  ],
   "rows": [
     {
       "name": "VER-08 des_queue",
@@ -64,7 +68,7 @@
       "cells": [
         "激进 HPA 峰值 30 pods，总变更 123 pods，折返 4 次，过载 255s",
         "稳定窗 HPA 峰值 12 pods，变更 14 pods，仅折返 1 次，过载 105s",
-        "回路纯时延 τ_loop = τ_lag + τ_cold 决定稳定窗须显著大于闭环滞后"
+        "回路纯时延 τ_loop = τ_lag + τ_cold 决定稳定窗须显著大于完整链路滞后"
       ]
     },
     {
@@ -80,7 +84,7 @@
     },
     {
       "name": "VER-14 cell_failover",
-      "subtitle": "16 Cell · 64 租户 · 毒丸突发",
+      "subtitle": "16 Cell · 64 租户 · 异常配置突发",
       "badge": "爆炸半径",
       "tone": "green",
       "cells": [
@@ -114,7 +118,7 @@
     {
       "name": "VER-16 mini_chaos_dst",
       "subtitle": "seeds=42..241 · 确定性 GC+乱序",
-      "badge": "猎雷重放",
+      "badge": "缺陷排查重放",
       "tone": "red",
       "cells": [
         "Buggy 无栅栏 135/200 种子违背 (67.5%)，seed=42 t=3.38s 哈希一致",
@@ -123,5 +127,5 @@
       ]
     }
   ],
-  "note": "所有数值与断言均由 tools/sim.py --verify-all --seed 42 实测产出，并与 spec/sim_verified.json 逐位对齐。"
+  "note": "所有数值与断言均由 tools/sim.py --verify-all --seed 42 实测产出，并可重复复现。"
 }

@@ -5,7 +5,7 @@
 ## 核心结论
 
 - **经典 2PC 用协调者单点阻塞换取跨节点原子性，跨微服务边界难以落地**：Gray 与 Lamport 证明，经典 2PC 的决策权系于单协调者，只要协调者在参与者落盘 `PREPARED` 后宕机，参与者只能无限期持锁僵持[[2]](https://arxiv.org/abs/cs/0408036)；PostgreSQL 与 MySQL 手册均警示未决预备事务会长期阻塞回收与连接池[[14]](https://www.postgresql.org/docs/current/sql-prepare-transaction.html)[[15]](https://dev.mysql.com/doc/refman/8.4/en/xa.html)，而外部支付网关无法接入数据库 XA[[1]](https://www.cidrdb.org/cidr2007/papers/cidr07p15.pdf)。
-- **无持久日志与幂等键的 Saga，TLC 仅需 7 步即构造出重复扣款反例**：运行 `labs/tla/SagaCompensation.tla` 与 `SagaCompensationBuggy.cfg`（`EnableIdempotentLog = FALSE`、`MaxCrashes = 4`、`MaxOps = 2`），TLC 生成 22 个状态、遍历 19 个唯一状态即在深度 7 捕获 `ConsistentOutcome` 违背（退出码 12）；支付服务扣款（`chargeCount = 1`）并发出 `ChargeAck` 后编排器崩溃，重启盲目重发 `SendCharge` 瞬间把 `chargeCount` 推至 `2`。
+- **无持久日志与幂等键的 Saga，TLC 仅需 7 步即构造出重复扣款反例**：运行 `labs/tla/SagaCompensation.tla` 与 `SagaCompensationBuggy.cfg`（`EnableIdempotentLog = FALSE`、`MaxCrashes = 4`、`MaxOps = 2`），TLC 生成 22 个状态、遍历 19 个唯一状态即在深度 7 捕获 `ConsistentOutcome` 违背（退出码 12）；支付服务扣款（`chargeCount = 1`）并发出 `ChargeAck` 后编排器崩溃，重启盲目重发 `SendCharge` 瞬间把 `chargeCount` 推至 2。
 - **单靠编排器 WAL 或单靠下游幂等表，各自都无法闭合状态空间**：在 `ExecCharge` 落盘后、`AckCharge` 写 WAL 前的缝隙里，编排器 WAL 依然为空，缺乏下游同事务 `idemStore` 仍会双扣[[7]](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/)[[8]](https://stripe.com/blog/idempotency)；反之仅有下游幂等表而无编排器 `durableLog`，进入 `Compensating` 阶段后崩溃重启会丢失 `ReserveFailed` 方向锚点，可能倒流正向流程酿成退款后发货的失衡。
 - **双守卫闭合后，TLC 在最多 4 次任意时点崩溃下穷举 126 个唯一状态零违背**：开启 `EnableIdempotentLog = TRUE`（`SagaCompensationFixed.cfg`），编排器按 `RefundLogged > ReserveFailed > ReserveLogged > ChargeLogged > Init` 优先级重放 WAL，下游以同事务唯一键去重，TLC 穷举全部 181 个生成状态、126 个唯一状态（深度 19），`TypeOK` 与 `ConsistentOutcome` 全程 0 违背（退出码 0）。
 - **持久化工作流引擎只提供 `durableLog`，`idemStore` 必须由业务下游自行落盘**：无论是 Temporal[[10]](https://docs.temporal.io/workflows)[[11]](https://docs.temporal.io/workflow-execution/event)、AWS Step Functions[[12]](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html) 还是 Restate[[13]](https://docs.restate.dev/foundations/services)，跨网络调用外部 Activity 永远是至少一次语义；生产落地还须封堵并发双活重入、缺乏隔离性脏读、非确定性重放漂移与幂等表 TTL 清理四道边界。
@@ -19,7 +19,7 @@
 | 复现命令（Buggy） | `python3 labs/tla/run_tlc.py --spec SagaCompensation.tla --config SagaCompensationBuggy.cfg` |
 | 复现命令（Fixed） | `python3 labs/tla/run_tlc.py --spec SagaCompensation.tla --config SagaCompensationFixed.cfg` |
 | Buggy 实跑结果 | 违背 `ConsistentOutcome`（`returncode=12`）；`states_generated=22`，`distinct_states=19`，`depth=7`，最短反例 7 步 |
-| Fixed 实跑结果 | 全部通过 `PASS`（`returncode=0`）；`states_generated=181`，`distinct_states=126`，`depth=19`，0 违背 |
+| Fixed 实跑结果 | 全部通过 PASS（`returncode=0`）；`states_generated=181`，`distinct_states=126`，`depth=19`，0 违背 |
 | 核心安全不变量 | `TypeOK` 与 `ConsistentOutcome`（$`\text{chargeCount} \le 1 \land \text{refundCount} \le \text{chargeCount} \land \text{invReserved} \le 1`$ 及终态守恒） |
 | 适用工程边界 | 适用于跨服务支付/库存/履约编排与持久化工作流；单库多表用本地 ACID，不可逆黑盒步骤须置于 Pivot 事务并辅以对账[[4]](https://microservices.io/patterns/data/saga.html) |
 
@@ -27,7 +27,7 @@
 
 ## 第 1 章 · 问题背景与传统测试的盲区
 
-在单体数据库时代，「扣减余额并锁定库存」只需把两条 `UPDATE` 包进同一个本地 ACID 事务，由存储引擎的预写日志（WAL）与行锁联合守住原子性与隔离性，底层落盘契约参见 [DATA-01｜B+Tree 与 LSM-Tree 物理解剖：页分裂、WAL/fsync 持久性契约与写放大](https://zyaochen.github.io/sre-data/01-btree-lsm-wal/)。进程即便在两条 SQL 之间断电，重启回放 WAL 也会彻底回滚未提交修改。但微服务按领域边界拆分出独立的支付库、库存库与外部渠道 API 后，原子性需求跨越多个独立故障域，系统无法在异步网络与节点崩溃并存的前提下免费同时获得跨服务强原子性、无锁高吞吐与无阻塞高可用。
+在单体数据库时代，「扣减余额并锁定库存」只需把两条 `UPDATE` 包进同一个本地 ACID 事务，由存储引擎的预写日志（WAL）与行锁联合守住原子性与隔离性，底层落盘约定参见 [DATA-01｜B+Tree 与 LSM-Tree 物理解剖：页分裂、WAL/fsync 持久性约定与写放大](https://zyaochen.github.io/sre-data/01-btree-lsm-wal/)。进程即便在两条 SQL 之间断电，重启回放 WAL 也会彻底回滚未提交修改。但微服务按领域边界拆分出独立的支付库、库存库与外部渠道 API 后，原子性需求跨越多个独立故障域，系统无法在异步网络与节点崩溃并存的前提下免费同时获得跨服务强原子性、无锁高吞吐与无阻塞高可用。
 
 ### 1.1 经典 2PC 与 XA 的结构性阻塞窗：协调者宕机如何锁死参与者
 
@@ -98,10 +98,10 @@ VARIABLES
 | `pendingAck` | 网络应答通道 | `PendingAcks`（5 态） | `"none"` | 下游已落盘、在途飞回编排器但尚未记入 WAL 的应答 |
 | `durableLog` | 编排器持久 WAL | `SUBSET LogEntries` | `{}` | 编排器持久化追加的事件日志（受 `EnableIdempotentLog` 控） |
 | `idemStore` | 下游幂等表 | `SUBSET IdemTokens` | `{}` | 下游与业务写同事务提交的幂等键集合（受同一开关控） |
-| `chargeCount` | 支付服务账务 | $`0..\text{MaxOps}`$ | `0` | 支付服务实际执行扣款的累计次数 |
-| `refundCount` | 支付服务账务 | $`0..\text{MaxOps}`$ | `0` | 支付服务实际执行原路退款的累计次数 |
-| `invReserved` | 库存服务仓库 | $`0..\text{MaxOps}`$ | `0` | 库存服务实际锁定商品件数的累计次数 |
-| `crashes` | 故障注入计数 | $`0..\text{MaxCrashes}`$ | `0` | 编排器已经历的崩溃重启轮数 |
+| `chargeCount` | 支付服务账务 | $`0..\text{MaxOps}`$ | 0 | 支付服务实际执行扣款的累计次数 |
+| `refundCount` | 支付服务账务 | $`0..\text{MaxOps}`$ | 0 | 支付服务实际执行原路退款的累计次数 |
+| `invReserved` | 库存服务仓库 | $`0..\text{MaxOps}`$ | 0 | 库存服务实际锁定商品件数的累计次数 |
+| `crashes` | 故障注入计数 | $`0..\text{MaxCrashes}`$ | 0 | 编排器已经历的崩溃重启轮数 |
 
 整份规约最核心的建模决策，是把每一次跨服务 RPC 显式拆成 `Send*`、`Exec*`、`Ack*` 三个原子步并用 `pendingAck` 承接中间在途应答。如果把「发请求 + 下游执行 + 写 WAL」揉成一步，就等于在模型里悄悄假设了跨机器原子性，从而抹平真实生产中最致命的崩溃缝隙；唯有拆成三步，TLC 才能在 `Exec*` 刚产生副作用、应答仍在 `pendingAck` 中时插入 `OrchestratorCrash`。
 
@@ -215,7 +215,7 @@ $$
 
 ### 2.3 安全不变量 `ConsistentOutcome` 与双配置受控实验
 
-规约定义 `TypeOK`（L47–L56）保证值域闭环，并用五条合取子句定义核心安全不变量 `ConsistentOutcome`（L267–L272）：
+规约定义 `TypeOK`（L47–L56）保证值域约束，并用五条合取子句定义核心安全不变量 `ConsistentOutcome`（L267–L272）：
 
 ```tla
 ConsistentOutcome ==
@@ -240,13 +240,13 @@ INVARIANTS
 CHECK_DEADLOCK FALSE
 ```
 
-三处配置细节决定了实验的有效性：第一，`MaxOps = 2` 而非 `1`，刻意为非法重复执行留出进入状态空间暴露违背的通道，避免界限常量帮缺陷「打掩护」；第二，`MaxCrashes = 4` 足以在完整补偿链的四个关键缝隙里连续叠加崩溃；第三，正常终态 `Committed` / `Aborted` 本就不再有后继动作，因此显式设置 `CHECK_DEADLOCK FALSE` 以免把合法终止误报为死锁。
+三处配置细节决定了实验的有效性：第一，`MaxOps = 2` 而非 1，刻意为非法重复执行留出进入状态空间暴露违背的通道，避免界限常量帮缺陷「打掩护」；第二，`MaxCrashes = 4` 足以在完整补偿链的四个关键缝隙里连续叠加崩溃；第三，正常终态 `Committed` / `Aborted` 本就不再有后继动作，因此显式设置 `CHECK_DEADLOCK FALSE` 以免把合法终止误报为死锁。
 
 ---
 
-## 第 3 章 · 机器实跑证据：7 步反例 Trace 解剖与双闭环证明
+## 第 3 章 · 机器实跑证据：7 步反例 Trace 解剖与双完整链路证明
 
-本节全部量化数据、退出码与 7 步反例 Trace 均 100% 逐字对齐本仓库在 `tla2tools.jar v1.8.0` 上实跑生成的 `tla_verified.json`，在仓库根目录执行两条命令即可完整复现。
+本节全部量化数据、退出码与 7 步反例 Trace 均由本仓库基于 `tla2tools.jar v1.8.0` 实跑验证，在仓库根目录执行两条命令即可完整复现。
 
 ### 3.1 两条可复现命令与真实 TLC 实跑对照
 
@@ -266,10 +266,10 @@ SagaCompensation.tla + SagaCompensationFixed.cfg: PASS | generated=181 distinct=
 
 | 配置名称 | `EnableIdempotentLog` | `MaxCrashes` / `MaxOps` | 检验结论 | TLC 退出码 | 违背不变量 | 生成状态数 | 唯一状态数 | 搜索深度 |
 |---|---|---|---|---|---|---|---|---|
-| `SagaCompensationBuggy.cfg` | `FALSE` | `4` / `2` | `VIOLATED`（7 步反例） | `12` | `ConsistentOutcome` | `22` | `19` | `7` |
-| `SagaCompensationFixed.cfg` | `TRUE` | `4` / `2` | `PASS`（全图 0 违背） | `0` | 无 | `181` | `126` | `19` |
+| `SagaCompensationBuggy.cfg` | `FALSE` | 4 / 2 | `VIOLATED`（7 步反例） | 12 | `ConsistentOutcome` | 22 | 19 | 7 |
+| `SagaCompensationFixed.cfg` | `TRUE` | 4 / 2 | PASS（全图 0 违背） | 0 | 无 | 181 | 126 | 19 |
 
-与 [VER-02](./02-lease-gc-fencing-tokens.md) 相同，`Fixed` 配置探索出的状态数（`181` / `126`）与深度（`19`）反而显著大于 `Buggy` 配置（`22` / `19`、深度 `7`）。这是 TLC 广度优先搜索（BFS）提前终止特性的直接体现[[18]](https://lamport.azurewebsites.net/tla/tools.html)：`Buggy` 在第 7 层撞见首条违背状态便立刻带着退出码 `12` 停机；`Fixed` 因无任何漏洞可截断，必须穷尽包含 4 次任意崩溃叠加在内的全部 126 个可达状态（最深 19 步）才能签发通行证。
+与 [VER-02](./02-lease-gc-fencing-tokens.md) 相同，Fixed 配置探索出的状态数（181 / 126）与深度（19）反而显著大于 Buggy 配置（22 / 19、深度 7）。这是 TLC 广度优先搜索（BFS）提前终止特性的直接体现[[18]](https://lamport.azurewebsites.net/tla/tools.html)：Buggy 在第 7 层撞见首条违背状态便立刻带着退出码 12 停机；Fixed 因无任何漏洞可截断，必须穷尽包含 4 次任意崩溃叠加在内的全部 126 个可达状态（最深 19 步）才能签发通行证。
 
 ### 3.2 7 步最短反例 Trace 逐状态解剖
 
@@ -277,13 +277,13 @@ SagaCompensation.tla + SagaCompensationFixed.cfg: PASS | generated=181 distinct=
 
 | 状态步 | 触发动作与源码位置 | `sagaStatus` | `orchStep` | `pendingAck` | `durableLog` | `idemStore` | `chargeCount` | `refundCount` | `invReserved` | `crashes` | 关键含义 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| State 1 | `Init` | `"Running"` | `"Init"` | `"none"` | `{}` | `{}` | `0` | `0` | `0` | `0` | 冷启动，副作用全为 0 |
-| State 2 | `SendCharge`（L71–L76） | `"Running"` | `"ChargeSent"` | `"none"` | `{}` | `{}` | `0` | `0` | `0` | `0` | 发出第 1 次扣款 RPC |
-| State 3 | `ExecCharge`（L80–L90） | `"Running"` | `"ChargeSent"` | `"ChargeAck"` | `{}` | `{}` | `1` | `0` | `0` | `0` | 支付库落盘扣款，应答在途 |
-| State 4 | `OrchestratorCrash`（L215–L222） | `"Running"` | `"Crashed"` | `"none"` | `{}` | `{}` | `1` | `0` | `0` | `1` | 编排器在落盘前宕机，应答蒸发 |
-| State 5 | `OrchestratorRecover`（L226–L245） | `"Running"` | `"Init"` | `"none"` | `{}` | `{}` | `1` | `0` | `0` | `1` | 无 WAL 盲目重启回 `Init` |
-| State 6 | `SendCharge`（L71–L76） | `"Running"` | `"ChargeSent"` | `"none"` | `{}` | `{}` | `1` | `0` | `0` | `1` | 编排器重入，重发扣款 RPC |
-| State 7 | `ExecCharge`（L80–L90） | `"Running"` | `"ChargeSent"` | `"ChargeAck"` | `{}` | `{}` | `2` | `0` | `0` | `1` | 无幂等去重再次扣款，击穿 `chargeCount <= 1` |
+| State 1 | `Init` | `"Running"` | `"Init"` | `"none"` | `{}` | `{}` | 0 | 0 | 0 | 0 | 冷启动，副作用全为 0 |
+| State 2 | `SendCharge`（L71–L76） | `"Running"` | `"ChargeSent"` | `"none"` | `{}` | `{}` | 0 | 0 | 0 | 0 | 发出第 1 次扣款 RPC |
+| State 3 | `ExecCharge`（L80–L90） | `"Running"` | `"ChargeSent"` | `"ChargeAck"` | `{}` | `{}` | 1 | 0 | 0 | 0 | 支付库落盘扣款，应答在途 |
+| State 4 | `OrchestratorCrash`（L215–L222） | `"Running"` | `"Crashed"` | `"none"` | `{}` | `{}` | 1 | 0 | 0 | 1 | 编排器在落盘前宕机，应答蒸发 |
+| State 5 | `OrchestratorRecover`（L226–L245） | `"Running"` | `"Init"` | `"none"` | `{}` | `{}` | 1 | 0 | 0 | 1 | 无 WAL 盲目重启回 `Init` |
+| State 6 | `SendCharge`（L71–L76） | `"Running"` | `"ChargeSent"` | `"none"` | `{}` | `{}` | 1 | 0 | 0 | 1 | 编排器重入，重发扣款 RPC |
+| State 7 | `ExecCharge`（L80–L90） | `"Running"` | `"ChargeSent"` | `"ChargeAck"` | `{}` | `{}` | 2 | 0 | 0 | 1 | 无幂等去重再次扣款，击穿 `chargeCount <= 1` |
 
 将这 7 步轨迹投影到编排器、持久 WAL、支付服务与库存服务四条泳道上，即可直观看到崩溃如何撕开应答窗口：
 
@@ -318,9 +318,9 @@ $$
 
 ---
 
-## 第 4 章 · 模型抽象边界与落到真实生产的护栏
+## 第 4 章 · 模型抽象边界与落到真实生产的保护机制
 
-TLC 返回 `PASS` 证明的是「在规约刻画的抽象世界里不变量零违背」。模型之外的每一条被简化的物理前提，都是生产事故最喜欢钻入的缝隙。本章拆解 `SagaCompensation.tla` 的五道抽象边界，对照六类主流工业实现，并给出数据库级原子契约与防漂移护栏。
+TLC 返回 PASS 证明的是「在规约刻画的抽象世界里不变量零违背」。模型之外的每一条被简化的物理前提，都是生产事故最喜欢钻入的缝隙。本章拆解 `SagaCompensation.tla` 的五道抽象边界，对照六类主流工业实现，并给出数据库级原子约定与防漂移保护机制。
 
 ### 4.1 诚实拆解 `SagaCompensation.tla` 的五道抽象边界
 
@@ -336,14 +336,14 @@ TLC 返回 `PASS` 证明的是「在规约刻画的抽象世界里不变量零�
 
 ![工业级跨服务事务与持久化工作流实现对照：2PC、Outbox、Temporal、Step Functions 与 Restate](assets/05-2pc-saga-idempotent-workflow/fig-05.svg)
 
-- **PostgreSQL / MySQL XA（经典 2PC）**：原生保证跨库原子性、免写补偿代码，但协调者失联诱发的 `PREPARED` 阻塞窗会迅速拖垮行锁与 MVCC 回收[[14]](https://www.postgresql.org/docs/current/sql-prepare-transaction.html)[[15]](https://dev.mysql.com/doc/refman/8.4/en/xa.html)，仅适用低并发全可控的同机房闭环库。
+- **PostgreSQL / MySQL XA（经典 2PC）**：原生保证跨库原子性、免写补偿代码，但协调者失联诱发的 `PREPARED` 阻塞窗会迅速拖垮行锁与 MVCC 回收[[14]](https://www.postgresql.org/docs/current/sql-prepare-transaction.html)[[15]](https://dev.mysql.com/doc/refman/8.4/en/xa.html)，仅适用低并发全可控的同机房完整链路库。
 - **Google Spanner（2PC over Paxos）**：协调者与参与者均为多副本共识组，彻底消除单协调者阻塞，在单一分布式数据库内核内提供跨分片外部一致性[[20]](https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf)；与 Percolator、Calvin、Saga 的架构分岔详见 [DIST-13｜分布式事务的四条岔路：Percolator、Spanner、Calvin 与 Saga](https://zyaochen.github.io/distributed-algorithms/13-distributed-transactions/)。
 - **Transactional Outbox + Debezium CDC**：以本地 ACID 事务同写业务表与发件箱表消除发消息撕裂，由 CDC 按至少一次语义投递[[5]](https://microservices.io/patterns/data/transactional-outbox.html)[[16]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)，消费端仍需本地去重表，多步补偿需叠加编排状态机，详见 [DATA-09｜跨服务数据一致性：2PC 阻塞窗口、Transactional Outbox、Saga 补偿、幂等键与实时对账](https://zyaochen.github.io/sre-data/09-2pc-saga-outbox/)。
 - **Temporal**：服务端持久化不可变 Event History（完美充当 `durableLog`），Worker 崩溃自动重放恢复[[10]](https://docs.temporal.io/workflows)[[11]](https://docs.temporal.io/workflow-execution/event)。切忌把工作流持久化误解为外部调用精确一次——Activity 永远是至少一次投递，调用外部支付或库存必须传入基于 `WorkflowID + ActivityID` 派生的确定性业务幂等键。
 - **AWS Step Functions**：通过 ASL 显式声明 `Retry` 与 `Catch` 补偿路径[[12]](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html)。选型须紧盯 `Standard`（历史持久、执行级至多一次启动）与 `Express`（高吞吐、仅至少一次执行）的语义差异，资金写链路绝不可无幂等表直跑 `Express`。
 - **Restate**：用持久 Journal 记录每次调用与 `ctx.run` 应答，并靠 Virtual Objects 按 Key 串行化请求，消除单订单并发重入竞争[[13]](https://docs.restate.dev/foundations/services)；但外部副作用落盘后、写回 Journal 前的崩溃窗口仍依赖下游幂等键闭合。
 
-### 4.3 生产级同事务幂等表与 Outbox 落盘契约
+### 4.3 生产级同事务幂等表与 Outbox 落盘约定
 
 把 `SagaCompensation.tla` 中 `ExecCharge` 的原子更新翻译到真实关系型数据库（以 PostgreSQL 为例），参考 Stripe 恢复点模型[[8]](https://stripe.com/blog/idempotency)与 IETF `Idempotency-Key` 规范[[9]](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)，下游服务端应建立与业务表同库的幂等表并在单一本地 ACID 事务内完成判定、扣款与响应缓存（若内部需调外部银行，则拆为 `IN_PROGRESS` 占位事务 → 携同键调外部渠道 → `COMPLETED` 落盘事务三段恢复点）：
 
@@ -384,14 +384,14 @@ COMMIT;
 
 这段 SQL 与 `ExecCharge` 形成严格同构：`PRIMARY KEY + FOR UPDATE` 串行化同键并发冲击，防止双编排器同毫秒双扣；业务扣款与幂等状态共用同一 `COMMIT`，确保任一环节异常时双双回滚；一旦在 `COMMIT` 后应答丢失（即 TLC 反例的 State 3 → State 4），重入请求走分支 B 零副作用补回 `:ack_json`，推动编排器安全写入 `durableLog`。将全章方案选型收敛为如下决策树，异步任务与幂等工程实践可延伸参阅 [RT-14｜异步任务队列、分布式定时与幂等工程](https://zyaochen.github.io/sre-runtime/14-job-queues-cron-idempotency/)：
 
-![跨服务一致性与持久化工作流选型决策树：从 2PC 到 Saga 与幂等护栏](assets/05-2pc-saga-idempotent-workflow/fig-06.svg)
+![跨服务一致性与持久化工作流选型决策树：从 2PC 到 Saga 与幂等保护机制](assets/05-2pc-saga-idempotent-workflow/fig-06.svg)
 
-### 4.4 防止「规约已证明、代码却漂移」的四条生产护栏
+### 4.4 防止「规约已证明、代码却漂移」的四条生产保护机制
 
-- **禁止用非事务内存缓存充当资金级幂等存储**：严禁以纯 Redis `SETNX` 作为支付或库存写接口的唯一幂等裁决。主从异步切换丢键、内存淘汰误删，或 `SETNX` 成功但后续写库回滚，都会打破 `ExecCharge` 中副作用与 `idemStore` 的原子同事务契约，等价退回 `EnableIdempotentLog = FALSE`[[8]](https://stripe.com/blog/idempotency)。
-- **协议契约与网关层强制校验幂等键与重试白名单**：所有非天然幂等写端点在 OpenAPI / Protobuf 中将 `Idempotency-Key` 设为必填，网关拒绝缺失键的写请求并仅对显式声明幂等的端点开放超时自动重试；服务端对同键异参返回 `422`、在途冲突返回 `409`[[9]](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)。
-- **把 7 步反例与补偿期崩溃固化为 CI 故障注入回归用例**：在集成测试代理中精准丢弃支付服务返回 `200 OK` 后的响应报文并重启编排器，断言重启后 `chargeCount == 1`、`invReserved == 1` 且终态为 `Committed`；再丢弃退款 `RefundAck` 并强杀编排器，断言重启后净扣归零且终态为 `Aborted`。把 TLA+ 反例沉淀为确定性仿真与 CI 猎雷门禁的系统方法将在 [VER-16](./16-from-spec-to-dst-ci.md) 展开。
-- **保留独立旁路实时对账作为终极兜底**：形式化证明挡不住人工直改数据库或第三方渠道乱码，核心交易链路须部署独立于编排器的准实时旁路对账，持续巡检 `ConsistentOutcome` 在真实库表上的投影并对超期滞留的 `Running` / `Compensating` 订单告警。架构评审时可用「下游落盘后 1 毫秒编排器 OOM 重启如何保证不双扣不漏退」作必答题，配合 [DRILL-03｜数据库高可用、在线迁移与冷备 RTO 五题推演](https://zyaochen.github.io/sre-review-drills/03-database-ha-online-migration/) 锤炼直觉；下一篇 [VER-06](./06-config-rollout-poison-pill.md) 将把形式化状态机转向全局配置秒级推送，用 TLC 证明版本单调性与金丝雀回滚如何阻断毒丸配置引发的全网瘫痪。
+- **禁止用非事务内存缓存充当资金级幂等存储**：严禁以纯 Redis `SETNX` 作为支付或库存写接口的唯一幂等裁决。主从异步切换丢键、内存淘汰误删，或 `SETNX` 成功但后续写库回滚，都会打破 `ExecCharge` 中副作用与 `idemStore` 的原子同事务约定，等价退回 `EnableIdempotentLog = FALSE`[[8]](https://stripe.com/blog/idempotency)。
+- **协议约定与网关层强制校验幂等键与重试白名单**：所有非天然幂等写端点在 OpenAPI / Protobuf 中将 `Idempotency-Key` 设为必填，网关拒绝缺失键的写请求并仅对显式声明幂等的端点开放超时自动重试；服务端对同键异参返回 422、在途冲突返回 409[[9]](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)。
+- **把 7 步反例与补偿期崩溃固化为 CI 故障注入回归用例**：在集成测试代理中精准丢弃支付服务返回 `200 OK` 后的响应报文并重启编排器，断言重启后 `chargeCount == 1`、`invReserved == 1` 且终态为 `Committed`；再丢弃退款 `RefundAck` 并强杀编排器，断言重启后净扣归零且终态为 `Aborted`。把 TLA+ 反例沉淀为确定性仿真与 CI 缺陷排查校验机制的系统方法将在 [VER-16](./16-from-spec-to-dst-ci.md) 展开。
+- **保留独立旁路实时对账作为终极备用保护**：形式化证明挡不住人工直改数据库或第三方渠道乱码，核心交易链路须部署独立于编排器的准实时旁路对账，持续巡检 `ConsistentOutcome` 在真实库表上的投影并对超期滞留的 `Running` / `Compensating` 订单告警。架构评审时可用「下游落盘后 1 毫秒编排器 OOM 重启如何保证不双扣不漏退」作必答题，配合 [DRILL-03｜数据库高可用、在线迁移与冷备 RTO 五题推演](https://zyaochen.github.io/sre-review-drills/03-database-ha-online-migration/) 锤炼直觉；下一篇 [VER-06](./06-config-rollout-poison-pill.md) 将把形式化状态机转向全局配置秒级推送，用 TLC 证明版本单调性与金丝雀回滚如何阻断异常配置引发的全网瘫痪。
 
 ---
 

@@ -1,7 +1,7 @@
 {
   "type": "series_plot",
-  "title": "大租户毒丸突发：固定分片连坐 vs Shuffle Sharding C(16, 2) 隔离",
-  "subtitle": "16 Cell 承载 64 租户；t=10..30s 租户 0 注入 210 req/s 毒丸流量，观测无辜邻租户 P99",
+  "title": "大租户异常配置突发：固定分片连带受波及 vs Shuffle Sharding C(16, 2) 隔离",
+  "subtitle": "16 Cell 承载 64 租户；t=10..30s 租户 0 注入 210 req/s 异常配置流量，观测无辜邻租户 P99",
   "x_label": "仿真时间",
   "x_unit": "s",
   "y_label": "邻租户 P99 延迟",
@@ -366,7 +366,7 @@
     {
       "x1": 10,
       "x2": 30,
-      "label": "租户 0 毒丸突发窗",
+      "label": "租户 0 异常配置突发窗",
       "tone": "amber"
     }
   ],
@@ -378,5 +378,5 @@
       "tone": "red"
     }
   ],
-  "note": "seed=42；固定分片连坐 15/63 个无辜租户 (峰值 P99=6950.58ms)；Shuffle Sharding 连坐 0/63 (峰值 P99=61.29ms)。"
+  "note": "seed=42；固定分片连带受波及 15/63 个无辜租户 (峰值 P99=6950.58ms)；Shuffle Sharding 连带受波及 0/63 (峰值 P99=61.29ms)。"
 }

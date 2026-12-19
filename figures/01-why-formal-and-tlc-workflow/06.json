@@ -1,6 +1,6 @@
 {
   "type": "decision_tree",
-  "title": "从架构评审到 CI 门禁：何时应当启动 TLA+ 双配置验证工作流",
+  "title": "从架构评审到 CI 校验：何时应当启动 TLA+ 双配置验证工作流",
   "subtitle": "把有限的建模精力精准投入到高风险并发状态机，避免过度形式化也杜绝裸奔上线",
   "width": 1120,
   "nodes": [
@@ -26,7 +26,7 @@
     {
       "id": "c_unit",
       "kind": "choice",
-      "label": "常规单测 + 契约测试",
+      "label": "常规单测 + 约定测试",
       "detail": "无状态 CRUD 或幂等单步逻辑无需建模，直接用单元测试与集成回归守住代码质量。",
       "tone": "teal"
     },
@@ -39,7 +39,7 @@
     {
       "id": "c_tlc",
       "kind": "choice",
-      "label": "TLA+ 双配置 + CI 猎雷门禁",
+      "label": "TLA+ 双配置 + CI 缺陷排查校验机制",
       "detail": "先用 Buggy.cfg 复现 4–10 步最短反例，再用 Fixed.cfg 穷举全图 0 违背，并将反例固化为代码回归用例。",
       "tone": "green"
     },
@@ -52,12 +52,42 @@
     }
   ],
   "edges": [
-    {"from": "q1", "to": "c_des", "label": "排队/反馈动力学", "tone": "purple"},
-    {"from": "q1", "to": "q2", "label": "并发状态交错", "tone": "blue"},
-    {"from": "q2", "to": "c_unit", "label": "否（无状态/单步）", "tone": "teal"},
-    {"from": "q2", "to": "q3", "label": "是（脑裂/丢数高危）", "tone": "green"},
-    {"from": "q3", "to": "c_tlc", "label": "能（最小忠实模型）", "tone": "green"},
-    {"from": "q3", "to": "a_bloat", "label": "不能（过度堆砌细节）", "tone": "red"}
+    {
+      "from": "q1",
+      "to": "c_des",
+      "label": "排队/反馈动力学",
+      "tone": "purple"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "并发状态交错",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "c_unit",
+      "label": "否（无状态/单步）",
+      "tone": "teal"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "是（脑裂/丢数高危）",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "c_tlc",
+      "label": "能（最小忠实模型）",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "a_bloat",
+      "label": "不能（过度堆砌细节）",
+      "tone": "red"
+    }
   ],
-  "note": "判断 TLA+ 建模是否到位的黄金试金石：删掉或关闭核心护栏开关后，TLC 能否在数秒内自动吐出一条 4–10 步的清晰反例 Trace。"
+  "note": "判断 TLA+ 建模是否到位的黄金试金石：删掉或关闭核心保护开关后，TLC 能否在数秒内自动吐出一条 4–10 步的清晰反例 Trace。"
 }

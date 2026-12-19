@@ -1,12 +1,12 @@
 # VER-07｜形式化状态机｜短周期证书双信任窗、准入 Webhook 环路与防自锁证明
 
-> 将集群 CA 轮换周期压缩到数天甚至数小时后，最致命的风险并非证书自然过期，而是轮换动作把控制面锁死在自己的准入防线之外：当 API Server 先切换到单根新信任包、而准入 Webhook 与证书管理器仍持旧根证书时，连修复证书的写操作也会被准入链当场拒签。传统测试很少把根 CA 换代、强拦截 Webhook 与 Pod 重载放进同一条并发时间线；借助 TLA+/TLC 模型检验，仅生成 6 个状态（5 个唯一状态）便能在深度 5 定位最短反例，开启双根信任窗与系统命名空间豁免后则穷举 479 个生成状态（146 个唯一状态、深度 24）证明两轮连续轮换零违背。
+> 将集群 CA 轮换周期压缩到数天甚至数小时后，最致命的风险在于轮换动作把控制面锁死在自己的准入防线之外：当 API Server 先切换到单根新信任包、而准入 Webhook 与证书管理器仍持旧根证书时，连修复证书的写操作也会被准入链当场拒签。传统测试很少把根 CA 换代、强拦截 Webhook 与 Pod 重载放进同一条并发时间线；借助 TLA+/TLC 模型检验，仅生成 6 个状态（5 个唯一状态）便能在深度 5 定位最短反例，开启双根信任窗与系统命名空间豁免后则穷举 479 个生成状态（146 个唯一状态、深度 24）证明两轮连续轮换零违背。
 
 ## 核心结论
 
 - **单根原地覆盖信任包在异步集群中天然不安全，TLC 仅需 5 步即可构造全集群自锁反例**：运行 `labs/tla/CertRotationLock.tla` 与 `CertRotationLockBuggy.cfg`（`EnableDualRootEscape = FALSE`，`MaxCA = 3`），TLC 仅生成 6 个状态、遍历 5 个唯一状态即在深度 5 捕获 `NoClusterLockout` 违背（退出码 12）。一旦 `ActivateTrustBundle` 将活跃信任包从 `{1}` 直接覆写为 `{2}`，仍持 `CA=1` 证书的 `cert_mgr`、`ingress`、`api_client`、`worker` 与准入 Webhook 在同一状态步内全部丧失校验交集，同时击穿工作负载认证（`ClientsCanAuth`）与控制面自愈通路（`CanSelfHeal`）。
-- **防自锁必须同时具备「双根信任重叠窗」与「关键命名空间逃生豁免」两道独立护栏**：仅启用双根并集 `trustBundle \cup {nextCA}` 只能保住证书验签交集；一旦 Webhook Pod 在重载新证书期间发生瞬时重启（`WebhookReloadStart` 使 `webhookUp = FALSE`），若缺少系统命名空间绕过机制（`systemExempt = TRUE`），`CanSelfHeal` 仍会在第 6 步被当场击穿。
-- **双护栏齐备后，两轮跨世代 CA 轮换的全部并发交错均被穷举证明安全**：切换至 `CertRotationLockFixed.cfg`（`EnableDualRootEscape = TRUE`，`MaxCA = 3`），TLC 穷举全部 479 个生成状态与 146 个唯一状态（最大深度 24，耗时 0.389 秒），完整覆盖 `CA 1 → 2 → 3` 两轮世代迁移、4 个工作负载与 Webhook 证书的任意轮转顺序以及轮转期间的 Webhook 重载抖动，`TypeOK` 与 `NoClusterLockout` 全程 0 违背（退出码 0）。
+- **防自锁必须同时具备「双根信任重叠窗」与「关键命名空间逃生豁免」两道独立保护机制**：仅启用双根并集 `trustBundle \cup {nextCA}` 只能保住证书验签交集；一旦 Webhook Pod 在重载新证书期间发生瞬时重启（`WebhookReloadStart` 使 `webhookUp = FALSE`），若缺少系统命名空间绕过机制（`systemExempt = TRUE`），`CanSelfHeal` 仍会在第 6 步被当场击穿。
+- **双重保护齐备后，两轮跨世代 CA 轮换的全部并发交错均被穷举证明安全**：切换至 `CertRotationLockFixed.cfg`（`EnableDualRootEscape = TRUE`，`MaxCA = 3`），TLC 穷举全部 479 个生成状态与 146 个唯一状态（最大深度 24，耗时 0.389 秒），完整覆盖 `CA 1 → 2 → 3` 两轮世代迁移、4 个工作负载与 Webhook 证书的任意轮转顺序以及轮转期间的 Webhook 重载抖动，`TypeOK` 与 `NoClusterLockout` 全程 0 违背（退出码 0）。
 - **消除 Webhook 自锁的第一优先级是架构破环，其次才是证书与豁免治理**：纯声明式校验规则应优先下沉至运行在 `kube-apiserver` 进程内的原生 CEL `ValidatingAdmissionPolicy`[[3]](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)，彻底消灭外部 HTTPS 证书链；必须保留外部 Webhook 时，须同步固化多根 Trust Bundle 并集分发[[6]](https://cert-manager.io/docs/trust/trust-manager/)、全量签发者核验门槛（`ReadyToPrune`）与控制面命名空间显式豁免[[2]](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)[[16]](https://open-policy-agent.github.io/gatekeeper/website/docs/exempt-namespaces/)。
 - **模型证明之外，生产落地还须封闭长连接假绿、投射卷延迟与时钟偏置三道缝隙**：TLS 1.3 长连接复用会让信任失步在旧连接断开前潜伏数小时[[11]](https://datatracker.ietf.org/doc/html/rfc8446)，kubelet 投射卷同步与进程内存缓存会拉长收敛窗，短周期证书对节点时钟偏置极为敏感[[10]](https://datatracker.ietf.org/doc/html/rfc5280)；因此 `PruneOldRoot` 必须受控于全量端点签发者指纹归零遥测，并配套零同船依赖的带外 Break-Glass 通道。
 
@@ -18,8 +18,8 @@
 | 可执行规约与配置 | `labs/tla/CertRotationLock.tla`、`labs/tla/CertRotationLockBuggy.cfg`、`labs/tla/CertRotationLockFixed.cfg` |
 | 复现命令（Buggy） | `python3 labs/tla/run_tlc.py --spec CertRotationLock.tla --config CertRotationLockBuggy.cfg` |
 | 复现命令（Fixed） | `python3 labs/tla/run_tlc.py --spec CertRotationLock.tla --config CertRotationLockFixed.cfg` |
-| Buggy 实跑结果 | 违背 `NoClusterLockout`（`returncode=12`）；`states_generated=6`，`distinct_states=5`，`depth=5`，耗时 `1.439s`，最短反例 5 步 |
-| Fixed 实跑结果 | 全部通过 `PASS`（`returncode=0`）；`states_generated=479`，`distinct_states=146`，`depth=24`，耗时 `0.389s`，0 违背 |
+| Buggy 实跑结果 | 违背 `NoClusterLockout`（`returncode=12`）；`states_generated=6`，`distinct_states=5`，`depth=5`，耗时 1.439s，最短反例 5 步 |
+| Fixed 实跑结果 | 全部通过 PASS（`returncode=0`）；`states_generated=479`，`distinct_states=146`，`depth=24`，耗时 0.389s，0 违背 |
 | 核心安全不变量 | `TypeOK`、`ClientsCanAuth`（$`\forall w \in \text{Workloads}: \text{workloadCA}[w] \in \text{trustBundle}`$）、`CanSelfHeal`（$`(\text{webhookUp} \land \text{webhookCA} \in \text{trustBundle}) \lor \text{systemExempt}`$）及合取 `NoClusterLockout` |
 | 适用工程边界 | 适用于共享集群 PKI 根 CA 轮换、Kubernetes 动态准入 Webhook 及 SPIFFE/SPIRE Trust Bundle 生命周期治理；进程内 CEL 校验无外部 TLS 依赖，但仍需防策略逻辑误拦截控制面对象 |
 
@@ -29,7 +29,7 @@
 
 过去十年，基础设施安全工程最清晰的一条主线，是把 X.509 证书与私钥的有效期一再压缩。早期静态基础设施普遍签发 3–10 年期的根 CA 与服务端证书，运维团队依赖人工停窗替换，结果把私钥泄露半径按年放大，更因为长期不做日常演练而在临近 `notAfter` 时触发集体雪崩。
 
-今天，行业标准与零信任体系已彻底终结长周期静态证书时代。在公网侧，IETF 通过 ACME 协议（RFC 8555）将证书申请、校验与续期标准化为机器闭环[[12]](https://datatracker.ietf.org/doc/html/rfc8555)；2025 年 4 月，CA/Browser Forum 正式通过 Ballot SC-081v3，确立公共 TLS 证书最大有效期分阶段缩减至 2029 年的 47 天（域名验证复用周期压缩至 10 天）[[13]](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)。在数据中心与云原生集群内部，SPIFFE 与 SPIRE 默认签发小时级短周期 X.509-SVID 并高频轮换根/中间 CA[[8]](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)[[9]](https://spiffe.io/docs/latest/spire-about/spire-concepts/)，HashiCorp Vault PKI 引擎也以秒级动态签发短生命周期叶证书来替代沉重的 CRL/OCSP 吊销链路[[15]](https://developer.hashicorp.com/vault/docs/secrets/pki)。
+今天，行业标准与零信任体系已彻底终结长周期静态证书时代。在公网侧，IETF 通过 ACME 协议（RFC 8555）将证书申请、校验与续期标准化为机器完整链路[[12]](https://datatracker.ietf.org/doc/html/rfc8555)；2025 年 4 月，CA/Browser Forum 正式通过 Ballot SC-081v3，确立公共 TLS 证书最大有效期分阶段缩减至 2029 年的 47 天（域名验证复用周期压缩至 10 天）[[13]](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)。在数据中心与云原生集群内部，SPIFFE 与 SPIRE 默认签发小时级短周期 X.509-SVID 并高频轮换根/中间 CA[[8]](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)[[9]](https://spiffe.io/docs/latest/spire-about/spire-concepts/)，HashiCorp Vault PKI 引擎也以秒级动态签发短生命周期叶证书来替代沉重的 CRL/OCSP 吊销链路[[15]](https://developer.hashicorp.com/vault/docs/secrets/pki)。
 
 然而，高频自动化治好「遗忘过期」之后，在共享 PKI 与动态准入控制交织的集群里催生出烈度更高的并发故障：证书轮换期间的信任撕裂与准入 Webhook 环路自锁。自动化续期水线与历史过期事故复盘可对照 [SEC-04｜全自动证书生命周期](https://zyaochen.github.io/sre-security/04-cert-rotation-outages/)；本章重点把这一自锁机理抽炼为可执行状态机，用模型检验锁定永不自锁的充要条件。
 
@@ -59,17 +59,17 @@ $$
 2. **API 写通道被 Webhook 同步拦截**：在安全合规集群中，核心 `ValidatingWebhookConfiguration` 与 `MutatingWebhookConfiguration` 常设 `failurePolicy: Fail`；若 `namespaceSelector` 未排除 `kube-system` 与 `cert-manager`，上述自愈写请求都会被同步转发给 Webhook 审批。
 3. **Webhook 审批反过来依赖集群信任包与自身存活**：一旦 API Server 将信任包单根切为 `{2}` 而 Webhook 仍持 `webhookCA = 1`，或 Webhook 正在重载新证书重启（`webhookUp = FALSE`），`kube-apiserver` 调用 Webhook 即因 TLS 验签失败或连接拒绝而硬性拦断所有写请求。
 
-这种「恢复基础设施的工具卡在已失灵的同一层基础设施上」的 Tier-0 依赖循环，与网络骨干层的经典物理自锁——[PM-01｜Meta 2021 全球断联：骨干命令、BGP 撤回与物理自锁](https://zyaochen.github.io/outage-anatomy/01-meta-2021-bgp-lockout/)——在控制论拓扑上完全同构；云原生准入自锁的真实复盘与 `failurePolicy` 权衡详见 [SEC-15｜准入控制护栏与防死锁设计](https://zyaochen.github.io/sre-security/15-admission-webhook-resilience/)。
+这种「恢复基础设施的工具卡在已失灵的同一层基础设施上」的 Tier-0 依赖循环，与网络骨干层的经典物理自锁——[PM-01｜Meta 2021 全球断联：骨干命令、BGP 撤回与物理自锁](https://zyaochen.github.io/outage-anatomy/01-meta-2021-bgp-lockout/)——在控制论拓扑上完全同构；云原生准入自锁的真实复盘与 `failurePolicy` 权衡详见 [SEC-15｜准入控制保护机制与防死锁设计](https://zyaochen.github.io/sre-security/15-admission-webhook-resilience/)。
 
 ![从长周期静态证书到双根重叠与逃生门：三代集群 CA 轮换防自锁演进](assets/07-cert-rotation-webhook-lockout/fig-01.svg)
 
-如上图所示，第一代长周期静态根把风险攒到数年后爆发；第二代实现了自动化短周期签发，却因沿用单根覆写而在 Webhook 环路下 5 步自锁；唯有第三代把双根重叠窗与关键命名空间逃生豁免同时写进轮换契约，才闭合了认证与自愈两道防线。
+如上图所示，第一代长周期静态根把风险攒到数年后爆发；第二代实现了自动化短周期签发，却因沿用单根覆写而在 Webhook 环路下 5 步自锁；唯有第三代把双根重叠窗与关键命名空间逃生豁免同时写进轮换约定，才闭合了认证与自愈两道防线。
 
 ### 1.3 传统测试、预发回归为何抓不住这 5 步自锁
 
 许多团队上线自动化换证前跑过大量单元测试与 E2E 回归，仍在首次生产根 CA 轮换时自锁，根源在于传统测试的四重盲区：
 
-- **只换叶证书、不换根 CA**：集成测试常把叶证书 `duration` 调成 10 分钟验收自动续签，但根 CA 固定在世代 `1`，从未触达 `StageTrustBundle` 与 `ActivateTrustBundle` 的换根路径。
+- **只换叶证书、不换根 CA**：集成测试常把叶证书 `duration` 调成 10 分钟验收自动续签，但根 CA 固定在世代 1，从未触达 `StageTrustBundle` 与 `ActivateTrustBundle` 的换根路径。
 - **预发集群削弱了准入链路**：预发环境常跳过重型策略引擎或把 `failurePolicy` 降级为 `Ignore`，即便短暂发生 Webhook 验签失败也会静默放行，掩盖了生产 `Fail` 模式下的硬死锁。
 - **串行脚本掩盖了 Webhook 重载交错**：即便测试了双根合并，演练时 Webhook Pod 往往稳态在线，从未在 `RotateCerts` 半途注入 `webhookUp = FALSE` 的并发重启窗口，放过了「有双根却无豁免」的半成品架构。
 - **TLS 长连接复用制造假绿窗口**：HTTP/2 与 gRPC Informer Watch 连接仅在初建时验签[[11]](https://datatracker.ietf.org/doc/html/rfc8446)，单根错切后既有连接可存活数十分钟，冒烟测试返回假绿，待连接重建时已全线锁死。
@@ -110,15 +110,15 @@ Init ==
 
 | 状态变量 | 所属角色 | 类型域（`TypeOK`） | 初始值 | 生产物理对象映射 |
 |---|---|---|---|---|
-| `activeCA` | PKI 控制面 | $`1..\text{MaxCA}`$ | `1` | 当前稳态生效的主根 CA 世代编号 |
-| `nextCA` | PKI 控制面 | $`1..\text{MaxCA}`$ | `1` | 轮换启动后锁定的目标新根 CA 世代 |
+| `activeCA` | PKI 控制面 | $`1..\text{MaxCA}`$ | 1 | 当前稳态生效的主根 CA 世代编号 |
+| `nextCA` | PKI 控制面 | $`1..\text{MaxCA}`$ | 1 | 轮换启动后锁定的目标新根 CA 世代 |
 | `caIssued` | PKI 密钥库 | $`\text{SUBSET}(1..\text{MaxCA})`$ | `{1}` | PKI 已生成公私钥对并可签发的根 CA 集合 |
 | `trustBundle` | API Server | $`\text{SUBSET}(1..\text{MaxCA})`$ | `{1}` | API Server 与验证方当前活跃加载的信任锚集合（`client-ca-file` / Webhook `caBundle`） |
 | `stagedBundle` | 配置存储 | $`\text{SUBSET}(1..\text{MaxCA})`$ | `{1}` | 暂存在 ConfigMap 中、待重载生效的新版信任包 |
-| `webhookCA` | 准入 Webhook | $`1..\text{MaxCA}`$ | `1` | 签发准入 Webhook HTTPS 服务端证书的根 CA 世代 |
+| `webhookCA` | 准入 Webhook | $`1..\text{MaxCA}`$ | 1 | 签发准入 Webhook HTTPS 服务端证书的根 CA 世代 |
 | `webhookUp` | 准入 Webhook | `BOOLEAN` | `TRUE` | Webhook Pod 存活就绪态（`FALSE` 为换证重载重启窗） |
 | `systemExempt` | 准入策略 | `BOOLEAN` | `EnableDualRootEscape` | `kube-system`/`cert-manager` 等控制面命名空间是否绕过 Webhook |
-| `workloadCA` | 工作负载 | `[Workloads -> 1..MaxCA]` | 全 `1` | `cert_mgr`、`ingress`、`api_client`、`worker` 各自持有的叶证书签发根 |
+| `workloadCA` | 工作负载 | `[Workloads -> 1..MaxCA]` | 全 1 | `cert_mgr`、`ingress`、`api_client`、`worker` 各自持有的叶证书签发根 |
 | `phase` | 轮换编排器 | `{"Steady","GenCA","StageTrust","RotateCerts","Prune"}` | `"Steady"` | 五阶段 CA 轮换控制器状态机指针 |
 
 这组建模有三个关键取舍：第一，用有限集合 `SUBSET(1..MaxCA)` 直接表达 X.509 Trust Bundle，把单根覆写 `{nextCA}` 与双根并集 `trustBundle \cup {nextCA}` 的差异压缩到一行集合表达式；第二，拆分 `stagedBundle` 与 `trustBundle`，忠实还原「写 ConfigMap 时监控全绿、API Server 重载生效瞬间才炸毁」的两段式配置传播；第三，将 `cert_mgr` 纳入 `Workloads` 且独立拆分 `webhookCA` 与 `webhookUp`，使模型能同时捕捉「证书不认」与「重启失联」两类自锁源。
@@ -155,7 +155,7 @@ ActivateTrustBundle ==
                    webhookCA, webhookUp, systemExempt, workloadCA>>
 ```
 
-在进入 `RotateCerts` 后，五个证书实体（Webhook 与 4 个工作负载）与 Webhook 重载事件以完全非确定性方式并发交错，直至满足全量就绪门禁 `ReadyToPrune` 后由 `PruneOldRoot` 安全裁剪旧根：
+在进入 `RotateCerts` 后，五个证书实体（Webhook 与 4 个工作负载）与 Webhook 重载事件以完全非确定性方式并发交错，直至满足全量就绪校验机制 `ReadyToPrune` 后由 `PruneOldRoot` 安全裁剪旧根：
 
 ```tla
 RotateWebhookCert ==
@@ -199,9 +199,9 @@ PruneOldRoot ==
 - **`RotateCerts` 的无序并发与重载注入**：`RotateWebhookCert` 与 4 个 `RotateWorkloadCert(w)` 无固定顺序，TLC 自动穷举全部 $`5! = 120`$ 种重签排列，且两者均校验 `nextCA \in trustBundle`；与此同时 `WebhookReloadStart` 可在 `RotateCerts` 任意时刻将 `webhookUp` 置 `FALSE`，模拟换证滚动重启或探针失活，`WebhookReloadDone` 则不限定 `phase`，允许 Webhook 异步恢复。
 - **`ReadyToPrune` 的全称屏障**：强制要求 `webhookCA = nextCA` 且 `\A w \in Workloads : workloadCA[w] = nextCA`，杜绝在任一工作负载或 Webhook 仍持旧根时提前裁剪；随后 `PruneOldRoot` 同步重置 `trustBundle`、`stagedBundle` 与 `activeCA` 并归稳，保证多轮轮换状态洁净。
 
-![CertRotationLock.tla 五阶段轮换状态机：10 个动作与 EnableDualRootEscape 护栏](assets/07-cert-rotation-webhook-lockout/fig-02.svg)
+![CertRotationLock.tla 五阶段轮换状态机：10 个动作与 EnableDualRootEscape 保护机制](assets/07-cert-rotation-webhook-lockout/fig-02.svg)
 
-### 2.3 安全不变量与「双护栏缺一不可」真值分析
+### 2.3 安全不变量与「双重保护缺一不可」真值分析
 
 规约第 162–172 行用两个正交子不变量的合取定义防自锁安全边界：
 
@@ -218,7 +218,7 @@ NoClusterLockout ==
 
 `ClientsCanAuth` 保证全量工作负载认证永不断链，`CanSelfHeal` 保证控制面写入与续签自愈路径永不被准入 Webhook 堵死。将「双根重叠窗」与「系统命名空间豁免」两个维度展开为 $`2 \times 2`$ 真值矩阵，立即暴露出工程界最常见的两种半成品幻想：
 
-| 护栏组合 | `StageTrustBundle` | `systemExempt` | `ClientsCanAuth` | `CanSelfHeal` | 最终判定与失效机理 |
+| 保护机制组合 | `StageTrustBundle` | `systemExempt` | `ClientsCanAuth` | `CanSelfHeal` | 最终判定与失效机理 |
 |---|---|---|---|---|---|
 | 组合 A：无双根 + 无豁免（`Buggy.cfg`） | 覆写 `{nextCA}` | `FALSE` | S5 失败（全员 `1 ∉ {2}`） | S5 失败（`webhookCA=1 ∉ {2}`） | 失败：第 5 步认证与自愈双断 |
 | 组合 B：仅双根 + 无豁免（半成品 1） | 并集 `{old,next}` | `FALSE` | 全程通过 | `RotateCerts` 触发 `WebhookReloadStart` 即失败 | 失败：第 6 步 Webhook 重载即锁死控制面 |
@@ -227,7 +227,7 @@ NoClusterLockout ==
 
 组合 B 的教训尤为关键：即便已经上线 `trust-manager` 双根合并，只要外部策略 Webhook 仍以 `failurePolicy: Fail` 覆盖 `kube-system` 或 `cert-manager` 命名空间，Webhook 在 `RotateCerts` 阶段加载新证书重启的短短十几秒（`webhookUp = FALSE`）就足以把控制面自愈写通道彻底锁死。唯有双管齐下的组合 D 才构成防自锁充要条件。
 
-### 2.4 双配置模型文件与 `MaxCA = 3` 的闭环校验
+### 2.4 双配置模型文件与 `MaxCA = 3` 的完整链路校验
 
 两个配置文件除开关 `EnableDualRootEscape` 取值相反外其余完全一致：
 
@@ -244,7 +244,7 @@ INVARIANTS
 CHECK_DEADLOCK FALSE
 ```
 
-将 `MaxCA` 设为 `3`（而非 `2`）是为了强制验证首尾相接的两轮轮换（`1 → 2` 归稳后再跑 `2 → 3`），确保第一轮 `PruneOldRoot` 裁剪旧根并重置 `stagedBundle` 后不会把脏状态带入下一轮；同时因 `activeCA = MaxCA` 回归 `"Steady"` 是有界验证的正常终点，配置显式声明 `CHECK_DEADLOCK FALSE`。
+将 `MaxCA` 设为 3（而非 2）是为了强制验证首尾相接的两轮轮换（`1 → 2` 归稳后再跑 `2 → 3`），确保第一轮 `PruneOldRoot` 裁剪旧根并重置 `stagedBundle` 后不会把脏状态带入下一轮；同时因 `activeCA = MaxCA` 回归 `"Steady"` 是有界验证的正常终点，配置显式声明 `CHECK_DEADLOCK FALSE`。
 
 ---
 
@@ -265,18 +265,18 @@ python3 labs/tla/run_tlc.py --spec CertRotationLock.tla --config CertRotationLoc
 
 | 配置文件 | `EnableDualRootEscape` | `MaxCA` | 退出码 | 结论 | 违背不变量 | 生成状态 (`states_generated`) | 唯一状态 (`distinct_states`) | 深度 (`depth`) | 耗时 (`elapsed_s`) |
 |---|---|---|---|---|---|---|---|---|---|
-| `CertRotationLockBuggy.cfg` | `FALSE` | `3` | `12` | `FAIL` | `NoClusterLockout` | `6` | `5` | `5` | `1.439s` |
-| `CertRotationLockFixed.cfg` | `TRUE` | `3` | `0` | `PASS` | 无（0 违背） | `479` | `146` | `24` | `0.389s` |
+| `CertRotationLockBuggy.cfg` | `FALSE` | 3 | 12 | FAIL | `NoClusterLockout` | 6 | 5 | 5 | 1.439s |
+| `CertRotationLockFixed.cfg` | `TRUE` | 3 | 0 | PASS | 无（0 违背） | 479 | 146 | 24 | 0.389s |
 
 ### 3.2 逐状态步解剖 5 步最短反例 Trace（State 1–State 5）
 
 对照 `CertRotationLockBuggy.cfg` 的真实 TLC 反例输出，5 个状态步精准勾勒出单根覆盖如何把健康集群一步步推入死锁：
 
-1. **State 1 — `Init`（L50–L60，健康单根稳态）**：`activeCA = 1`，`nextCA = 1`，`caIssued = {1}`，`trustBundle = {1}`，`stagedBundle = {1}`，`webhookCA = 1`，`webhookUp = TRUE`，`systemExempt = FALSE`，4 个 `workloadCA`（`api_client`、`cert_mgr`、`ingress`、`worker`）全为 `1`，`phase = "Steady"`。此时 `ClientsCanAuth` 与 `CanSelfHeal` 均为 `TRUE`，但 `systemExempt = FALSE` 已埋下全局准入拦截隐患。
+1. **State 1 — `Init`（L50–L60，健康单根稳态）**：`activeCA = 1`，`nextCA = 1`，`caIssued = {1}`，`trustBundle = {1}`，`stagedBundle = {1}`，`webhookCA = 1`，`webhookUp = TRUE`，`systemExempt = FALSE`，4 个 `workloadCA`（`api_client`、`cert_mgr`、`ingress`、`worker`）全为 1，`phase = "Steady"`。此时 `ClientsCanAuth` 与 `CanSelfHeal` 均为 `TRUE`，但 `systemExempt = FALSE` 已埋下全局准入拦截隐患。
 2. **State 2 — `StartRotation`（`line 64, col 5 to line 69, col 67`）**：运维或定时器启动轮换，`nextCA: 1 → 2`，`phase: "Steady" → "GenCA"`，其余 8 个变量不变，不变量保持 `TRUE`。
 3. **State 3 — `GenerateNewCA`（`line 73, col 5 to line 77, col 67`）**：PKI 生成世代 2 根密钥对，`caIssued: {1} → {1, 2}`，`phase: "GenCA" → "StageTrust"`，活跃信任包未动，握手一切正常。
-4. **State 4 — `StageTrustBundle`（`line 82, col 5 to line 87, col 74`，潜伏埋雷点）**：因 `EnableDualRootEscape = FALSE`，暂存 ConfigMap 被覆写为 `stagedBundle: {1} → {2}`，直接丢弃旧根 `1`。但 `phase` 仍停留在 `"StageTrust"` 且 `trustBundle` 仍是 `{1}`，因此此刻两项不变量依然为 `TRUE`——对应生产中「写坏 ConfigMap 后监控全绿」的虚假安全窗口。此外，因 `StageTrustBundle` 仍使能，BFS 会生成 1 条幂等自环边（累计 `states_generated = 6`，去重后 `distinct_states = 5`）。
-5. **State 5 — `ActivateTrustBundle`（`line 91, col 5 to line 96, col 67`，双重引爆点）**：满足 `{2} # {1}`，API Server 重载生效：`trustBundle: {1} → {2}`，`phase: "StageTrust" → "RotateCerts"`。而此刻 `webhookCA = 1`、4 个 `workloadCA` 全为 `1`、`systemExempt = FALSE`。立即清算不变量：
+4. **State 4 — `StageTrustBundle`（`line 82, col 5 to line 87, col 74`，潜伏埋雷点）**：因 `EnableDualRootEscape = FALSE`，暂存 ConfigMap 被覆写为 `stagedBundle: {1} → {2}`，直接丢弃旧根 1。但 `phase` 仍停留在 `"StageTrust"` 且 `trustBundle` 仍是 `{1}`，因此此刻两项不变量依然为 `TRUE`——对应生产中「写坏 ConfigMap 后监控全绿」的虚假安全窗口。此外，因 `StageTrustBundle` 仍使能，BFS 会生成 1 条幂等自环边（累计 `states_generated = 6`，去重后 `distinct_states = 5`）。
+5. **State 5 — `ActivateTrustBundle`（`line 91, col 5 to line 96, col 67`，双重引爆点）**：满足 `{2} # {1}`，API Server 重载生效：`trustBundle: {1} → {2}`，`phase: "StageTrust" → "RotateCerts"`。而此刻 `webhookCA = 1`、4 个 `workloadCA` 全为 1、`systemExempt = FALSE`。立即清算不变量：
    - `ClientsCanAuth`：所有 4 个负载均落入 $`1 \notin \{2\}`$，求值为 `FALSE`。
    - `CanSelfHeal`：尽管 `webhookUp = TRUE`（Pod 探针全绿），但 `webhookCA = 1 \notin {2}` 且 `systemExempt = FALSE`，求值为 `FALSE`。
    - `NoClusterLockout` 在深度 5 宣告违背，TLC 立即终止并返回 `returncode = 12`。
@@ -290,12 +290,12 @@ python3 labs/tla/run_tlc.py --spec CertRotationLock.tla --config CertRotationLoc
 开启 `EnableDualRootEscape = TRUE` 后，State 4 产出 `stagedBundle = {1, 2}`，State 5 激活双根重叠窗 `trustBundle = {1, 2}`，使 5 个证书实体在 `RotateCerts` 阶段得以按任意顺序迁往 `CA=2`，同时由 `systemExempt = TRUE` 托住 `WebhookReloadStart` 带来的 `webhookUp = FALSE` 重载抖动；全量就绪后经 `ReadyToPrune` 与 `PruneOldRoot` 安全收敛回 `{2}`，并顺畅完成第二轮 `2 → 3` 轮换。
 
 TLC 实跑报告的 `distinct_states = 146` 与 `depth = 24` 可以用组合计数精确还原：
-- **146 个唯一状态的构成**：初始稳态 `Init` 占 `1` 个状态。第一轮 `1 → 2` 中，`GenCA` 占 `1` 个（此时 `webhookUp` 恒为 `TRUE`）、`StageTrust` 占 `2` 个（`stagedBundle` 为 `{1}` 或 `{1, 2}`）、`RotateCerts` 占 $`2^5 \times 2 = 64`$ 个（5 个证书实体的 $`2^5 = 32`$ 种轮转位图 × `webhookUp` 的 2 种布尔态）、`Prune` 占 `2` 个、归稳 `activeCA = 2` 占 `2` 个，小计 $`1 + 2 + 64 + 2 + 2 = 71`$ 个。第二轮 `2 → 3` 启动时因 `webhookUp` 可承接第一轮延迟恢复的 `FALSE` 态，`GenCA` 变为 `2` 个、`StageTrust` 变为 $`2 \times 2 = 4`$ 个，加上后续 `64 + 2 + 2` 共 `74` 个。三者相加 $`1 + 71 + 74 = 146`$，与 TLC 实跑输出分毫不差。
-- **最大搜索深度 24 的构成**：无重载抖动时，单轮完整轮换需 `11` 条动作（Start + Gen + Stage + Activate + 5 次 Rotate + Ready + Prune），两轮共 `22` 条动作、经过 `23` 个状态（含 `Init`）抵达 `(activeCA=3, Steady, webhookUp=TRUE)`；而抵达最后一个未访问状态 `(activeCA=3, Steady, webhookUp=FALSE)` 需在路径上额外执行 `1` 次 `WebhookReloadStart`，使 BFS 最短路径深度恰好落在 `24`。
+- **146 个唯一状态的构成**：初始稳态 `Init` 占 1 个状态。第一轮 `1 → 2` 中，`GenCA` 占 1 个（此时 `webhookUp` 恒为 `TRUE`）、`StageTrust` 占 2 个（`stagedBundle` 为 `{1}` 或 `{1, 2}`）、`RotateCerts` 占 $`2^5 \times 2 = 64`$ 个（5 个证书实体的 $`2^5 = 32`$ 种轮转位图 × `webhookUp` 的 2 种布尔态）、`Prune` 占 2 个、归稳 `activeCA = 2` 占 2 个，小计 $`1 + 2 + 64 + 2 + 2 = 71`$ 个。第二轮 `2 → 3` 启动时因 `webhookUp` 可承接第一轮延迟恢复的 `FALSE` 态，`GenCA` 变为 2 个、`StageTrust` 变为 $`2 \times 2 = 4`$ 个，加上后续 `64 + 2 + 2` 共 74 个。三者相加 $`1 + 71 + 74 = 146`$，与 TLC 实跑输出分毫不差。
+- **最大搜索深度 24 的构成**：无重载抖动时，单轮完整轮换需 11 条动作（Start + Gen + Stage + Activate + 5 次 Rotate + Ready + Prune），两轮共 22 条动作、经过 23 个状态（含 `Init`）抵达 `(activeCA=3, Steady, webhookUp=TRUE)`；而抵达最后一个未访问状态 `(activeCA=3, Steady, webhookUp=FALSE)` 需在路径上额外执行 1 次 `WebhookReloadStart`，使 BFS 最短路径深度恰好落在 24。
 
 ![Buggy 单根覆盖与 Fixed 双根重叠窗状态纸带对照：从 5 步死锁到 24 步两轮零违背](assets/07-cert-rotation-webhook-lockout/fig-04.svg)
 
-对比上下两条状态纸带，分水岭清晰可见：Buggy 模式在 S5 让信任锚出现空交集（$`\{1\} \cap \{2\} = \emptyset`$），Fixed 模式则保证相邻阶段交集恒非空（$`\{1\} \cap \{1, 2\} = \{1\}`$ 与 $`\{1, 2\} \cap \{2\} = \{2\}`$），并由控制面豁免兜底重载停摆窗。
+对比上下两条状态纸带，分水岭清晰可见：Buggy 模式在 S5 让信任锚出现空交集（$`\{1\} \cap \{2\} = \emptyset`$），Fixed 模式则保证相邻阶段交集恒非空（$`\{1\} \cap \{1, 2\} = \{1\}`$ 与 $`\{1, 2\} \cap \{2\} = \{2\}`$），并由控制面豁免备用保护重载停摆窗。
 
 ### 3.4 从有界验证升格为任意规模的数学归纳证明
 
@@ -320,9 +320,9 @@ $$
 
 ---
 
-## 第 4 章 · 模型抽象边界与落到真实生产的护栏
+## 第 4 章 · 模型抽象边界与落到真实生产的保护机制
 
-TLC 返回 `PASS` 证明的是模型抽象世界内的安全性；真实生产事故往往沿着模型刻意省略的物理假设渗透进来。下面逐项清点 `CertRotationLock.tla` 的六道抽象边界，对照六类云原生工业实现，将安全不变量固化为声明式配置与遥测门禁。
+TLC 返回 PASS 证明的是模型抽象世界内的安全性；真实生产事故往往沿着模型刻意省略的物理假设渗透进来。下面逐项清点 `CertRotationLock.tla` 的六道抽象边界，对照六类云原生工业实现，将安全不变量固化为声明式配置与遥测校验机制。
 
 ### 4.1 诚实拆解 `CertRotationLock.tla` 的六道抽象边界
 
@@ -335,7 +335,7 @@ TLC 返回 `PASS` 证明的是模型抽象世界内的安全性；真实生产�
 
 ### 4.2 主流工业组件对照：双根窗与逃生门如何落在云原生生态
 
-以 `CertRotationLock.tla` 的双护栏为标尺横评六类主流组件，可以迅速识别各自的原生能力边界与高频盲区：
+以 `CertRotationLock.tla` 的双重保护为标尺横评六类主流组件，可以迅速识别各自的原生能力边界与高频盲区：
 
 ![主流云原生证书与准入控制组件的双根信任窗与防自锁逃生机制对照矩阵](assets/07-cert-rotation-webhook-lockout/fig-05.svg)
 
@@ -346,9 +346,9 @@ TLC 返回 `PASS` 证明的是模型抽象世界内的安全性；真实生产�
 - **HashiCorp Vault PKI**：支持单挂载点 Multi-Issuer 多代根共存与旧根对新中间 CA 的交叉签名（Cross-Signing）[[15]](https://developer.hashicorp.com/vault/docs/secrets/pki)，把双根重叠窗平滑延伸到难以批量刷新信任包的遗留边缘节点。
 - **OPA Gatekeeper / Kyverno 与原生 CEL 准入**：外部策略引擎是 `CanSelfHeal = FALSE` 的首要诱因，OPA Gatekeeper 明确要求通过 `exempt-namespaces` 与 Webhook `namespaceSelector` 排除 `kube-system` 等系统空间[[16]](https://open-policy-agent.github.io/gatekeeper/website/docs/exempt-namespaces/)；而 Kubernetes GA 的 `ValidatingAdmissionPolicy` 直接在 `kube-apiserver` 进程内执行 CEL 求值[[3]](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)，从拓扑上彻底消除了外部 Webhook 的网络与 TLS 证书依赖。
 
-### 4.3 把 `EnableDualRootEscape = TRUE` 翻译成声明式生产契约
+### 4.3 把 `EnableDualRootEscape = TRUE` 翻译成声明式生产约定
 
-将 TLA+ 护栏落为生产 YAML 时，应同步固化「双根并集」「逃生豁免」与「进程内 CEL 替代」三份声明式契约。
+将 TLA+ 保护机制落为生产 YAML 时，应同步固化「双根并集」「逃生豁免」与「进程内 CEL 替代」三份声明式约定。
 
 第一，用 `trust-manager` `Bundle` 把双根并集写死为多源合并，严禁脚本原地覆写单根 PEM[[6]](https://cert-manager.io/docs/trust/trust-manager/)：
 
@@ -424,12 +424,12 @@ spec:
 
 ![短周期 CA 轮换与准入 Webhook 防自锁架构决策树：从双根重叠到进程内 CEL](assets/07-cert-rotation-webhook-lockout/fig-06.svg)
 
-### 4.4 防止「规约已证明、线上仍自锁」的四道生产护栏与应急破环
+### 4.4 防止「规约已证明、线上仍自锁」的四道生产保护机制与应急破环
 
-为防止后续 Helm Chart 升级或紧急变更引发规约—实现漂移，生产流水线必须固化四道可机械校验的护栏：
+为防止后续 Helm Chart 升级或紧急变更引发规约—实现漂移，生产流水线必须固化四道可机械校验的保护机制：
 
-- **CI 静态准入清单门禁（锁死 `systemExempt`）**：在 GitOps 仓库 PR 门禁中离线校验所有 `Validating/MutatingWebhookConfiguration`——凡 `failurePolicy: Fail` 却未排除 `kube-system`/`cert-manager`/`trust-manager`/自身命名空间，或无豁免拦截通配符 `resources: ["*"]` 与 `leases`/`secrets` 者一律阻断。
-- **把 `ReadyToPrune` 编译成基于签发者指纹的 PromQL 门禁**：不用固定延时代替就绪校验，而是汇总受管 Secret 与 TLS 探针的 `issuer_sha256` 标签，确认旧根签发的活跃端点连续归零超过「投射卷同步窗 + 长连接排空窗」后才放行 `PruneOldRoot`：
+- **CI 静态准入清单校验机制（锁死 `systemExempt`）**：在 GitOps 仓库 PR 必检中离线校验所有 `Validating/MutatingWebhookConfiguration`——凡 `failurePolicy: Fail` 却未排除 `kube-system`/`cert-manager`/`trust-manager`/自身命名空间，或无豁免拦截通配符 `resources: ["*"]` 与 `leases`/`secrets` 者一律阻断。
+- **把 `ReadyToPrune` 编译成基于签发者指纹的 PromQL 校验机制**：不用固定延时代替就绪校验，而是汇总受管 Secret 与 TLS 探针的 `issuer_sha256` 标签，确认旧根签发的活跃端点连续归零超过「投射卷同步窗 + 长连接排空窗」后才放行 `PruneOldRoot`：
 
 ```promql
 sum(cert_active_endpoint_info{issuer_sha256="$OLD_CA_SHA256"}) == 0

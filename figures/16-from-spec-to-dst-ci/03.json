@@ -14,7 +14,7 @@
     },
     {
       "id": "gates",
-      "label": "TLA+ & DST 门禁",
+      "label": "TLA+ & DST 校验机制",
       "role": "Spec/TLC/种子库",
       "tone": "teal",
       "icon": "clock"

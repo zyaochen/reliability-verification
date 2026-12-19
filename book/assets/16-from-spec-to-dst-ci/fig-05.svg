@@ -59,7 +59,7 @@
 <text x="586.3" y="288.0" font-size="12.2" fill="#2B2D42">量、单机状态机</text>
 <path d="M 771.2 254.7 C 772.0 276.8, 770.7 299.2, 771.1 321.2" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
 <text x="781.1" y="270.0" font-size="12.2" fill="#2B2D42">毫秒至秒级（PR 同</text>
-<text x="781.1" y="288.0" font-size="12.2" fill="#2B2D42">步门禁）</text>
+<text x="781.1" y="288.0" font-size="12.2" fill="#2B2D42">步校验机制）</text>
 <path d="M 915.6 255.4 C 915.9 276.8, 914.3 299.2, 914.8 320.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
 <text x="925.2" y="270.0" font-size="12.2" fill="#2B2D42">难控跨节点异步网络、时钟</text>
 <text x="925.2" y="288.0" font-size="12.2" fill="#2B2D42">偏斜与 OS 调度</text>
@@ -67,7 +67,7 @@
 <rect x="32.0" y="337.0" width="6" height="74.0" rx="3" fill="#6D28D9" opacity="0.82"/>
 <text x="46.0" y="356.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#4C1D95">进程内 DST</text>
 <text x="46.0" y="375.0" font-size="11" fill="#5C6378">FDB / VOPR / Turmoil</text>
-<rect x="46.0" y="380.0" width="64.3" height="18" rx="9" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1"/><text x="78.2" y="392.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4C1D95">主力猎雷</text>
+<rect x="46.0" y="380.0" width="90.5" height="18" rx="9" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1"/><text x="91.3" y="392.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4C1D95">主力缺陷排查</text>
 <path d="M 212.1 341.0 C 211.4 362.8, 211.5 385.2, 212.2 407.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
 <text x="222.0" y="356.0" font-size="12.2" fill="#2B2D42">抽象 I/O 后的真实分布</text>
 <text x="222.0" y="374.0" font-size="12.2" fill="#2B2D42">式核心代码</text>
@@ -121,8 +121,8 @@
 <text x="781.1" y="528.0" font-size="12.2" fill="#2B2D42">分钟至小时级（专</text>
 <text x="781.1" y="546.0" font-size="12.2" fill="#2B2D42">项与发版验收）</text>
 <path d="M 915.1 512.9 C 914.7 534.8, 914.9 557.2, 915.6 579.4" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
-<text x="925.2" y="528.0" font-size="12.2" fill="#2B2D42">难进高频 PR 门禁，低概率</text>
+<text x="925.2" y="528.0" font-size="12.2" fill="#2B2D42">难进高频 PR 必检，低概率</text>
 <text x="925.2" y="546.0" font-size="12.2" fill="#2B2D42">竞态易长期漏网</text>
 <rect x="34.0" y="597.0" width="1072.0" height="34.5" rx="8.0" fill="#F7F3E8" fill-opacity="0.9"/><path d="M 41.4 596.8 Q 571.0 596.2, 1098.6 597.0 Q 1106.1 597.0, 1106.3 605.6 Q 1106.1 614.9, 1105.8 623.0 Q 1105.4 631.7, 1097.5 631.3 Q 568.9 632.1, 42.3 631.0 Q 33.8 631.0, 33.7 623.5 Q 33.3 613.0, 33.9 605.3 Q 34.4 596.8, 42.6 596.3" fill="none" stroke="#C7BEAA" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 41.3 596.7 Q 570.4 596.4, 1097.9 597.5 Q 1106.2 597.9, 1105.1 605.1 Q 1105.2 615.1, 1105.9 624.3 Q 1106.9 631.5, 1097.1 631.0 Q 568.7 632.3, 41.1 631.8 Q 33.2 631.4, 34.9 624.0 Q 34.2 614.4, 33.6 605.8 Q 33.3 597.9, 41.9 597.7" fill="none" stroke="#C7BEAA" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
-<text x="46.0" y="617.0" font-size="12.5" fill="#5C6378">注：生产体系通常把 TLA+、PBT 与轻量 DST 绑定进 PR 同步门禁，将大规模种子扫参、全系统仿真与 Jepsen 放在夜间与发版准入层。</text>
+<text x="46.0" y="617.0" font-size="12.5" fill="#5C6378">注：生产体系通常把 TLA+、PBT 与轻量 DST 绑定进 PR 同步校验机制，将大规模种子扫参、全系统仿真与 Jepsen 放在夜间与发版准入层。</text>
 </svg>

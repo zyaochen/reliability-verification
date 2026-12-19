@@ -11,7 +11,12 @@
     "删除与墓碑处理",
     "典型失效缝隙"
   ],
-  "col_weights": [1.3, 0.9, 1.1, 1.3],
+  "col_weights": [
+    1.3,
+    0.9,
+    1.1,
+    1.3
+  ],
   "rows": [
     {
       "name": "PostgreSQL 条件 Upsert",

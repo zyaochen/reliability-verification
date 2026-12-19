@@ -1,18 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="540" viewBox="0 0 1060 540" role="img" aria-label="确定性故障仿真（DST）200 种子猎雷：Buggy 反例捕获 vs Fixed 零违背" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="540" viewBox="0 0 1060 540" role="img" aria-label="确定性故障仿真（DST）200 多核种子扫描：Buggy 反例捕获 vs Fixed 零违背" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif">
 <defs>
 <pattern id="dotgrid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.0" fill="#E7E1D3"/></pattern>
 <clipPath id="hc1"><rect x="87.0" y="161.0" width="816.0" height="259.5"/></clipPath>
 </defs>
 <rect x="0" y="0" width="1060" height="540" rx="12" fill="#FCFBF7" stroke="#DFD8C8" stroke-width="1.5"/>
 <rect x="10" y="10" width="1040" height="520" rx="8" fill="url(#dotgrid)" opacity="0.7"/>
-<path d="M 31.0 34.4 Q 443.9 30.5, 856.8 33.8" fill="none" stroke="#FFE66D" stroke-width="13.7" stroke-linecap="round" opacity="0.52"/>
-<text x="34.0" y="38.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="700" fill="#2B2D42">确定性故障仿真（DST）200 种子猎雷：Buggy 反例捕获 vs Fixed 零违背</text>
+<path d="M 31.0 34.4 Q 468.8 30.5, 906.6 33.8" fill="none" stroke="#FFE66D" stroke-width="13.7" stroke-linecap="round" opacity="0.52"/>
+<text x="34.0" y="38.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="700" fill="#2B2D42">确定性故障仿真（DST）200 多核种子扫描：Buggy 反例捕获 vs Fixed 零违背</text>
 <rect x="944.2" y="18.0" width="81.8" height="26.0" rx="13.0" fill="#EDE9FE" fill-opacity="0.9"/><path d="M 950.1 17.8 Q 983.9 17.5, 1019.7 18.4 Q 1026.6 17.7, 1026.6 23.8 Q 1026.4 31.0, 1025.7 37.3 Q 1025.7 43.4, 1020.0 44.7 Q 985.8 44.4, 950.8 44.6 Q 944.7 44.6, 943.5 36.9 Q 945.0 30.5, 944.1 23.9 Q 944.3 17.4, 951.1 18.3" fill="none" stroke="#6D28D9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 951.0 17.8 Q 985.8 18.7, 1019.0 18.3 Q 1026.5 18.0, 1025.8 25.2 Q 1025.7 31.3, 1025.3 37.1 Q 1026.5 43.9, 1018.8 44.8 Q 985.5 45.1, 950.5 44.1 Q 944.3 44.1, 943.7 36.7 Q 944.9 31.9, 944.1 24.0 Q 943.8 18.0, 951.5 17.9" fill="none" stroke="#6D28D9" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
 <text x="985.1" y="35.5" text-anchor="middle" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="700" fill="#4C1D95">仿真曲线</text>
 <text x="34.0" y="62.0" font-size="13.5" fill="#5C6378">注入确定性 GC 停顿与乱序延迟；固定种子 100% 复现僵尸写竞态，验证 Fencing Token 200/200 通过</text>
 <path d="M 33.8 81.9 C 361.4 80.9, 698.6 83.3, 1026.0 81.6" fill="none" stroke="#D4CBB8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
 <line x1="34.0" y1="116.0" x2="58.0" y2="116.0" stroke="#DC2626" stroke-width="2.8" stroke-linecap="round"/>
-<text x="64.0" y="120.2" font-size="12.5" font-weight="700" fill="#991B1B">Buggy 无 Fencing Token（持续猎杀反例）</text>
+<text x="64.0" y="120.2" font-size="12.5" font-weight="700" fill="#991B1B">Buggy 无 Fencing Token（持续捕获反例）</text>
 <line x1="389.4" y1="116.0" x2="413.4" y2="116.0" stroke="#15803D" stroke-width="2.8" stroke-linecap="round"/>
 <text x="419.4" y="120.2" font-size="12.5" font-weight="700" fill="#14532D">Fixed 单调 Fencing Token（200/200 零违背）</text>
 <text x="84.0" y="148.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" font-weight="700" fill="#5C6378">累计捕获安全违背种子数 (seeds)</text>

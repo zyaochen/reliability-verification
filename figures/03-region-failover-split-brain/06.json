@@ -52,12 +52,42 @@
     }
   ],
   "edges": [
-    {"from": "q1", "to": "q2", "label": "具备独立第三站", "tone": "green"},
-    {"from": "q1", "to": "q3", "label": "仅双区无第三站", "tone": "blue"},
-    {"from": "q2", "to": "c_auto", "label": "可强硬自隔离", "tone": "green"},
-    {"from": "q2", "to": "c_proxy", "label": "旧主难硬自锁", "tone": "teal"},
-    {"from": "q3", "to": "c_manual", "label": "可容忍人工核验", "tone": "blue"},
-    {"from": "q3", "to": "a_blind", "label": "强上全自动切主", "tone": "red"}
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "具备独立第三站",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q3",
+      "label": "仅双区无第三站",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "c_auto",
+      "label": "可强硬自隔离",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "c_proxy",
+      "label": "旧主难硬自锁",
+      "tone": "teal"
+    },
+    {
+      "from": "q3",
+      "to": "c_manual",
+      "label": "可容忍人工核验",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "a_blind",
+      "label": "强上全自动切主",
+      "tone": "red"
+    }
   ],
   "note": "工程铁律：没有独立第三故障域与可证明的旧主隔离手段时，把自动化降级为「自动告警 + 人工核验」永远优于无仲裁自动切主。"
 }

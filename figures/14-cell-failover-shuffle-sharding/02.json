@@ -141,5 +141,5 @@
       "tone": "red"
     }
   ],
-  "note": "严格对应 spec/tla_verified.json 中 CellRoutingBuggy.cfg 实跑反例（states_generated=71, distinct_states=36, depth=5, returncode=12）：S5 时刻 activeWrite[cell1][t1]=activeWrite[cell2][t1]=TRUE，Cardinality=2>1。"
+  "note": "对应 CellRoutingBuggy.cfg 实跑反例（states_generated=71, distinct_states=36, depth=5, returncode=12）：S5 时刻 activeWrite[cell1][t1]=activeWrite[cell2][t1]=TRUE，Cardinality=2>1。"
 }

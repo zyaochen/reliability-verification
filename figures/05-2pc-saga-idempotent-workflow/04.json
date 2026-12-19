@@ -13,13 +13,41 @@
           "tone": "red",
           "icon": "crash",
           "entries": [
-            { "idx": 1, "cmd": "Init", "state": "uncommitted" },
-            { "idx": 2, "cmd": "ChargeSent", "state": "uncommitted" },
-            { "idx": 3, "cmd": "wait Ack", "state": "ghost" },
-            { "idx": 4, "cmd": "Crashed", "state": "conflict" },
-            { "idx": 5, "cmd": "Init(盲重)", "state": "conflict" },
-            { "idx": 6, "cmd": "ChargeSent", "state": "conflict" },
-            { "idx": 7, "cmd": "Ack(dup)", "state": "conflict" }
+            {
+              "idx": 1,
+              "cmd": "Init",
+              "state": "uncommitted"
+            },
+            {
+              "idx": 2,
+              "cmd": "ChargeSent",
+              "state": "uncommitted"
+            },
+            {
+              "idx": 3,
+              "cmd": "wait Ack",
+              "state": "ghost"
+            },
+            {
+              "idx": 4,
+              "cmd": "Crashed",
+              "state": "conflict"
+            },
+            {
+              "idx": 5,
+              "cmd": "Init(盲重)",
+              "state": "conflict"
+            },
+            {
+              "idx": 6,
+              "cmd": "ChargeSent",
+              "state": "conflict"
+            },
+            {
+              "idx": 7,
+              "cmd": "Ack(dup)",
+              "state": "conflict"
+            }
           ]
         },
         {
@@ -28,13 +56,41 @@
           "tone": "slate",
           "icon": "server",
           "entries": [
-            { "idx": 1, "cmd": "charge=0", "state": "empty" },
-            { "idx": 2, "cmd": "charge=0", "state": "empty" },
-            { "idx": 3, "cmd": "charge=1", "state": "committed" },
-            { "idx": 4, "cmd": "charge=1", "state": "committed" },
-            { "idx": 5, "cmd": "charge=1", "state": "committed" },
-            { "idx": 6, "cmd": "charge=1", "state": "committed" },
-            { "idx": 7, "cmd": "charge=2", "state": "conflict" }
+            {
+              "idx": 1,
+              "cmd": "charge=0",
+              "state": "empty"
+            },
+            {
+              "idx": 2,
+              "cmd": "charge=0",
+              "state": "empty"
+            },
+            {
+              "idx": 3,
+              "cmd": "charge=1",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "cmd": "charge=1",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "cmd": "charge=1",
+              "state": "committed"
+            },
+            {
+              "idx": 6,
+              "cmd": "charge=1",
+              "state": "committed"
+            },
+            {
+              "idx": 7,
+              "cmd": "charge=2",
+              "state": "conflict"
+            }
           ]
         }
       ],
@@ -49,13 +105,41 @@
           "tone": "blue",
           "icon": "crown",
           "entries": [
-            { "idx": 1, "cmd": "Init", "state": "committed" },
-            { "idx": 2, "cmd": "ChargeSent", "state": "uncommitted" },
-            { "idx": 3, "cmd": "WAL={}", "state": "ghost" },
-            { "idx": 4, "cmd": "Crashed", "state": "ghost" },
-            { "idx": 5, "cmd": "Replay:Init", "state": "uncommitted" },
-            { "idx": 6, "cmd": "RetrySend", "state": "uncommitted" },
-            { "idx": 7, "cmd": "ChargeLog", "state": "committed" }
+            {
+              "idx": 1,
+              "cmd": "Init",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "cmd": "ChargeSent",
+              "state": "uncommitted"
+            },
+            {
+              "idx": 3,
+              "cmd": "WAL={}",
+              "state": "ghost"
+            },
+            {
+              "idx": 4,
+              "cmd": "Crashed",
+              "state": "ghost"
+            },
+            {
+              "idx": 5,
+              "cmd": "Replay:Init",
+              "state": "uncommitted"
+            },
+            {
+              "idx": 6,
+              "cmd": "RetrySend",
+              "state": "uncommitted"
+            },
+            {
+              "idx": 7,
+              "cmd": "ChargeLog",
+              "state": "committed"
+            }
           ]
         },
         {
@@ -64,13 +148,41 @@
           "tone": "green",
           "icon": "server",
           "entries": [
-            { "idx": 1, "cmd": "key:无", "state": "empty" },
-            { "idx": 2, "cmd": "key:无", "state": "empty" },
-            { "idx": 3, "cmd": "chg=1+key", "state": "committed" },
-            { "idx": 4, "cmd": "chg=1+key", "state": "committed" },
-            { "idx": 5, "cmd": "chg=1+key", "state": "committed" },
-            { "idx": 6, "cmd": "命中key", "state": "committed" },
-            { "idx": 7, "cmd": "chg=1(稳)", "state": "committed" }
+            {
+              "idx": 1,
+              "cmd": "key:无",
+              "state": "empty"
+            },
+            {
+              "idx": 2,
+              "cmd": "key:无",
+              "state": "empty"
+            },
+            {
+              "idx": 3,
+              "cmd": "chg=1+key",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "cmd": "chg=1+key",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "cmd": "chg=1+key",
+              "state": "committed"
+            },
+            {
+              "idx": 6,
+              "cmd": "命中key",
+              "state": "committed"
+            },
+            {
+              "idx": 7,
+              "cmd": "chg=1(稳)",
+              "state": "committed"
+            }
           ]
         }
       ],
@@ -85,13 +197,41 @@
           "tone": "purple",
           "icon": "clock",
           "entries": [
-            { "idx": 1, "cmd": "ChargeLog", "state": "committed" },
-            { "idx": 2, "cmd": "ResFailLog", "state": "committed" },
-            { "idx": 3, "cmd": "CompSent", "state": "uncommitted" },
-            { "idx": 4, "cmd": "Crashed", "state": "ghost" },
-            { "idx": 5, "cmd": "Replay:Comp", "state": "committed" },
-            { "idx": 6, "cmd": "RefundLog", "state": "committed" },
-            { "idx": 7, "cmd": "Aborted", "state": "committed" }
+            {
+              "idx": 1,
+              "cmd": "ChargeLog",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "cmd": "ResFailLog",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "cmd": "CompSent",
+              "state": "uncommitted"
+            },
+            {
+              "idx": 4,
+              "cmd": "Crashed",
+              "state": "ghost"
+            },
+            {
+              "idx": 5,
+              "cmd": "Replay:Comp",
+              "state": "committed"
+            },
+            {
+              "idx": 6,
+              "cmd": "RefundLog",
+              "state": "committed"
+            },
+            {
+              "idx": 7,
+              "cmd": "Aborted",
+              "state": "committed"
+            }
           ]
         },
         {
@@ -100,13 +240,41 @@
           "tone": "teal",
           "icon": "server",
           "entries": [
-            { "idx": 1, "cmd": "chg=1", "state": "committed" },
-            { "idx": 2, "cmd": "inv=0", "state": "committed" },
-            { "idx": 3, "cmd": "ref=1+key", "state": "committed" },
-            { "idx": 4, "cmd": "ref=1+key", "state": "committed" },
-            { "idx": 5, "cmd": "命中refKey", "state": "committed" },
-            { "idx": 6, "cmd": "ref=1(稳)", "state": "committed" },
-            { "idx": 7, "cmd": "净扣=0", "state": "committed" }
+            {
+              "idx": 1,
+              "cmd": "chg=1",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "cmd": "inv=0",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "cmd": "ref=1+key",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "cmd": "ref=1+key",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "cmd": "命中refKey",
+              "state": "committed"
+            },
+            {
+              "idx": 6,
+              "cmd": "ref=1(稳)",
+              "state": "committed"
+            },
+            {
+              "idx": 7,
+              "cmd": "净扣=0",
+              "state": "committed"
+            }
           ]
         }
       ],

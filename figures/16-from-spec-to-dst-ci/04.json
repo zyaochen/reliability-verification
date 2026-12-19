@@ -1,6 +1,6 @@
 {
   "type": "series_plot",
-  "title": "确定性故障仿真（DST）200 种子猎雷：Buggy 反例捕获 vs Fixed 零违背",
+  "title": "确定性故障仿真（DST）200 多核种子扫描：Buggy 反例捕获 vs Fixed 零违背",
   "subtitle": "注入确定性 GC 停顿与乱序延迟；固定种子 100% 复现僵尸写竞态，验证 Fencing Token 200/200 通过",
   "x_label": "累计探索种子数",
   "x_unit": "seeds",
@@ -12,7 +12,7 @@
   ],
   "series": [
     {
-      "name": "Buggy 无 Fencing Token（持续猎杀反例）",
+      "name": "Buggy 无 Fencing Token（持续捕获反例）",
       "tone": "red",
       "style": "solid",
       "points": [

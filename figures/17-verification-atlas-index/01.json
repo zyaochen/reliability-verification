@@ -1,6 +1,6 @@
 {
   "type": "evolution_chain",
-  "title": "全书双轴三阶段全景：9 套 TLA+ 规约与 10 个 DES 仿真如何拼成机器验证闭环",
+  "title": "全书双轴三阶段全景：9 套 TLA+ 规约与 10 个 DES 仿真如何拼成机器验证完整链路",
   "subtitle": "VER-01 至 VER-17 沿「状态机安全证明 → 排队动力学相变 → 跨层防漂移 CI」逐级推进，每篇均绑定可执行载体",
   "cols": 2,
   "width": 1080,
@@ -20,7 +20,7 @@
       "tone": "teal",
       "problem": "稳态均值掩盖重尾排空、重试滞回锁死、连接池僵尸、缓存惊群与 HPA 锯齿振荡",
       "breakthrough": "零依赖 heapq 内核 + MT19937 确定性 PRNG，复现相变拐点并量化治理收益",
-      "new_pain": "单层协议证明与单层排队仿真脱节，难以联动验证跨区路由、AI 集群与发布门禁",
+      "new_pain": "单层协议证明与单层排队仿真脱节，难以联动验证跨区路由、AI 集群与发布校验",
       "paper": "des_queue .. adaptive_limit (6 DES)"
     },
     {
@@ -28,7 +28,7 @@
       "title": "跨层验证落地（2 套 TLA+ + 4 个 DES/DST）",
       "tone": "purple",
       "problem": "Cell 切流双写叠加热点爆炸、万卡 ETTR/PD 抢占、以及上线后规约漂移旁路",
-      "breakthrough": "CellRouting + Shuffle Sharding 联验，AI 训推双 DES，CIWorkflow + 200 种子 DST 闭环",
+      "breakthrough": "CellRouting + Shuffle Sharding 联验，AI 训推双 DES，CIWorkflow + 200 种子 DST 完整链路",
       "new_pain": "需按缺陷类别精准匹配方法投入，避免用重型工具验证低风险逻辑或漏检核心环路",
       "paper": "CellRouting / CIWorkflow + 4 DES/DST"
     },
@@ -38,14 +38,14 @@
       "tone": "green",
       "problem": "读者在评审与排障现场需要按症状秒级反查对应规约、相变公式与工程落地章节",
       "breakthrough": "收束 9 套 TLA+、10 个 DES 实跑总表、四层方法选型树与 12 正传 × 4 编外互链网",
-      "new_pain": "模型与仿真均须锚定真实故障注入边界，配合持续 CI 门禁而非一次性静态报告",
+      "new_pain": "模型与仿真均须锚定真实故障注入边界，配合持续 CI 校验而非一次性静态报告",
       "paper": "run_tlc.py --verify & sim.py --verify-all"
     }
   ],
   "sticky_notes": [
     {
       "title": "双轴验证铁律",
-      "text": "状态机看 Safety（绝不能发生坏事），DES 看 Dynamics（过载相变后能否自愈），两者经由 DST 与 CI 门禁钉在同一代码主干上。",
+      "text": "状态机看 Safety（绝不能发生坏事），DES 看 Dynamics（过载相变后能否自愈），两者经由 DST 与 CI 校验钉在同一代码主干上。",
       "tone": "amber"
     }
   ],

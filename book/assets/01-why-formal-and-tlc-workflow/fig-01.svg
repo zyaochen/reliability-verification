@@ -63,7 +63,7 @@
 <text x="780.0" y="273.0" font-size="12.5" fill="#2B2D42">Fixed 配置穷举全状态图零违背。</text>
 <rect x="740.0" y="285.0" width="34" height="17" rx="4" fill="#B45309" opacity="0.14"/><text x="757.0" y="297.0" text-anchor="middle" font-size="11" font-weight="700" fill="#B45309">代价</text>
 <text x="780.0" y="297.0" font-size="12.5" fill="#2B2D42">需要明确有限状态界与抽象边界，并辅</text>
-<text x="780.0" y="315.0" font-size="12.5" fill="#2B2D42">以代码级契约与确定性仿真防止规约与</text>
+<text x="780.0" y="315.0" font-size="12.5" fill="#2B2D42">以代码级约定与确定性仿真防止规约与</text>
 <text x="780.0" y="333.0" font-size="12.5" fill="#2B2D42">实现漂移。</text>
 <text x="740.0" y="382.0" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10.8" fill="#5C6378">Lamport (2002) / AWS Formal Methods</text>
 <text x="740.0" y="398.0" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10.8" fill="#5C6378">(CACM 2015)</text>

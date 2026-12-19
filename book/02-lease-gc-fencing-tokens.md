@@ -19,8 +19,8 @@
 | 复现命令（Buggy） | `python3 labs/tla/run_tlc.py --spec LeaseFencing.tla --config LeaseFencingBuggy.cfg` |
 | 复现命令（Fixed） | `python3 labs/tla/run_tlc.py --spec LeaseFencing.tla --config LeaseFencingFixed.cfg` |
 | Buggy 实跑结果 | 违背 `NoStaleWrite`（`returncode=12`）；`states_generated=218`，`distinct_states=167`，`depth=9`，最短反例 9 步 |
-| Fixed 实跑结果 | 全部通过 `PASS`（`returncode=0`）；`states_generated=803`，`distinct_states=421`，`depth=13`，0 违背 |
-| 核心安全不变量 | `TypeOK`（变量值域闭环）与 `NoStaleWrite`（$`\text{storageVal} \ge \text{maxToken}`$） |
+| Fixed 实跑结果 | 全部通过 PASS（`returncode=0`）；`states_generated=803`，`distinct_states=421`，`depth=13`，0 违背 |
+| 核心安全不变量 | `TypeOK`（变量值域约束）与 `NoStaleWrite`（$`\text{storageVal} \ge \text{maxToken}`$） |
 | 适用工程边界 | 适用于独占写资源（主节点状态机、元数据协调、账务批处理、分布式调度器）；若底层存储不支持条件写且无法部署前置栅栏代理，须改用物理级隔离（STONITH）或 TrueTime 有界时钟方案[[17]](https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf) |
 
 ---
@@ -97,13 +97,13 @@ VARIABLES
 
 | 状态变量 | 所属角色 | 类型域（`TypeOK`） | 初始值（`Init`） | 工程语义映射 |
 |---|---|---|---|---|
-| `lockToken` | 锁服务 | $`0..\text{MaxToken}`$ | `0` | 锁服务持久维护的全局单调递增发号器（对应 Chubby `generation` / etcd `CreateRevision`） |
+| `lockToken` | 锁服务 | $`0..\text{MaxToken}`$ | 0 | 锁服务持久维护的全局单调递增发号器（对应 Chubby `generation` / etcd `CreateRevision`） |
 | `leaseHolder` | 锁服务 | `Clients \cup {"none"}` | `"none"` | 锁服务当前认可的唯一租约持有者；`"none"` 表示锁空闲或已被超时回收 |
-| `clientToken` | 客户端集合 | `[Clients -> 0..MaxToken]` | 全 `0` | 每个客户端本地内存里最近一次获租时收到的 Fencing Token |
-| `pendingWrite` | 客户端/网络通道 | `[Clients -> 0..MaxToken]` | 全 `0` | 每个客户端已通过本地检查、准备落盘或在网络中排队的写请求所携带的令牌；`0` 表示无在途写 |
+| `clientToken` | 客户端集合 | `[Clients -> 0..MaxToken]` | 全 0 | 每个客户端本地内存里最近一次获租时收到的 Fencing Token |
+| `pendingWrite` | 客户端/网络通道 | `[Clients -> 0..MaxToken]` | 全 0 | 每个客户端已通过本地检查、准备落盘或在网络中排队的写请求所携带的令牌；0 表示无在途写 |
 | `paused` | 客户端运行时 | `[Clients -> BOOLEAN]` | 全 `FALSE` | 布尔标志，标识客户端当前是否正处于超过租约 TTL 的 STW GC 停顿或内核挂起状态 |
-| `storageVal` | 存储节点 | $`0..\text{MaxToken}`$ | `0` | 存储节点当前最新生效的数据版本（用写入者的令牌号代表数据代际，便于直接判别是否发生历史倒退） |
-| `maxToken` | 存储节点 | $`0..\text{MaxToken}`$ | `0` | 存储节点自启动以来曾成功接受过的最高 Fencing Token 水位（高水位栅栏） |
+| `storageVal` | 存储节点 | $`0..\text{MaxToken}`$ | 0 | 存储节点当前最新生效的数据版本（用写入者的令牌号代表数据代际，便于直接判别是否发生历史倒退） |
+| `maxToken` | 存储节点 | $`0..\text{MaxToken}`$ | 0 | 存储节点自启动以来曾成功接受过的最高 Fencing Token 水位（高水位栅栏） |
 
 这里有两处建模取舍决定了规约的紧凑度与完备性：第一，规约未声明持续递增的物理时钟 `clock`，而是用非确定性动作 `GCPauseExceedsLease(c)` 直接刻画「停顿越过租约 TTL 且锁服务回收租约」的结构性事件——既避免连续时钟带来的状态空间爆炸，又等价覆盖了任意停顿时长与时钟偏斜的最坏情形；第二，`storageVal` 用写入者携带的令牌号代表数据代际，使「存储数据永不回退到更早任期」可直接写成简洁不等式 `storageVal >= maxToken`。
 
@@ -160,10 +160,10 @@ ReleaseLease(c) ==
 
 1. 在 `AcquireLease(c)` 中，锁服务严格保证了互斥性：只有当 `leaseHolder = "none"` 时才允许发放新租约，且每次发租都会把 `lockToken` 严格递增 1 并同步写入 `clientToken[c]`。也就是说，锁服务自身在任意时刻绝不会把租约同时签发给两个客户端。
 2. 在 `PrepareWrite(c)` 中，客户端严格遵守了「发写前检查租约」的最佳实践：`leaseHolder = c` 与 `~paused[c]` 同时为真时，客户端才封装写请求并把自己的令牌写入 `pendingWrite[c]`。换句话说，这个客户端已经做完了我们在第 1.2 节讨论过的「写前二次确认」——它在 `PrepareWrite` 瞬间确确实实是全集群唯一的合法主节点。
-3. 在 `GCPauseExceedsLease(c)` 中，停顿精准地发生在 `pendingWrite[c] > 0` 之后：客户端刚刚通过所有本地与远程检查并封装好写请求，还没来得及把写请求落盘，JVM 便进入了超长 GC 停顿。由于停顿时间超过了租约 TTL，锁服务依据超时契约将 `leaseHolder'` 重置为 `"none"`，但客户端进程冻结在停顿瞬间，其内存或网卡发送队列里的 `pendingWrite[c]` 原封不动地保留着旧令牌。
+3. 在 `GCPauseExceedsLease(c)` 中，停顿精准地发生在 `pendingWrite[c] > 0` 之后：客户端刚刚通过所有本地与远程检查并封装好写请求，还没来得及把写请求落盘，JVM 便进入了超长 GC 停顿。由于停顿时间超过了租约 TTL，锁服务依据超时约定将 `leaseHolder'` 重置为 `"none"`，但客户端进程冻结在停顿瞬间，其内存或网卡发送队列里的 `pendingWrite[c]` 原封不动地保留着旧令牌。
 4. 在 `GCResume(c)` 中，停顿结束，`paused'[c]` 恢复为 `FALSE`。此时请注意 `UNCHANGED <<lockToken, leaseHolder, clientToken, pendingWrite, storageVal, maxToken>>`：恢复运行的客户端既不知道锁服务已经把 `leaseHolder` 清空（甚至可能已经把租约发给了别人），也没有办法把已经封装好的 `pendingWrite[c]` 凭空撤销。它由此进入了一种在分布式系统中最具破坏力的角色——僵尸主节点（Zombie Leader）。
 
-现在来看整个规约最核心的第 6 个动作 `StorageProcessWrite(c)`，这也是区分 `Buggy` 与 `Fixed` 两种架构的唯一代码分水岭：
+现在来看整个规约最核心的第 6 个动作 `StorageProcessWrite(c)`，这也是区分 Buggy 与 Fixed 两种架构的唯一代码分水岭：
 
 ```tla
 \* 动作 6：存储节点接收并处理来自未停顿客户端的在途写请求
@@ -243,7 +243,7 @@ CHECK_DEADLOCK FALSE
 
 这里有两个配置细节值得特别说明：
 
-- **为何设置 `MaxToken = 3`**：在 `Clients = {"c1", "c2"}` 的场景下，触发一次经典的僵尸写覆盖只需要 2 个令牌（令牌 1 给 `c1`，令牌 2 给 `c2`）。将 `MaxToken` 设为 3 而非 2，是为了在 `Fixed` 配置验证中额外覆盖「连续多轮租约轮转、客户端 `c1` 在第 1 轮发生停顿后又在第 3 轮重新获租、或者两台客户端交替发生停顿」等更深层的复合交错，同时又把全状态空间控制在数百个状态，保证在 CI 流水线中不到 2 秒即可跑完。
+- **为何设置 `MaxToken = 3`**：在 `Clients = {"c1", "c2"}` 的场景下，触发一次经典的僵尸写覆盖只需要 2 个令牌（令牌 1 给 `c1`，令牌 2 给 `c2`）。将 `MaxToken` 设为 3 而非 2，是为了在 Fixed 配置验证中额外覆盖「连续多轮租约轮转、客户端 `c1` 在第 1 轮发生停顿后又在第 3 轮重新获租、或者两台客户端交替发生停顿」等更深层的复合交错，同时又把全状态空间控制在数百个状态，保证在 CI 流水线中不到 2 秒即可跑完。
 - **为何设置 `CHECK_DEADLOCK FALSE`**：TLC 默认会开启死锁检测（检查是否存在没有任何后继动作可执行的终止状态）。但在有界模型检验中，为了防止状态空间无限扩张，我们在 `AcquireLease(c)` 里人为添加了有界守卫 `lockToken < MaxToken`。当系统正常运转完 3 轮租约发放后，`lockToken` 达到上限 3，此时如果所有在途写均已落盘且租约已释放，便不再有任何动作满足前置条件——这是「模型有限界截断」导致的预期终态，而非真实分布式协议的死锁。因此双配置均显式关闭了 `CHECK_DEADLOCK`，聚焦于验证 `TypeOK` 与 `NoStaleWrite` 两条安全不变量。
 
 ---
@@ -261,7 +261,7 @@ python3 labs/tla/run_tlc.py --spec LeaseFencing.tla --config LeaseFencingBuggy.c
 python3 labs/tla/run_tlc.py --spec LeaseFencing.tla --config LeaseFencingFixed.cfg
 ```
 
-以下是本仓库在 `tla2tools.jar v1.8.0` 上实跑得到的真实终端输出（全部状态数、深度与动作序列与 `tla_verified.json` 黄金数据 100% 逐字对齐）：
+以下是本仓库在 `tla2tools.jar v1.8.0` 上实跑得到的真实终端输出（由 `python3 labs/tla/run_tlc.py --verify` 实跑验证）：
 
 ```text
 LeaseFencing.tla + LeaseFencingBuggy.cfg: VIOLATED(NoStaleWrite, trace=9 states) | generated=218 distinct=167 depth=9 (0.39s)
@@ -274,40 +274,40 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 
 | 配置名称 | `EnableFencing` | `MaxToken` | 检验结论 | 退出码（`returncode`） | 违背不变量 | 生成状态数（`states_generated`） | 唯一状态数（`distinct_states`） | 搜索深度（`depth`） |
 |---|---|---|---|---|---|---|---|---|
-| `LeaseFencingBuggy.cfg` | `FALSE` | `3` | `VIOLATED`（9 步反例） | `12` | `NoStaleWrite` | `218` | `167` | `9` |
-| `LeaseFencingFixed.cfg` | `TRUE` | `3` | `PASS`（全图 0 违背） | `0` | 无 | `803` | `421` | `13` |
+| `LeaseFencingBuggy.cfg` | `FALSE` | 3 | `VIOLATED`（9 步反例） | 12 | `NoStaleWrite` | 218 | 167 | 9 |
+| `LeaseFencingFixed.cfg` | `TRUE` | 3 | PASS（全图 0 违背） | 0 | 无 | 803 | 421 | 13 |
 
-初次接触 TLC 的工程师常常会问一个很尖锐的问题：为什么加了防御限制的 `LeaseFencingFixed.cfg` 生成状态数（`803`）和唯一状态数（`421`）反而比有 Bug 的 `LeaseFencingBuggy.cfg`（`218` / `167`）更多，搜索深度也更深（`13` 对比 `9`）？
+初次接触 TLC 的工程师常常会问一个很尖锐的问题：为什么加了防御限制的 `LeaseFencingFixed.cfg` 生成状态数（803）和唯一状态数（421）反而比有 Bug 的 `LeaseFencingBuggy.cfg`（218 / 167）更多，搜索深度也更深（13 对比 9）？
 
-答案在于 TLC 的广度优先搜索（BFS）提前终止策略[[9]](https://lamport.azurewebsites.net/tla/tools.html)。当 `EnableFencing = FALSE` 时，TLC 从初始状态 `Init` 出发，一层一层向外展开可达状态图；一旦在第 9 层发现了第一条违背 `NoStaleWrite` 的状态，TLC 会立刻中止后续更深层级的探索，只消耗 `218` 个生成状态（`167` 个去重状态）就打印出这条全局最短反例并带着退出码 `12` 退出。反观 `LeaseFencingFixed.cfg`，因为没有任何一条路径能击穿 `NoStaleWrite`，TLC 必须老老实实地把整个有界可达状态图穷举到最后一个叶子节点（直到深度 `13`、全部 `803` 个生成状态与 `421` 个唯一状态检查完毕），才能签发 `Model checking completed. No error has been found.` 的通行证。这恰好揭示了形式化检验与黑盒测试的根本区别：证明「存在漏洞」只需一条 9 步反例，而证明「不存在漏洞」必须穷尽全部 `421` 个唯一可达状态。
+答案在于 TLC 的广度优先搜索（BFS）提前终止策略[[9]](https://lamport.azurewebsites.net/tla/tools.html)。当 `EnableFencing = FALSE` 时，TLC 从初始状态 `Init` 出发，一层一层向外展开可达状态图；一旦在第 9 层发现了第一条违背 `NoStaleWrite` 的状态，TLC 会立刻中止后续更深层级的探索，只消耗 218 个生成状态（167 个去重状态）就打印出这条全局最短反例并带着退出码 12 退出。反观 `LeaseFencingFixed.cfg`，因为没有任何一条路径能击穿 `NoStaleWrite`，TLC 必须老老实实地把整个有界可达状态图穷举到最后一个叶子节点（直到深度 13、全部 803 个生成状态与 421 个唯一状态检查完毕），才能签发 `Model checking completed. No error has been found.` 的通行证。这恰好揭示了形式化检验与黑盒测试的根本区别：证明「存在漏洞」只需一条 9 步反例，而证明「不存在漏洞」必须穷尽全部 421 个唯一可达状态。
 
 ### 3.2 9 步最短反例 Trace 逐状态解剖
 
-下面我们逐行剖析 TLC 在 `LeaseFencingBuggy.cfg` 中捕获的完整 9 步最短反例 Trace。下表完整列出了 State 1 到 State 9 每一步触发的精确 TLA+ 动作名、规约源码行号区间以及全部 7 个状态变量的真实取值：
+以下逐行剖析 TLC 在 `LeaseFencingBuggy.cfg` 中捕获的完整 9 步最短反例 Trace。下表完整列出了 State 1 到 State 9 每一步触发的精确 TLA+ 动作名、规约源码行号区间以及全部 7 个状态变量的真实取值：
 
 | 状态步 | 触发动作与规约源码位置 | `lockToken` | `leaseHolder` | `clientToken` (`c1`,`c2`) | `pendingWrite` (`c1`,`c2`) | `paused` (`c1`,`c2`) | `storageVal` | `maxToken` | 关键状态含义 |
 |---|---|---|---|---|---|---|---|---|---|
-| State 1 | `Init`（初始谓词） | `0` | `"none"` | `(0, 0)` | `(0, 0)` | `(F, F)` | `0` | `0` | 系统冷启动，锁空闲，存储为空 |
-| State 2 | `AcquireLease("c1")`（L55–L62） | `1` | `"c1"` | `(1, 0)` | `(0, 0)` | `(F, F)` | `0` | `0` | `c1` 拿到首轮租约，获颁令牌 `1` |
-| State 3 | `PrepareWrite("c1")`（L66–L71） | `1` | `"c1"` | `(1, 0)` | `(1, 0)` | `(F, F)` | `0` | `0` | `c1` 验证持租合法，封装令牌 `1` 写请求 |
-| State 4 | `GCPauseExceedsLease("c1")`（L75–L80） | `1` | `"none"` | `(1, 0)` | `(1, 0)` | `(T, F)` | `0` | `0` | `c1` 进入超租期 GC 停顿，锁服务收回租约 |
-| State 5 | `GCResume("c1")`（L84–L86） | `1` | `"none"` | `(1, 0)` | `(1, 0)` | `(F, F)` | `0` | `0` | `c1` 苏醒，未察觉失租，仍怀揣 `pendingWrite=1` |
-| State 6 | `AcquireLease("c2")`（L55–L62） | `2` | `"c2"` | `(1, 2)` | `(1, 0)` | `(F, F)` | `0` | `0` | `c2` 合法拿到新租约，获颁更高令牌 `2` |
-| State 7 | `PrepareWrite("c2")`（L66–L71） | `2` | `"c2"` | `(1, 2)` | `(1, 2)` | `(F, F)` | `0` | `0` | `c2` 封装令牌 `2` 写请求，双在途写共存 |
-| State 8 | `StorageProcessWrite("c2")`（L99–L110） | `2` | `"c2"` | `(1, 2)` | `(1, 0)` | `(F, F)` | `2` | `2` | 存储先收到 `c2` 写入，更新 `val=2, max=2` |
-| State 9 | `StorageProcessWrite("c1")`（L99–L110） | `2` | `"c2"` | `(1, 2)` | `(0, 0)` | `(F, F)` | `1` | `2` | 无栅栏拦截，`c1` 僵尸写把 `val` 覆写回 `1 < 2` |
+| State 1 | `Init`（初始谓词） | 0 | `"none"` | `(0, 0)` | `(0, 0)` | `(F, F)` | 0 | 0 | 系统冷启动，锁空闲，存储为空 |
+| State 2 | `AcquireLease("c1")`（L55–L62） | 1 | `"c1"` | `(1, 0)` | `(0, 0)` | `(F, F)` | 0 | 0 | `c1` 拿到首轮租约，获颁令牌 1 |
+| State 3 | `PrepareWrite("c1")`（L66–L71） | 1 | `"c1"` | `(1, 0)` | `(1, 0)` | `(F, F)` | 0 | 0 | `c1` 验证持租合法，封装令牌 1 写请求 |
+| State 4 | `GCPauseExceedsLease("c1")`（L75–L80） | 1 | `"none"` | `(1, 0)` | `(1, 0)` | `(T, F)` | 0 | 0 | `c1` 进入超租期 GC 停顿，锁服务收回租约 |
+| State 5 | `GCResume("c1")`（L84–L86） | 1 | `"none"` | `(1, 0)` | `(1, 0)` | `(F, F)` | 0 | 0 | `c1` 苏醒，未察觉租约过期，仍怀揣 `pendingWrite=1` |
+| State 6 | `AcquireLease("c2")`（L55–L62） | 2 | `"c2"` | `(1, 2)` | `(1, 0)` | `(F, F)` | 0 | 0 | `c2` 合法拿到新租约，获颁更高令牌 2 |
+| State 7 | `PrepareWrite("c2")`（L66–L71） | 2 | `"c2"` | `(1, 2)` | `(1, 2)` | `(F, F)` | 0 | 0 | `c2` 封装令牌 2 写请求，双在途写共存 |
+| State 8 | `StorageProcessWrite("c2")`（L99–L110） | 2 | `"c2"` | `(1, 2)` | `(1, 0)` | `(F, F)` | 2 | 2 | 存储先收到 `c2` 写入，更新 `val=2, max=2` |
+| State 9 | `StorageProcessWrite("c1")`（L99–L110） | 2 | `"c2"` | `(1, 2)` | `(0, 0)` | `(F, F)` | 1 | 2 | 无栅栏拦截，`c1` 僵尸写把 `val` 覆写回 `1 < 2` |
 
 把这张状态迁移表投影到客户端、锁服务与存储节点四条泳道上，就得到了如下完整的 9 步反例时空图：
 
 ![TLC 实跑 9 步最短反例：EnableFencing = FALSE 下 c1 僵尸写击穿 NoStaleWrite](assets/02-lease-gc-fencing-tokens/fig-03.svg)
 
-仔细阅读 State 1 到 State 9 的演进细节，有一个反直觉的现象值得停下来审视：在常见口头讲解里，人们习惯把僵尸写说成「`c1` 一直睡到 `c2` 写完后才醒来覆盖」，但 TLC 实跑给出的最短反例却把 `GCResume("c1")` 排在了 State 5——甚至比 State 6 的 `AcquireLease("c2")` 还要早。
+仔细阅读 State 1 到 State 9 的演进细节，有一个反直觉的现象需要重点关注：在常见口头讲解里，人们习惯把僵尸写说成「`c1` 一直睡到 `c2` 写完后才醒来覆盖」，但 TLC 实跑给出的最短反例却把 `GCResume("c1")` 排在了 State 5——甚至比 State 6 的 `AcquireLease("c2")` 还要早。
 
 原因在于 BFS 视角的并发等价类：State 5 到 State 8 之间，`GCResume("c1")` 与 `c2` 的三个动作（`AcquireLease`、`PrepareWrite`、`StorageProcessWrite`）完全并发独立，它们共同组成多条长度同为 9 步的最短反例，TLC 枚举出的首条路径恰好让 `c1` 在 State 5 便已苏醒。这揭示了三个比「超长 GC 一直睡到新主写完」更严峻的现实结论：
 
-1. **停顿不必覆盖整个新主写入周期**：哪怕 `c1` 的 GC 停顿只刚刚越过租约 TTL（足以让锁服务在 State 4 宣布失租）便在 State 5 苏醒，只要 `c1` 的写报文在内核缓冲、网络链路或存储端 RPC 队列中比 `c2` 晚到几十毫秒，僵尸写覆盖依然确定性发生。
+1. **停顿不必覆盖整个新主写入周期**：哪怕 `c1` 的 GC 停顿只刚刚越过租约 TTL（足以让锁服务在 State 4 宣布租约过期）便在 State 5 苏醒，只要 `c1` 的写报文在内核缓冲、网络链路或存储端 RPC 队列中比 `c2` 晚到几十毫秒，僵尸写覆盖依然确定性发生。
 2. **State 7 是双在途写临界点**：此时 `pendingWrite = ("c1" :> 1 @@ "c2" :> 2)`，锁服务完全合法（`leaseHolder = "c2"`），双方均未停顿（`paused = (FALSE, FALSE)`），决定数据生死的纯粹是两份写包谁先落盘——若 `c1` 先到则灾难被掩盖，若 `c2` 先到则数据静默回退。
-3. **State 9 击穿不变量时零报错**：在 `EnableFencing = FALSE` 下，`StorageProcessWrite("c1")` 进入 `ELSE` 分支，将 `storageVal'` 覆写为 `1`（而 `maxToken'` 保持 `2`）并清零 `pendingWrite'["c1"]` 返回成功 `ACK`。双方客户端均收到 `200 OK`，选主监控一切正常，最新提交的数据却已静默倒退。
+3. **State 9 击穿不变量时零报错**：在 `EnableFencing = FALSE` 下，`StorageProcessWrite("c1")` 进入 `ELSE` 分支，将 `storageVal'` 覆写为 1（而 `maxToken'` 保持 2）并清零 `pendingWrite'["c1"]` 返回成功 `ACK`。双方客户端均收到 `200 OK`，选主监控一切正常，最新提交的数据却已静默倒退。
 
 ### 3.3 `EnableFencing = TRUE` 的状态纸带分叉与归纳法推广
 
@@ -315,7 +315,7 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 
 真正的命运分叉发生在 State 9。当存储节点执行 `StorageProcessWrite("c1")` 时，局部绑定 `tok == pendingWrite["c1"] == 1`，守卫条件 `EnableFencing /\ tok < maxToken` 求值为 `TRUE /\ 1 < 2`，即 `TRUE`。于是状态机进入 `THEN` 拦截分支：
 
-- `pendingWrite'["c1"]` 置为 `0`（存储节点拒绝该陈旧写入并向 `c1` 返回明确错误，如 `FencingTokenExpired`）；
+- `pendingWrite'["c1"]` 置为 0（存储节点拒绝该陈旧写入并向 `c1` 返回明确错误，如 `FencingTokenExpired`）；
 - `UNCHANGED <<storageVal, maxToken>>`，存储节点保持 `storageVal = 2` 且 `maxToken = 2`；
 - 检验不变量 `NoStaleWrite`：$`2 \ge 2`$ 依然成立。
 
@@ -323,7 +323,7 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 
 对比上下两条存储状态纸带，可以清晰地看到栅栏机制的本质：它并不试图阻止 `c1` 发生 GC 停顿，也不试图阻止网络把旧包迟送到 State 9，而是让存储节点具备了「仅凭本地持久化的单一标量 `maxToken` 就能在 $`O(1)`$ 时间内识别历史倒流」的能力。
 
-更进一步，读者可能会追问：TLC 只检验了 $`|\text{Clients}| = 2`$、$`\text{MaxToken} = 3`$ 这 421 个唯一状态，凭什么相信在生产环境里有 1000 个客户端、发号器跑到 $`10^{12}`$ 时，`NoStaleWrite` 依然牢不可破？这里我们可以把有限界模型检验自然地升格为一段严密的数学归纳证明（Inductive Proof），验证 `NoStaleWrite` 对任意规模 $`|\text{Clients}| \ge 1`$ 与无界 $`\text{MaxToken} \in \mathbb{N}`$ 均成立：
+更进一步，进一步的问题在于：TLC 只检验了 $`|\text{Clients}| = 2`$、$`\text{MaxToken} = 3`$ 这 421 个唯一状态，凭什么相信在生产环境里有 1000 个客户端、发号器跑到 $`10^{12}`$ 时，`NoStaleWrite` 依然牢不可破？这里我们可以把有限界模型检验自然地升格为一段严密的数学归纳证明（Inductive Proof），验证 `NoStaleWrite` 对任意规模 $`|\text{Clients}| \ge 1`$ 与无界 $`\text{MaxToken} \in \mathbb{N}`$ 均成立：
 
 - **归纳基（Base Case）**：在 `Init` 状态下，$`\text{storageVal} = 0`$ 且 $`\text{maxToken} = 0`$，显然满足 $`\text{storageVal} \ge \text{maxToken}`$。同时成立辅助强化不变量 $`I_{\text{eq}} \triangleq (\text{storageVal} = \text{maxToken})`$。
 - **归纳步（Inductive Step）**：假设在任意可达状态 $`s`$ 中，$`I_{\text{eq}}`$（进而 `NoStaleWrite`）成立，即 $`\text{storageVal} = \text{maxToken}`$。考察 `Next` 中的全部 6 个动作：
@@ -338,16 +338,16 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 
 ---
 
-## 第 4 章 · 模型抽象边界与落到真实生产的护栏
+## 第 4 章 · 模型抽象边界与落到真实生产的保护机制
 
-形式化模型检验最忌讳的误区，是把「TLC 返回 `PASS`」当成「生产系统绝对不会出故障」的免死金牌。TLC 证明的永远是「在模型所刻画的抽象世界里，指定不变量成立」；模型之外的每一条被简化的物理假设，都可能成为真实生产环境里的逃逸缝隙。本章把 `LeaseFencing.tla` 的全部抽象边界摊在桌面上逐项拆解，并对照 Chubby、ZooKeeper、etcd、Kubernetes、Redis 与对象存储/关系型数据库的真实工业实现，给出可落地的工程护栏。
+形式化模型检验最忌讳的误区，是把「TLC 返回 PASS」当成「生产系统绝对不会出故障」的免死金牌。TLC 证明的永远是「在模型所刻画的抽象世界里，指定不变量成立」；模型之外的每一条被简化的物理假设，都可能成为真实生产环境里的逃逸缝隙。本章把 `LeaseFencing.tla` 的全部抽象边界摊在桌面上逐项拆解，并对照 Chubby、ZooKeeper、etcd、Kubernetes、Redis 与对象存储/关系型数据库的真实工业实现，给出可落地的工程保护机制。
 
 ### 4.1 诚实拆解 `LeaseFencing.tla` 的五道抽象边界
 
 1. **有限界与同客户端并发写假设**：规约将客户端限定在 `{"c1", "c2"}`，并用 `pendingWrite[c] = 0` 约束每客户端同时至多一条在途写。真实主节点往往是多协程并发写入，若任期内部不串行化，两条携带相同令牌的写请求仍会在存储端乱序覆盖。因此 Fencing Token 只解决「跨任期僵尸写隔离」，任期内部并发写仍需主节点串行队列或行级乐观锁（`version = old_version + 1`）保序。
 2. **锁服务跨崩溃单调持久化假设**：`lockToken' = lockToken + 1` 假定发号器永不回卷。若用单机内存 Redis 发号且重启丢 AOF，`lockToken` 倒退回低于存储端 `maxToken` 会导致新主合法写入被误杀；异步主从切换丢锁键甚至可能重发相同号[[16]](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)。因此发号器必须建在 Raft/Paxos/ZAB 多数派复制状态机上并使用 64 位无符号整数空间。
 3. **单一原子存储节点的假设**：规约把存储抽象为单一原子变量对 `(storageVal, maxToken)`，生产中常在三处被打破：
-   - **主从异步切换丢水位**：MySQL 主库刚写 `maxToken = 105` 便宕机、异步 binlog 未到从库，升主后水位退回 `104`，迟到的 `104` 僵尸写将穿透栅栏。水位元数据表须开启 Raft 或半同步 `AFTER_SYNC` 无损切换，参见 [DATA-10｜主从复制与高可用切换](https://zyaochen.github.io/sre-data/10-mysql-pg-replication-ha/) 与 [PM-11｜GitHub 2018 43 秒闪断与 MySQL 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/)。
+   - **主从异步切换丢水位**：MySQL 主库刚写 `maxToken = 105` 便宕机、异步 binlog 未到从库，升主后水位退回 104，迟到的 104 僵尸写将穿透栅栏。水位元数据表须开启 Raft 或半同步 `AFTER_SYNC` 无损切换，参见 [DATA-10｜主从复制与高可用切换](https://zyaochen.github.io/sre-data/10-mysql-pg-replication-ha/) 与 [PM-11｜GitHub 2018 43 秒闪断与 MySQL 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/)。
    - **多存储分片 / 跨异构存储写**：临界区涉及多个分片或先写库再写对象存储时，每一个写入目标都必须独立持久校验 `maxToken`，不能留下无栅栏旁门。
    - **内存级非持久水位**：若 `maxToken` 只放内存不随数据同事务落盘，存储进程重启即清空水位，放行在途旧包。
 4. **活性（Liveness）与无活锁假设**：双配置仅检验安全性，未验证活性。若 TTL 设得过短导致续约频繁超时，集群会陷入「抢租 → 超时 → 被 Fencing 拒写」的活锁风暴——零数据损坏但吞吐归零。工程上通常要求续约周期 $`T_{\text{renew}} \le T_{\text{lease}} / 3`$ 且 GC P99.9 远小于 $`T_{\text{lease}}`$，运行时停顿治理参见 [RT-01｜JVM 内存模型与 GC 停顿 SRE](https://zyaochen.github.io/sre-runtime/01-jvm-memory-gc-sre/)。
@@ -355,7 +355,7 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 
 ### 4.2 主流工业系统对照：发号器与存储闸门各自落在了哪里
 
-理解了 `LeaseFencing.tla` 的两段式契约（「共识锁服务发单调号」+「存储数据面原子验水位」），再去审视工业界最常用的六类协调与存储组件，就能立刻看清它们的真实能力边界与最容易踩空的生产陷阱。
+理解了 `LeaseFencing.tla` 的两段式约定（「共识锁服务发单调号」+「存储数据面原子验水位」），再去审视工业界最常用的六类协调与存储组件，就能立刻看清它们的真实能力边界与最容易踩空的生产陷阱。
 
 ![主流协调与存储系统的租约发号与存储端 Fencing 落地对照矩阵](assets/02-lease-gc-fencing-tokens/fig-05.svg)
 
@@ -367,11 +367,11 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 - **Kubernetes Lease 与控制器选主**：`coordination.k8s.io/v1` 的 `Lease` 对象与 `client-go leaderelection` 通过 `renewTime` 续约并在切主时递增 `leaseTransitions`[[12]](https://kubernetes.io/docs/concepts/architecture/leases/)。修改 K8s 资源可借 `resourceVersion` 乐观锁，但调用外部云 API 时若缺代际校验，旧主滞后指令仍会与新主冲突；AWS Builders' Library 同样强调选主租约只降并发频率，护数据必须靠单调令牌或条件写[[11]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)，详见 [CTL-12｜协调循环与自动化爆炸半径](https://zyaochen.github.io/sre-control/12-reconcile-automation-blast-radius/)。
 - **Redis Redlock 论战与真实定位**：Redis 官方文档已将 Redlock 与 Kleppmann 质疑并列呈现[[16]](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)。Redlock 依赖多台独立实例的物理时钟 TTL 与随机 `nonce`，既无共识状态机也无法颁发全局单调令牌[[1]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)[[2]](https://antirez.com/news/101)，应严格定位为「效率锁」；完整演进史与时钟防线可回链 [DIST-14｜分布式锁、租约与防脑裂：从 Chubby 到 Redlock 论战](https://zyaochen.github.io/distributed-algorithms/14-locks-leases-fencing/) 与 [DATA-07｜物理时钟、租约与脑裂防护](https://zyaochen.github.io/sre-data/07-clock-lease-fencing/)。
 
-### 4.3 存储端落地的三种标准代码契约与无条件写逃生方案
+### 4.3 存储端落地的三种标准代码约定与无条件写逃生方案
 
 把 `LeaseFencingFixed.cfg` 里那行 `IF EnableFencing /\ tok < maxToken` 翻译到真实生产存储数据面，并不需要昂贵的自定义存储引擎。市面上绝大多数主流关系型数据库、键值存储与云对象存储都已经原生具备把栅栏压进原子提交点的能力：
 
-1. **关系型数据库（MySQL / PostgreSQL）单调水位条件更新**：在被保护的业务表或专属元数据表上增加一列持久化的 64 位无符号整数 `fencing_token`（初始为 `0`），所有主节点写入都必须走如下原子 `UPDATE` 语句，并严格检查受影响行数（`rows_affected`）：
+1. **关系型数据库（MySQL / PostgreSQL）单调水位条件更新**：在被保护的业务表或专属元数据表上增加一列持久化的 64 位无符号整数 `fencing_token`（初始为 0），所有主节点写入都必须走如下原子 `UPDATE` 语句，并严格检查受影响行数（`rows_affected`）：
 
 ```sql
 UPDATE resource_state
@@ -392,14 +392,14 @@ WHERE resource_id = :rid
 
 ![分布式独占资源写入的防僵尸写架构决策树：何时必须把栅栏压进存储层](assets/02-lease-gc-fencing-tokens/fig-06.svg)
 
-### 4.4 防止「规约已证明、代码却漂移」的四条生产护栏
+### 4.4 防止「规约已证明、代码却漂移」的四条生产保护机制
 
-在把 `LeaseFencing.tla` 的证明结论交付到真实代码库之后，最后一个常见失守环节是规约与实现之间的漂移（Spec-to-Code Drift）：设计评审时大家都认可 Fencing 方案，但半年后某个新需求绕开统一存储 DAO 层加了一条直写 SQL，或者某次故障急救时运维手工把元数据表里的 `fencing_token` 改回了 `0`，整个安全不变量就在悄无声息中失效了。将形式化验证成果真正固化到研发与运维流水线，需要四道可机械校验的护栏：
+在把 `LeaseFencing.tla` 的证明结论交付到真实代码库之后，最后一个常见失守环节是规约与实现之间的漂移（Spec-to-Code Drift）：设计评审时大家都认可 Fencing 方案，但半年后某个新需求绕开统一存储 DAO 层加了一条直写 SQL，或者某次故障急救时运维手工把元数据表里的 `fencing_token` 改回了 0，整个安全不变量就在悄无声息中失效了。将形式化验证成果真正固化到研发与运维流水线，需要四道可机械校验的保护机制：
 
-- **接口签名强制透传而非隐式上下文**：在存储客户端 SDK 与 RPC 协议（Protobuf / Thrift）中，将 `fencing_token` 设为必填字段（`required` 或服务端强校验 `> 0`），拒绝任何未携带或携带 `0` 令牌的写入请求进入受保护表。这样任何新增业务路径如果忘记传递令牌，会在单元测试与编译期直接报错，而不是退化成无保护盲写。
-- **把 `fencing_token` 单调约束写进数据库触发器或存储中间件断言**：不要把 `WHERE fencing_token <= :tok` 的约束仅仅寄托在每个研发人员自觉写对 SQL 上；在核心元数据表上可以通过数据库 `BEFORE UPDATE` 触发器或统一的存储访问拦截器强制断言 `NEW.fencing_token >= OLD.fencing_token`，一旦出现逆向写入直接抛出异常并打点告警，把 TLA+ 里的 `NoStaleWrite` 不变量直接编译成生产运行时的活体卫士。
-- **在 CI 与混沌演练中固化「9 步反例回归用例」**：直接把第 3.2 节 TLC 发现的 9 步反例翻译成一个确定性集成测试或确定性仿真用例（在 `PrepareWrite` 后用测试钩子挂起 `c1` 的写协程、让 `c2` 完成续租落盘、再放行 `c1` 的旧写包并断言其必须收到明确拒绝且存储数据仍为 `c2` 的值）。这套「先让 TLC 找最短反例，再把反例固化为代码级回归测试与确定性仿真种子」的闭环流水线，将在 [VER-16](./16-from-spec-to-dst-ci.md) 中进一步展开。
-- **在架构评审与故障推演中前置核验「失租窗」**：每次评审带主从选主、定时调度或双写迁移的方案时，直接抛出「如果当前主节点在检查完租约后的下一微秒进入 30 秒 Full GC，存储层凭什么拒收它的迟到写入」这一必答题，对照本文决策树逐项确认发号器单调性与存储端校验点。关于数据库高可用与在线切换中的白板推演方法，可配合练习 [DRILL-03｜数据库高可用、在线迁移与冷备 RTO 五题推演](https://zyaochen.github.io/sre-review-drills/03-database-ha-online-migration/)；而在下一篇 [VER-03](./03-region-failover-split-brain.md) 中，我们将把单节点租约与僵尸写问题进一步放大到跨地域（Multi-Region）网络分区场景，用 TLC 验证当两个区域互相失联时，为什么缺乏外部仲裁任期必然触发双活脑裂。
+- **接口签名强制透传而非隐式上下文**：在存储客户端 SDK 与 RPC 协议（Protobuf / Thrift）中，将 `fencing_token` 设为必填字段（`required` 或服务端强校验 > 0），拒绝任何未携带或携带 0 令牌的写入请求进入受保护表。这样任何新增业务路径如果忘记传递令牌，会在单元测试与编译期直接报错，而不是退化成无保护盲写。
+- **把 `fencing_token` 单调约束写进数据库触发器或存储中间件断言**：不要把 `WHERE fencing_token <= :tok` 的约束仅仅寄托在每个研发人员自觉写对 SQL 上；在核心元数据表上可以通过数据库 `BEFORE UPDATE` 触发器或统一的存储访问拦截器强制断言 `NEW.fencing_token >= OLD.fencing_token`，一旦出现逆向写入直接抛出异常并打点告警，把 TLA+ 里的 `NoStaleWrite` 不变量直接编译成生产运行时的实时保护机制。
+- **在 CI 与混沌演练中固化「9 步反例回归用例」**：直接把第 3.2 节 TLC 发现的 9 步反例翻译成一个确定性集成测试或确定性仿真用例（在 `PrepareWrite` 后用测试钩子挂起 `c1` 的写协程、让 `c2` 完成续租落盘、再放行 `c1` 的旧写包并断言其必须收到明确拒绝且存储数据仍为 `c2` 的值）。这套「先让 TLC 找最短反例，再把反例固化为代码级回归测试与确定性仿真种子」的完整链路流水线，将在 [VER-16](./16-from-spec-to-dst-ci.md) 中进一步展开。
+- **在架构评审与故障推演中前置核验「租约过期窗」**：每次评审带主从选主、定时调度或双写迁移的方案时，直接抛出「如果当前主节点在检查完租约后的下一微秒进入 30 秒 Full GC，存储层凭什么拒收它的迟到写入」这一必答题，对照本文决策树逐项确认发号器单调性与存储端校验点。关于数据库高可用与在线切换中的白板推演方法，可配合练习 [DRILL-03｜数据库高可用、在线迁移与冷备 RTO 五题推演](https://zyaochen.github.io/sre-review-drills/03-database-ha-online-migration/)；而在下一篇 [VER-03](./03-region-failover-split-brain.md) 中，我们将把单节点租约与僵尸写问题进一步放大到跨地域（Multi-Region）网络分区场景，用 TLC 验证当两个区域互相失联时，为什么缺乏外部仲裁任期必然触发双活脑裂。
 
 ---
 

@@ -85,7 +85,7 @@
     {
       "from": "candidate",
       "to": "leader",
-      "label": "Buggy: PromoteLeader(n) 无门禁",
+      "label": "Buggy: PromoteLeader(n) 无校验机制",
       "tone": "red",
       "style": "dashed",
       "curve": -28

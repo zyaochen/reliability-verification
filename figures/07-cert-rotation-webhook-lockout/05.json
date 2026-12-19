@@ -1,7 +1,7 @@
 {
   "type": "matrix_diff",
   "title": "主流云原生证书与准入控制组件的双根信任窗与防自锁逃生机制对照矩阵",
-  "subtitle": "对照 CertRotationLock.tla 的双重护栏：谁负责合并 {oldCA, nextCA}，谁提供控制面逃生豁免",
+  "subtitle": "对照 CertRotationLock.tla 的双重保护机制：谁负责合并 {oldCA, nextCA}，谁提供控制面逃生豁免",
   "width": 1180,
   "name_col_title": "组件 / 架构",
   "name_col_width": 176,
@@ -11,7 +11,12 @@
     "控制面自锁逃生门（systemExempt）",
     "高频生产失守盲区"
   ],
-  "col_weights": [1.05, 1.0, 1.05, 1.05],
+  "col_weights": [
+    1.05,
+    1.0,
+    1.05,
+    1.05
+  ],
   "rows": [
     {
       "name": "K8s 原生 CA 轮换",

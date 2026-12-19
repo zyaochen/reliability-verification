@@ -1,6 +1,6 @@
 {
   "type": "state_machine",
-  "title": "单元化租户切流状态机：Epoch 围栏排空闭环 vs Buggy 捷径直开",
+  "title": "单元化租户切流状态机：Epoch 围栏排空完整链路 vs Buggy 捷径直开",
   "subtitle": "对应 labs/tla/CellRouting.tla：红色虚线直开目标单元引发 5 步双写；绿色三段式排空穷举 661 状态 0 违背",
   "width": 1100,
   "row_height": 172,
@@ -93,7 +93,7 @@
   "guards": [
     "ExclusiveTenantRouting：任意时刻 Cardinality({c in Cells : activeWrite[c][t]}) <= 1（绝不允许双单元同时存在在途写）",
     "数据面 Epoch 栅栏：EnableEpochDrain => routerEpoch[r][t] >= cellEpoch[c][t]（旧路由器携陈旧 epoch 写旧单元必被拒绝）",
-    "排空前置门禁：CompleteDrainAndOpen 仅在 ~activeWrite[old][t] 成立后才开启 cellAccepting[dst][t] = TRUE"
+    "排空前置校验机制：CompleteDrainAndOpen 仅在 ~activeWrite[old][t] 成立后才开启 cellAccepting[dst][t] = TRUE"
   ],
   "note": "TLC 实跑（MaxEpoch=3）：CellRoutingBuggy.cfg 生成 71 状态（36 唯一）在深度 5 违背 ExclusiveTenantRouting；CellRoutingFixed.cfg 穷举 661 状态（201 唯一，深度 11）0 违背。"
 }

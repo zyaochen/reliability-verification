@@ -1,17 +1,22 @@
 {
   "type": "matrix_diff",
   "title": "主流云与数据库跨区域容灾系统的仲裁、自隔离与防脑裂机制对照矩阵",
-  "subtitle": "对照 RegionFailover.tla 的三段式契约：独立 Witness 仲裁、旧主 SelfFence 与新主单调任期校验",
+  "subtitle": "对照 RegionFailover.tla 的三段式约定：独立 Witness 仲裁、旧主 SelfFence 与新主单调任期校验",
   "width": 1160,
   "name_col_title": "系统 / 方案",
   "name_col_width": 172,
   "columns": [
     "仲裁平面（Witness / Quorum）",
     "旧主隔离机制（SelfFence）",
-    "单调任期 / 代际护栏",
+    "单调任期 / 代际保护机制",
     "工程局限与典型失守风险"
   ],
-  "col_weights": [1.0, 1.0, 0.95, 1.05],
+  "col_weights": [
+    1.0,
+    1.0,
+    0.95,
+    1.05
+  ],
   "rows": [
     {
       "name": "Google Cloud Spanner",
@@ -82,7 +87,7 @@
         "无第三站点仲裁，备区仅凭跨区直连心跳超时判定主区死亡",
         "无强制 SelfFence 约束，主区对跨区断链无感知仍全量接写",
         "无全局单调任期交接，两侧均自认合法主区（regEpoch 停在 1）",
-        "跨洋光缆闪断数秒即可在 5 步内触发双主脑裂与数据分叉"
+        "跨区光链路闪断数秒即可在 5 步内触发双主脑裂与数据分叉"
       ]
     }
   ],

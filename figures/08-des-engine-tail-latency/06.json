@@ -7,7 +7,7 @@
     {
       "id": "q1",
       "kind": "question",
-      "label": "是否存在 ρ_burst ≥ 1 突发或反馈闭环？",
+      "label": "是否存在 ρ_burst ≥ 1 突发或反馈完整链路？",
       "detail": "如秒杀、重试、扩缩容滞后、有界队列丢弃",
       "tone": "blue"
     },
@@ -88,7 +88,7 @@
     {
       "from": "q3",
       "to": "anti_fifo",
-      "label": "混跑无护栏",
+      "label": "混跑无保护机制",
       "tone": "red"
     }
   ],

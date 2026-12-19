@@ -1,7 +1,7 @@
 {
   "type": "decision_tree",
   "title": "在线数据迁移防丢数与防回退架构决策树：何时用版本 CAS、何时改走 CDC",
-  "subtitle": "把 DualWriteMigration.tla 揭示的并发风险转化为可执行的技术选型与切读门禁路径",
+  "subtitle": "把 DualWriteMigration.tla 揭示的并发风险转化为可执行的技术选型与切读校验机制路径",
   "width": 1140,
   "nodes": [
     {
@@ -58,14 +58,54 @@
     }
   ],
   "edges": [
-    {"from": "q1", "to": "q2", "label": "支持 CDC 日志", "tone": "green"},
-    {"from": "q1", "to": "q3", "label": "无可用 CDC", "tone": "amber"},
-    {"from": "q2", "to": "c_cdc", "label": "可流式映射", "tone": "green"},
-    {"from": "q2", "to": "q3", "label": "强业务逻辑耦合", "tone": "blue"},
-    {"from": "q3", "to": "c_cas", "label": "支持版本 CAS", "tone": "blue"},
-    {"from": "q3", "to": "q4", "label": "无法改表/无 CAS", "tone": "purple"},
-    {"from": "q4", "to": "c_freeze", "label": "可接受分片短停", "tone": "purple"},
-    {"from": "q4", "to": "a_naive", "label": "拒绝停写且盲双写", "tone": "red"}
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "支持 CDC 日志",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q3",
+      "label": "无可用 CDC",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "c_cdc",
+      "label": "可流式映射",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "强业务逻辑耦合",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "c_cas",
+      "label": "支持版本 CAS",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "q4",
+      "label": "无法改表/无 CAS",
+      "tone": "purple"
+    },
+    {
+      "from": "q4",
+      "to": "c_freeze",
+      "label": "可接受分片短停",
+      "tone": "purple"
+    },
+    {
+      "from": "q4",
+      "to": "a_naive",
+      "label": "拒绝停写且盲双写",
+      "tone": "red"
+    }
   ],
-  "note": "无论选择 CDC 还是版本 CAS，切读前都必须满足类似 CutoverRead 的排空门禁与持续影子读校验，缺一不可。"
+  "note": "无论选择 CDC 还是版本 CAS，切读前都必须满足类似 CutoverRead 的排空校验机制与持续影子读校验，缺一不可。"
 }

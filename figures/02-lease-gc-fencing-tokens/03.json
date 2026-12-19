@@ -151,5 +151,5 @@
       "tone": "red"
     }
   ],
-  "note": "全部 9 个状态名与动作顺序逐字取自 tla_verified.json 中 LeaseFencing.tla + LeaseFencingBuggy.cfg 的真实 TLC 实跑输出。"
+  "note": "全部 9 个状态名与动作顺序取自 TLC 实跑 LeaseFencing.tla + LeaseFencingBuggy.cfg 的真实 TLC 实跑输出。"
 }
