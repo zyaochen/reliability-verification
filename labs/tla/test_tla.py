@@ -141,14 +141,14 @@ class TestTLCOutputParser(unittest.TestCase):
 
 
 class TestTLCSuiteRegistryAndLiveVerify(unittest.TestCase):
-    """Registry checks and full live TLC verification of all 18 configs."""
+    """Registry checks and full live TLC verification of all 20 configs."""
 
-    def test_registry_has_9_specs_and_18_configs_on_disk(self) -> None:
-        self.assertEqual(len(run_tlc.VERIFY_CASES), 18)
+    def test_registry_has_10_specs_and_20_configs_on_disk(self) -> None:
+        self.assertEqual(len(run_tlc.VERIFY_CASES), 20)
         specs = {c.spec for c in run_tlc.VERIFY_CASES}
         configs = {c.config for c in run_tlc.VERIFY_CASES}
-        self.assertEqual(len(specs), 9)
-        self.assertEqual(len(configs), 18)
+        self.assertEqual(len(specs), 10)
+        self.assertEqual(len(configs), 20)
 
         for spec in specs:
             self.assertTrue((TLA_DIR / spec).is_file(), f"Missing TLA+ spec: {spec}")
@@ -164,10 +164,10 @@ class TestTLCSuiteRegistryAndLiveVerify(unittest.TestCase):
         for cfg in configs:
             self.assertTrue((TLA_DIR / cfg).is_file(), f"Missing TLC config: {cfg}")
 
-    def test_live_verify_all_18_cases(self) -> None:
+    def test_live_verify_all_20_cases(self) -> None:
         all_ok, reports = run_tlc.verify_all(tla_dir=TLA_DIR)
         self.assertTrue(all_ok, f"Some TLC cases failed expectations: {reports}")
-        self.assertEqual(len(reports), 18)
+        self.assertEqual(len(reports), 20)
 
         for item in reports:
             res = item["result"]

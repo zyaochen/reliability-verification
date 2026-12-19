@@ -178,6 +178,20 @@ VERIFY_CASES: tuple[VerifyCase, ...] = (
         False,
         None,
     ),
+    VerifyCase(
+        "VER-18",
+        "AgentArbiter.tla",
+        "AgentArbiterBuggy.cfg",
+        True,
+        "NoUnsafeDestructiveAction",
+    ),
+    VerifyCase(
+        "VER-18",
+        "AgentArbiter.tla",
+        "AgentArbiterFixed.cfg",
+        False,
+        None,
+    ),
 )
 
 
@@ -702,7 +716,7 @@ def verify_all(
     tla_dir: Path = TLA_DIR,
     max_workers: int | None = None,
 ) -> tuple[bool, list[dict[str, Any]]]:
-    """Run all 18 verification cases and check each against its expected outcome."""
+    """Run all 20 verification cases and check each against its expected outcome."""
     java = find_java()
     jar, _sha = ensure_tla2tools_jar()
     pool_size = max_workers or min(4, os.cpu_count() or 1)
@@ -774,7 +788,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--verify",
         action="store_true",
-        help="Run all 18 verification configurations and check expected outcomes.",
+        help="Run all 20 verification configurations and check expected outcomes.",
     )
     parser.add_argument(
         "--spec",
@@ -826,7 +840,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if res.passed else 1
 
     print(
-        "Pass --verify to run all 18 configs, or --spec <Foo.tla> --config <Foo.cfg>.",
+        "Pass --verify to run all 20 configs, or --spec <Foo.tla> --config <Foo.cfg>.",
         file=sys.stderr,
     )
     return 2

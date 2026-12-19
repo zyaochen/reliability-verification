@@ -57,12 +57,13 @@ class TestSimulators(unittest.TestCase):
             "ai_training_ettr",
             "ai_inference_pd",
             "mini_chaos_dst",
+            "agent_arbiter",
         }
     )
 
-    def test_registry_has_all_ten_simulators(self) -> None:
+    def test_registry_has_all_eleven_simulators(self) -> None:
         self.assertEqual(set(sim.SIMULATORS), self.EXPECTED)
-        self.assertEqual(len(sim.SIMULATORS), 10)
+        self.assertEqual(len(sim.SIMULATORS), 11)
 
     def test_verify_all_cli_passes_and_is_deterministic(self) -> None:
         buf1 = StringIO()
@@ -71,8 +72,8 @@ class TestSimulators(unittest.TestCase):
         self.assertEqual(rc1, 0)
         data1 = json.loads(buf1.getvalue())
         self.assertTrue(data1["all_passed"])
-        self.assertEqual(data1["passed_count"], 10)
-        self.assertEqual(data1["total"], 10)
+        self.assertEqual(data1["passed_count"], 11)
+        self.assertEqual(data1["total"], 11)
 
         buf2 = StringIO()
         with patch("sys.stdout", buf2):
@@ -80,7 +81,7 @@ class TestSimulators(unittest.TestCase):
         self.assertEqual(rc2, 0)
         self.assertEqual(buf1.getvalue(), buf2.getvalue())
 
-    def test_all_ten_export_plot_render_clean_zero_lint(self) -> None:
+    def test_all_eleven_export_plot_render_clean_zero_lint(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             td_path = Path(td)
             for name in sorted(sim.SIMULATORS):

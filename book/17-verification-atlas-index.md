@@ -1,12 +1,12 @@
-# VER-17｜索引｜9 套 TLA+ 验证清单、10 个 DES 相变阈值速查与方法选型树
+# VER-17｜索引｜10 套 TLA+ 验证清单、11 个 DES 相变阈值速查与方法选型树
 
-> 架构评审会里最昂贵的幻觉，是把「白板上看起来没问题」当成「并发交错与过载相变下真的不会坏」。全书前十六篇把分布式的安全证明与排队动力学拆进两条零商业依赖的机器验证轴：9 套双配置 TLA+ 状态机（18 个 `.cfg`）用广度优先搜索在 5–9 步内把脑裂、僵尸写、异常配置扩散、证书自锁与热修旁路抓出确定性反例，再以 11,359 个生成状态的穷举证明修复边界；10 个纯 Python 标准库离散事件仿真器（`tools/sim.py`）用确定性优先队列与 MT19937 伪随机数复现重尾排空、重试滞回锁死、连接池僵尸、缓存惊群、HPA 锯齿振荡、洗牌分片爆炸半径以及万卡训推抢占的精确相变拐点。本总索引将全部实跑数据、判据公式、四层验证方法选型决策树，以及四卷 SRE 编外体系与十二卷 SRE 正传的 16 卷全景互链压缩为一份可随时反查的工程总手册。
+> 架构评审会里最昂贵的幻觉，是把「白板上看起来没问题」当成「并发交错与过载相变下真的不会坏」。全书十七篇正文（`VER-01`–`VER-16` 与 `VER-18`）把分布式的安全证明与排队动力学拆进两条零商业依赖的机器验证轴：10 套双配置 TLA+ 状态机（20 个 `.cfg`）用广度优先搜索在 5–9 步内把脑裂、僵尸写、异常配置扩散、证书自锁、热修旁路与拜占庭多 Agent 多数票误杀抓出确定性反例，再以 26,529 个生成状态的穷举证明修复边界；11 个纯 Python 标准库离散事件仿真器（`tools/sim.py`）用确定性优先队列与 MT19937 伪随机数复现重尾排空、重试滞回锁死、连接池僵尸、缓存惊群、HPA 锯齿振荡、洗牌分片爆炸半径、万卡训推抢占以及多 Agent 防欺骗仲裁的精确相变拐点。本总索引将全部实跑数据、判据公式、四层验证方法选型决策树，以及编外体系与十二卷 SRE 正传的全景互链压缩为一份可随时反查的工程总手册。
 
 ## 核心结论
 
-- **全书以 9 套 TLA+ 规约（18 个配置）与 10 个纯标准库 DES 仿真完成双轴机器实证**：前十六篇正文合计 528,916 字符（不含空白 466,159 字）、96 张手绘矢量图、293 条次权威文献引用与 174 条跨书链接（覆盖 12 本 SRE 正传 68 个唯一章节与 3 本编外姊妹书 31 个唯一章节）；加上本索引卷（6 张全景图与 19 条核心文献），全书 17 篇共计 102 张原生 SVG，所有 TLA+ 反例、穷举状态数、DES 相变指标与 SVG 均可通过仓库内置 CLI 在本机一键复现。
-- **状态机缺陷在广度优先 5–9 步内即暴露，修复后全部在数秒内完成全空间证明**：运行 `python3 labs/tla/run_tlc.py --verify`（基于 `tla2tools.jar v1.8.0`[[1]](https://lamport.azurewebsites.net/tla/book.html)[[2]](https://lamport.azurewebsites.net/tla/tools.html)），9 套 Buggy 配置合计仅生成 568 个状态（唯一状态 383 个）即 100% 违背各自安全不变量（退出码 12），最短反例长度全部落在 5 步至 9 步之间；开启对应架构防线后，9 套 Fixed 配置合计穷举 11,359 个生成状态（唯一状态 3,359 个，最大深度 25），全程零违背通过（退出码 0）。
-- **纯标准库 DES 仿真把「直觉定性争论」转化为 10 组可断言的相变阈值**：运行 `python3 tools/sim.py --verify-all`（默认 `--seed 42`），10 个仿真器 10/10 断言全绿，量化揭露了无界重试令恢复后 Goodput 跌至 0.0%、无 Deadline 传播令僵尸请求占比高达 100.0%、同步 TTL 惊群将 DB 推至 81 req/s（`P999 = 844.92 ms`）、激进 HPA 在 75 秒总滞后下折返 4 次产生 123 pods 变更、固定分片令异常配置邻租户 `P99` 飙至 6950.58 ms，以及 PD 共置令长 Prompt 突发期 `TPOT P99` 劣化至 508.38 ms/token 等真实动力学悬崖。
+- **全书以 10 套 TLA+ 规约（20 个配置）与 11 个纯标准库 DES 仿真完成双轴机器实证**：十七篇正文合计约 55.4 万字符、102 张手绘矢量图与 311 条次权威文献引用；加上本索引卷（6 张全景图与 19 条核心文献），全书 18 篇共计 108 张原生 SVG，所有 TLA+ 反例、穷举状态数、DES 相变指标与 SVG 均可通过仓库内置 CLI 在本机一键复现。
+- **状态机缺陷在广度优先 5–9 步内即暴露，修复后全部在数秒内完成全空间证明**：运行 `python3 labs/tla/run_tlc.py --verify`（基于 `tla2tools.jar v1.8.0`[[1]](https://lamport.azurewebsites.net/tla/book.html)[[2]](https://lamport.azurewebsites.net/tla/tools.html)），10 套 Buggy 配置合计仅生成 1,065 个状态（唯一状态 595 个）即 100% 违背各自安全不变量（退出码 12），最短反例长度全部落在 5 步至 9 步之间；开启对应架构防线后，10 套 Fixed 配置合计穷举 26,529 个生成状态（唯一状态 5,979 个，最大深度 25），全程零违背通过（退出码 0）。
+- **纯标准库 DES 仿真把「直觉定性争论」转化为 11 组可断言的相变阈值**：运行 `python3 tools/sim.py --verify-all`（默认 `--seed 42`），11 个仿真器 11/11 断言全绿，量化揭露了无界重试令恢复后 Goodput 跌至 0.0%、无 Deadline 传播令僵尸请求占比高达 100.0%、同步 TTL 惊群将 DB 推至 81 req/s（`P999 = 844.92 ms`）、激进 HPA 在 75 秒总滞后下折返 4 次产生 123 pods 变更、固定分片令异常配置邻租户 `P99` 飙至 6950.58 ms、PD 共置令长 Prompt 突发期 `TPOT P99` 劣化至 508.38 ms/token，以及高共模（$`\beta = 0.35`$）下同质 3-Agent 多数投票误杀率飙升至 57.4% 等真实动力学悬崖。
 - **单测、TLA+、DES 与确定性故障仿真（DST）各守不可替代的抽象层，工具错配是最大的成本黑洞**：单测与属性测试（PBT）[[16]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)[[17]](https://joss.theoj.org/papers/10.21105/joss.01891)负责单机确定性逻辑与编解码边界；TLA+ 用 1–3 天百行规约斩断并发协议的安全硬伤[[3]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)[[4]](https://pron.github.io/posts/tlaplus_part1)；纯 stdlib DES 用 1–2 天锁定排队拥塞与反馈控制的相变参数；只有高频迭代的核心存储、共识或调度基础设施才值得投入数周构建 FoundationDB / TigerBeetle 风格的单进程 DST[[13]](https://www.foundationdb.org/files/fdb-paper.pdf)[[14]](https://docs.tigerbeetle.com/concepts/safety/)，并配合 Trace 校验[[15]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)与三锁 CI 校验堵死规约漂移。
 - **本卷为四卷 SRE 编外体系的收官卷，与十二卷 SRE 正传构成 16 卷立体互链完整链路**：遇到协议起源查《分布式算法演进录》，遇到真实跨层雪崩查《世界级生产事故解剖录》，准备架构评审与白板定量推演查《SRE 架构评审与故障推演》，需要机器级反例证明与相变仿真用本卷，最终回到十二卷 SRE 正传落地告警、参数与值班 Runbook。
 
@@ -14,27 +14,27 @@
 
 | 资产维度 | 实测规模与精确口径 | 一键验证与复现命令 |
 |---|---|---|
-| 篇目结构 | 总览 `VER-00` + 三阶段正文 16 篇（`VER-01`–`VER-16`）+ 总索引 `VER-17` | `python3 tools/check_book.py --all` |
-| 正文体量（`VER-01`–`VER-16`） | 16 篇合计 528,916 字符（不含空白 466,159 字），篇均约 3.31 万字符 | 校验机制阈值 `[20,000, 44,000]` 字符 |
-| TLA+ 形式化状态机 | 9 份 `.tla` 规约（合计 1,435 行）× 18 份 `.cfg`（9 Buggy + 9 Fixed） | `python3 labs/tla/run_tlc.py --verify` |
-| TLC 状态空间实跑汇总 | Buggy 合计 568 生成 / 383 唯一（5–9 步全违背）；Fixed 合计 11,359 生成 / 3,359 唯一（0 违背） | 基于 `tla2tools.jar v1.8.0`（SHA-256 校验） |
-| 离散事件仿真内核与子命令 | `tools/sim.py`（2,368 行纯 Python 3 标准库），注册 10 个仿真器 | `python3 tools/sim.py --verify-all` |
-| 确定性手绘矢量配图 | 全书 17 篇 × 6 张 = 102 张纯标准库 Excalidraw 风格原生 SVG | `python3 tools/sketch_svg.py --check` |
-| 权威文献引用 | 正文 16 篇合计 293 条次引用 + 本索引 19 条核心文献，全部 1:1 严格对账 | `check_book.py` 自动核验 `[[n]](url)` |
-| 跨书立体互链（`VER-01`–`VER-16`） | 174 条跨书链接，覆盖 12 本正传（68 唯一章）+ 3 本编外书（31 唯一章）= 99 唯一章 | `check_book.py` 自动校验 `VER` 跨书链接 |
+| 篇目结构 | 总览 `VER-00` + 三阶段正文 17 篇（`VER-01`–`VER-16`、`VER-18`）+ 总索引 `VER-17` | `python3 tools/check_book.py --all` |
+| 正文体量（17 篇正文） | 17 篇正文合计约 55.4 万字符，篇均约 3.26 万字符 | 校验机制阈值 `[20,000, 44,000]` 字符 |
+| TLA+ 形式化状态机 | 10 份 `.tla` 规约（合计 1,682 行）× 20 份 `.cfg`（10 Buggy + 10 Fixed） | `python3 labs/tla/run_tlc.py --verify` |
+| TLC 状态空间实跑汇总 | Buggy 合计 1,065 生成 / 595 唯一（5–9 步全违背）；Fixed 合计 26,529 生成 / 5,979 唯一（0 违背） | 基于 `tla2tools.jar v1.8.0`（SHA-256 校验） |
+| 离散事件仿真内核与子命令 | `tools/sim.py`（纯 Python 3 标准库），注册 11 个仿真器 | `python3 tools/sim.py --verify-all` |
+| 确定性手绘矢量配图 | 全书 18 篇 × 6 张 = 108 张纯标准库 Excalidraw 风格原生 SVG | `python3 tools/sketch_svg.py --check` |
+| 权威文献引用 | 正文 17 篇合计 311 条次引用 + 本索引 19 条核心文献（共 330 条次），全部 1:1 严格对账 | `check_book.py` 自动核验 `[[n]](url)` |
+| 跨书立体互链 | 覆盖 12 本正传与编外姊妹书的精确回链 | `check_book.py` 自动校验 `VER` 跨书链接 |
 
 ![全书双轴三阶段全景：9 套 TLA+ 规约与 10 个 DES 仿真如何拼成机器验证完整链路](assets/17-verification-atlas-index/fig-01.svg)
 
 ---
 
-## 第 1 章 · 9 套 TLA+ 双配置（18 个 `.cfg`）机器实跑验证清单
+## 第 1 章 · 10 套 TLA+ 双配置（20 个 `.cfg`）机器实跑验证清单
 
-形式化方法在工程团队中落地失败的首要原因，是把 TLA+ 写成「只给数学家看、只有理想通过路径」的静态论文附录。全书从 [VER-01](./01-why-formal-and-tlc-workflow.md) 确立了一套贯穿全部 9 套规约的工程纪律——双配置对照检验（Dual-Config Checking）：同一份 `.tla` 状态机通过一个显式布尔常量开关（例如 `UseQuorumEpoch`、`EnableFencing`、`EnableCanaryGate`）派生出两份模型配置文件：
+形式化方法在工程团队中落地失败的首要原因，是把 TLA+ 写成「只给数学家看、只有理想通过路径」的静态论文附录。全书从 [VER-01](./01-why-formal-and-tlc-workflow.md) 确立了一套贯穿全部 10 套规约的工程纪律——双配置对照检验（Dual-Config Checking）：同一份 `.tla` 状态机通过一个显式布尔常量开关（例如 `UseQuorumEpoch`、`EnableFencing`、`EnableCanaryGate`、`UseSignedProbeGate`）派生出两份模型配置文件：
 
 - **Buggy 配置（开关置 `FALSE`）**：必须被 TLC 广度优先搜索（BFS）稳定击穿，返回退出码 12，并打印出确定性的最短违背路径（Counterexample Trace）。如果一份 Buggy 配置竟然跑出 PASS，说明规约本身建模过松、故障动作未被启用，或者不变量写得太弱以至于沦为同义反复（Vacuous Truth）。
-- **Fixed 配置（开关置 `TRUE`）**：在完全相同的状态空间边界（如 `MaxEpoch`、`MaxToken`、`MaxVer`、`MaxCrashes`）下，TLC 必须穷举遍历每一条可达路径并返回退出码 0，以机器证明开启防线后目标安全不变量（Safety Invariant）与类型不变量（`TypeOK`）全程零违背。
+- **Fixed 配置（开关置 `TRUE`）**：在完全相同的状态空间边界（如 `MaxEpoch`、`MaxToken`、`MaxVer`、`MaxCrashes`、`MaxByzantine`）下，TLC 必须穷举遍历每一条可达路径并返回退出码 0，以机器证明开启防线后目标安全不变量（Safety Invariant）与类型不变量（`TypeOK`）全程零违背。
 
-### 1.1 9 套 TLA+ 双配置机器实跑全景总表
+### 1.1 10 套 TLA+ 双配置机器实跑全景总表
 
 下表全部数据严格采自本仓 `labs/tla/run_tlc.py --verify` 调用官方 `tla2tools.jar v1.8.0` 的实跑输出，未做任何人工估算或四舍五入：
 
@@ -49,15 +49,16 @@
 | [VER-07](./07-cert-rotation-webhook-lockout.md) | `CertRotationLock.tla`（174 行） | `EnableDualRootEscape` (`MaxCA = 3`) | `NoClusterLockout` | 6 / 5 / 5（5 步） | 479 / 146 / 24 | 单步替换 CA 根证书与 Webhook 环路自锁 |
 | [VER-14](./14-cell-failover-shuffle-sharding.md) | `CellRouting.tla`（134 行） | `EnableEpochDrain` (`MaxEpoch = 3`) | `ExclusiveTenantRouting` | 71 / 36 / 5（5 步） | 661 / 201 / 11 | 路由异步收敛窗内的跨 Cell 同租户双写 |
 | [VER-16](./16-from-spec-to-dst-ci.md) | `CIWorkflow.tla`（139 行） | `EnforceSpecAndDSTGate` (`MaxVer = 4`) | `NoUnverifiedRelease` | 54 / 41 / 5（5 步） | 779 / 316 / 23 | 紧急热修旁路绕过规约、TLC 与 DST 上线 |
-| 合计（9 套 / 18 配置） | 9 份 `.tla`（1,435 行） | 9 个防线布尔开关 | 9 条 Safety 不变量 | 568 / 383 / 深度 5–9 | 11,359 / 3,359 / 深度 11–25 | 全套 18 配置机器断言 100% 匹配预期 |
+| [VER-18](./18-byzantine-agent-arbitration-tla.md) | `AgentArbiter.tla`（247 行） | `UseSignedProbeGate` (`MaxEpoch = 2, MaxByzantine = 1`) | `NoUnsafeDestructiveAction` | 497 / 212 / 5（5 步） | 15,170 / 2,620 / 12 | 拜占庭注入与噪声节点凑齐 2/3 多数票误执行高危操作 |
+| 合计（10 套 / 20 配置） | 10 份 `.tla`（1,682 行） | 10 个防线布尔开关 | 10 条核心 Safety 不变量 | 1,065 / 595 / 深度 5–9 | 26,529 / 5,979 / 深度 11–25 | 全套 20 配置机器断言 100% 匹配预期 |
 
 ![9 套 TLA+ 双配置（18 .cfg）机器实跑总表：Buggy 反例深度 vs Fixed 穷举规模](assets/17-verification-atlas-index/fig-02.svg)
 
-观察上表可见一条共同规律：全部 9 套 Buggy 配置均表现出「极浅即崩」——7 套在第 5 步（4 次状态转移）即击穿安全不变量，`SagaCompensation.tla` 在第 7 步击穿，`LeaseFencing.tla` 在第 9 步击穿。只要把真实故障动作如实写进状态机，并发灾难并不需要小概率巧合，它在协议拓扑上往往距离初始态只有 4 到 8 步之遥。
+观察上表可见一条共同规律：全部 10 套 Buggy 配置均表现出「极浅即崩」——8 套在第 5 步（4 次状态转移）即击穿安全不变量，`SagaCompensation.tla` 在第 7 步击穿，`LeaseFencing.tla` 在第 9 步击穿。只要把真实故障动作如实写进状态机，并发灾难并不需要小概率巧合，它在协议拓扑上往往距离初始态只有 4 到 8 步之遥。
 
 ![9 套 TLA+ 规约状态空间规模全景：Buggy 反例拦截 vs Fixed 穷举生成状态数](assets/17-verification-atlas-index/fig-03.svg)
 
-### 1.2 9 套规约最短反例动作链与不变量精确定义速查
+### 1.2 10 套规约最短反例动作链与不变量精确定义速查
 
 为了方便读者在架构评审或事故复盘时直接比对自己的系统状态机，下表逐一列出每套规约的安全不变量数学表达式、Buggy 最短反例动作序列以及 Fixed 闭合防线的核心机制：
 
@@ -72,6 +73,7 @@
 | `CertRotationLock` | $`\text{ClientsCanAuth} \land \text{CanSelfHeal}`$ | `Init` → `StartRotation` → `GenerateNewCA` → `StageTrustBundle` → `ActivateTrustBundle` | 轮换全程保持新旧双根证书并存信任窗，且对 `cert_mgr` 与关键系统命名空间保留带外免检逃生门 |
 | `CellRouting` | $`\forall t \in \text{Tenants} : \text{Cardinality}(\{c \in \text{Cells} : \text{activeWrite}[c][t]\}) \le 1`$ | `Init` → `StartMigration("t1","cell2")` → `SyncRouter("r1","t1")` → `BeginWrite("r1","t1")` → `BeginWrite("r2","t1")` | 迁移引入 `Fencing → Draining → Steady` 三阶段与路由 `Epoch` 校验，旧 Cell 排空在途写后新 Cell 才解冻写权限 |
 | `CIWorkflow` | $`\text{prodVer} \in \text{verifiedReleases}`$ | `Init` → `EditProtocolCode` → `ApprovePR` → `HotfixBypassMerge` → `DeployToProd` | 禁用无校验机制热修旁路，强制同时满足 `codeAligned`、`tlcPassedVer = specVer` 与 `dstPassedVer = codeVer` 方可合入部署 |
+| `AgentArbiter` | `(actionClass = "DESTRUCTIVE_REMEDY") => (remedyTarget = "H_real")` | `Init` → `CompromiseAgent("a1")` → `ByzantineSubmit("a1","H_fake")` → `HonestNoisySubmit("a2")` → `ExecuteDestructive("H_fake")` | 强制 2/3 多数票叠加独立签名只读探针、当前 `epoch` 防重放与洁净室核验；分歧或超时回退 `SAFE_CONTAINMENT` |
 
 其中 `LeaseFencing.tla`（9 步）与 `CertRotationLock.tla`（5 步）最具对照意义：前者需 `c1` 持租准备写、遭遇超长 GC 冻结、`c2` 抢租落盘、随后 `c1` 苏醒覆写，手工单测几乎无法拼全，TLC 在 1.03 秒内搜索 218 个状态即精确打印；后者关闭双根逃生开关后仅生成 6 个状态（唯一状态 5 个）就在第 5 步陷入全集群鉴权失明与自愈锁死，直观揭示了单步覆盖信任根加控制面自依赖毫无缓冲余地。
 
@@ -80,7 +82,7 @@
 仓库内置的 `labs/tla/run_tlc.py` 仅使用 Python 3 标准库，会自动定位本机 OpenJDK、按 SHA-256 校验并缓存 `tla2tools-v1.8.0.jar`，并在独立临时 `metadir` 中确定性调用 TLC，避免残留状态目录污染工作区：
 
 ```bash
-# 1. 一键回归校验全部 9 套 TLA+ 规约（18 个 .cfg，支持 CI 直接作门禁）
+# 1. 一键回归校验全部 10 套 TLA+ 规约（20 个 .cfg，支持 CI 直接作门禁）
 python3 labs/tla/run_tlc.py --verify
 
 # 2. 输出结构化 JSON 报告（含全部生成状态数、唯一状态数、深度与反例步骤）
@@ -95,15 +97,15 @@ python3 labs/tla/run_tlc.py --spec LeaseFencing.tla --config LeaseFencingFixed.c
 
 ---
 
-## 第 2 章 · 10 个纯标准库 DES 仿真相变阈值速查总表
+## 第 2 章 · 11 个纯标准库 DES 仿真相变阈值速查总表
 
 TLA+ 能给出斩钉截铁的布尔安全证明，但它刻意抽离了物理时间分布、排队队列长度、CPU 利用率曲线与反馈控制环路中的纯时延。然而在生产事故中，大量系统在协议逻辑上完全没有脑裂，也没有丢失任何一条持久化记录，却在一次 20 秒的微突发、缓存集中过期或下游慢查询抖动后，被重试放大、队列积压与自动扩缩振荡永久锁死在瘫痪态——这正是 Nathan Bronson 等人在 HotOS 2021 提出的亚稳态故障（Metastable Failure）[[6]](https://www.sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)。
 
-全书从 [VER-08](./08-des-engine-tail-latency.md) 起引入零第三方依赖的离散事件仿真引擎 `DESEngine`（封装在 `tools/sim.py` 中，全文 2,368 行纯 Python 3 标准库），以 `heapq` 最小堆推进虚拟时钟，用独立实例化且跨 Python 版本一致的 MT19937 伪随机数生成器确保相同 `--seed` 下比特级确定性复现。
+全书从 [VER-08](./08-des-engine-tail-latency.md) 起引入零第三方依赖的离散事件仿真引擎 `DESEngine`（封装在 `tools/sim.py` 中，纯 Python 3 标准库实现），以 `heapq` 最小堆推进虚拟时钟，用独立实例化且跨 Python 版本一致的 MT19937 伪随机数生成器确保相同 `--seed` 下比特级确定性复现。
 
-### 2.1 10 个 DES 仿真器实跑指标与相变拐点全景速查表
+### 2.1 11 个 DES 仿真器实跑指标与相变拐点全景速查表
 
-下表全部指标与断言严格采自 `python3 tools/sim.py --verify-all --seed 42` 的机器实跑结果（10/10 断言全部通过）：
+下表全部指标与断言严格采自 `python3 tools/sim.py --verify-all --seed 42` 的机器实跑结果（11/11 断言全部通过）：
 
 | 篇号 | 子命令 | 核心场景与关键输入参数 | Buggy / 基线退化实测（`seed = 42`） | Fixed / 治理收敛实测（`seed = 42`） | 决定生死的相变阈值与核心公式 |
 |---|---|---|---|---|---|
@@ -117,18 +119,19 @@ TLA+ 能给出斩钉截铁的布尔安全证明，但它刻意抽离了物理时
 | [VER-15](./15-ai-cluster-ettr-inference-des.md) | `ai_training_ettr` | 10,000 GPU，集群 `MTBF = 4.0 h`，连续运行 720 h（30 天） | 同步 Checkpoint + 冷备最优 ETTR 仅 70.85%（$`\tau = 45\text{ m}`$），过密 10 m 跌至 54.53%，过疏 240 m 跌至 48.35% | 异步 Checkpoint + 2% 热备池最优 ETTR 跃升至 89.22%（$`\tau = 20\text{ m}`$），净增 +18.37 pp | Young/Daly 最优检查点周期近似 $`\tau^* \approx \sqrt{2 \cdot \delta \cdot M}`$；异步持久化压缩有效落盘开销 $`\delta`$ 并左移最优点 |
 | [VER-15](./15-ai-cluster-ettr-inference-des.md) | `ai_inference_pd` | 8 GPU，到达 12.0 rps，长 Prompt 占比突增至 45% | 8 卡 PD 共置时 Decode TPOT P99 飙至 508.38 ms/token（P50 39.2 ms，TTFT P95 482.99 ms） | PD 分离部署将 Decode TPOT P99 稳定在 25.21 ms/token（远低于 50 ms SLO），TTFT P95 同步降至 424.36 ms | 长 Prefill 算力密集型块会抢占共享 GPU 阻塞内存带宽受限的 Decode 步进；分离部署解除跨阶段队头干扰[[12]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin) |
 | [VER-16](./16-from-spec-to-dst-ci.md) | `mini_chaos_dst` | 200 确定性种子（`seeds = 42..241`），虚拟时钟注入 GC 停顿与乱序延迟 | Buggy 无栅栏存储捕获 135/200 违背种子（命中率 67.5%），首例 `seed = 42` 在 t = 3.38 s 覆写且哈希 `30f258769bc08de4` 完全复现 | Fixed 单调 Fencing Token 存储 200/200 零违背（0 违背种子），单种子重放字节级 100% 一致 | 给定单种子检出率 $`p`$，探索 $`N`$ 个独立种子至少捕获 1 例缺陷的概率为 $`1 - (1 - p)^N`$，所需 99% 置信预算 $`N_{99} = \lceil \ln 0.01 / \ln(1 - p) \rceil`$ |
+| [VER-18](./18-byzantine-agent-arbitration-tla.md) | `agent_arbiter` | 3-Agent 仲裁，$`q \in [0\%, 40\%]`$ × $`\beta \in \{0.05, 0.35\}`$，每档 500 起（6.0 s 硬超时） | 同质多数投票在高共模 $`\beta = 0.35`$ 下误杀率由 27.8% 飙升至 57.4%（$`\beta = 0.05`$ 由 6.0% 升至 45.6%），P99 达 8.99 s | 签名判别探针 + Simplex 安全遏制全程 0.0% 误杀，拦截 5,411 次无签名伪造，P99 决策延迟封顶 6.50 s | 共模混合误杀概率 $`P_{\text{unsafe}} = (1-\beta)(3r_0^2 - 2r_0^3) + \beta(3r_{\text{cm}}^2 - 2r_{\text{cm}}^3)`$；签名探针 + 6.0 s 超时回退封死误杀与尾延迟 |
 
 ![10 个纯标准库 DES 仿真相变阈值与治理收益速查总表（seed=42）](assets/17-verification-atlas-index/fig-04.svg)
 
 ### 2.2 一键验证、JSON 采集与绘图数据导出命令
 
-`tools/sim.py` 的全部 10 个子命令共享同一套 CLI 协议，支持直接跑单场景、输出机器可读 JSON、一键跑完 10 组断言以及导出与 `tools/sketch_svg.py` 兼容的 `series_plot` 曲线 spec：
+`tools/sim.py` 的全部 11 个子命令共享同一套 CLI 协议，支持直接跑单场景、输出机器可读 JSON、一键跑完 11 组断言以及导出与 `tools/sketch_svg.py` 兼容的 `series_plot` 曲线 spec：
 
 ```bash
-# 1. 一键运行全部 10 个 DES 仿真并校验全部内置相变断言（退出码 0 代表 10/10 PASS）
+# 1. 一键运行全部 11 个 DES 仿真并校验全部内置相变断言（退出码 0 代表 11/11 PASS）
 python3 tools/sim.py --verify-all
 
-# 2. 以机器可读 JSON 导出 10 个仿真的完整实跑指标（可换 --seed 验证跨种子稳健性）
+# 2. 以机器可读 JSON 导出 11 个仿真的完整实跑指标（可换 --seed 验证跨种子稳健性）
 python3 tools/sim.py --verify-all --seed 42 --json
 
 # 3. 单独运行某一动力学场景（以重试亚稳态与确定性故障仿真为例）
@@ -202,7 +205,7 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 | [《分布式算法演进录》](https://zyaochen.github.io/distributed-algorithms/)（24 篇） | 1978–2026 共识、时钟、事务与亚稳态的协议起源与工业源码分叉 | 覆盖 11 个唯一章节 | [DIST-06｜Raft 设计](https://zyaochen.github.io/distributed-algorithms/06-raft-design/) ↔ `SimpleFailover.tla`；[DIST-14｜锁与租约](https://zyaochen.github.io/distributed-algorithms/14-locks-leases-fencing/) ↔ `LeaseFencing.tla`；[DIST-18｜TLA+ 与 DST](https://zyaochen.github.io/distributed-algorithms/18-verification-testing/) ↔ `CIWorkflow.tla` + `mini_chaos_dst`；[DIST-23｜亚稳态控制](https://zyaochen.github.io/distributed-algorithms/23-metastable-overload-control/) ↔ `retry_storm` |
 | [《世界级生产事故解剖录》](https://zyaochen.github.io/outage-anatomy/)（23 篇） | 2012–2025 共 22 起公开生产事故的逐分钟全栈时间线与跨层级联解剖 | 覆盖 13 个唯一章节 | [PM-11｜GitHub 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/) ↔ `RegionFailover.tla`；[PM-09｜AWS DNS 竞态](https://zyaochen.github.io/outage-anatomy/09-aws-useast1-2025-dynamodb-dns/) ↔ `LeaseFencing.tla`；[PM-05｜特征翻倍](https://zyaochen.github.io/outage-anatomy/05-cloudflare-2025-bot-feature/) ↔ `ConfigRollout.tla`；[PM-13｜Slack 亚稳态](https://zyaochen.github.io/outage-anatomy/13-slack-2021-tgw-metastable/) ↔ `retry_storm`；[PM-18｜CrowdStrike](https://zyaochen.github.io/outage-anatomy/18-crowdstrike-2024-kernel-bsod/) ↔ `CIWorkflow.tla` |
 | [《SRE 架构评审与故障推演》](https://zyaochen.github.io/sre-review-drills/)（11 篇 50 题） | 覆盖 12 层基础设施的开放评审推演、快速量级估算与三档考官标尺 | 覆盖 7 个唯一章节 | [DRILL-01｜多活单元化](https://zyaochen.github.io/sre-review-drills/01-multi-region-cell-failover/) ↔ `cell_failover`；[DRILL-03｜在线迁移](https://zyaochen.github.io/sre-review-drills/03-database-ha-online-migration/) ↔ `DualWriteMigration.tla`；[DRILL-05｜控制回路](https://zyaochen.github.io/sre-review-drills/05-metastable-control-loops/) ↔ `retry_storm` + `hpa_oscillation`；[DRILL-08｜证书自锁](https://zyaochen.github.io/sre-review-drills/08-security-lockout-obs-blind/) ↔ `CertRotationLock.tla`；[DRILL-10｜万卡 AI](https://zyaochen.github.io/sre-review-drills/10-ai-training-inference-agents/) ↔ `ai_training_ettr` |
-| 《可靠性形式化验证与故障仿真》（本卷，17 篇） | 9 套双配置 TLA+ 状态机 + 10 个纯标准库 DES 仿真，把可靠性推进到机器可证明 | 编外收官卷（向下覆盖 12 正传 68 章） | 承接前三卷协议不变量、真实事故与评审假说，产出可一键复现的反例与相变阈值，回填正传工程落点 |
+| 《可靠性形式化验证与故障仿真》（本卷，18 篇） | 10 套双配置 TLA+ 状态机 + 11 个纯标准库 DES 仿真，把可靠性推进到机器可证明 | 编外收官卷（向下覆盖 12 正传与多 Agent 仲裁） | 承接前三卷协议不变量、真实事故与评审假说，产出可一键复现的反例与相变阈值，回填正传工程落点 |
 
 ### 4.2 十二卷 SRE 正传 × 本卷验证载体精确反查总表
 
@@ -240,6 +243,7 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 | 多租户单元化既要防跨区切流双写又要量化洗牌分片爆炸半径 | `run_tlc.py --spec CellRouting.tla` + `python3 tools/sim.py cell_failover --json` | [VER-14](./14-cell-failover-shuffle-sharding.md) | `DRILL-01` · `SRE-12` |
 | 万卡训练评估异步 Checkpoint 收益，或大模型推理评估 PD 分离 | `python3 tools/sim.py ai_training_ettr --json` 与 `python3 tools/sim.py ai_inference_pd --json` | [VER-15](./15-ai-cluster-ettr-inference-des.md) | `AI-07` · `AI-10` · `FAC-18` |
 | 担心形式化规约上线后漂移失效，需落地 DST 缺陷排查与三锁 CI | `run_tlc.py --spec CIWorkflow.tla` + `python3 tools/sim.py mini_chaos_dst --json` | [VER-16](./16-from-spec-to-dst-ci.md) | `DIST-18` · `PLT-05` |
+| 多 Agent 自动值班仲裁面临间接提示注入、共模幻觉与无签名探针误杀 | `run_tlc.py --spec AgentArbiter.tla` + `python3 tools/sim.py agent_arbiter --json` | [VER-18](./18-byzantine-agent-arbitration-tla.md) | `SRE-RunBook` · `SRE-Security` · `SRE-Control` |
 
 ---
 
@@ -285,4 +289,4 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 
 ---
 
-上一篇：[VER-16](./16-from-spec-to-dst-ci.md) · [目录](./README.md)
+上一篇：[VER-18](./18-byzantine-agent-arbitration-tla.md) · [目录](./README.md)

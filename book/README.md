@@ -1,6 +1,6 @@
 # VER-00｜索引｜可靠性形式化验证与故障仿真：地图、篇目与阅读路径
 
-> 当架构评审陷入「我认为不会脑裂」与「我觉得重试不会雪崩」的口水争执，或者核心基础设施在压测全绿后依然被一次 30 秒网络抖动拖进瘫痪态，靠经验判断已经不够。本书以 9 套双配置 TLA+ 状态机（18 个 `.cfg`）与 10 个纯 Python 标准库离散事件仿真器（`tools/sim.py`）作为双验证轴，覆盖形式化状态机、离散事件仿真与跨层验证落地三阶段共 16 篇正文与 1 篇全景总索引（`VER-01` 至 `VER-17`，全书约 56 万字符，配 102 张零依赖手绘矢量图与 312 条次权威文献引用），把大规模基础设施的可靠性分析推进到机器可证明、单种子可重放的定量实证阶段。
+> 当架构评审陷入「我认为不会脑裂」与「我觉得重试不会雪崩」的口水争执，或者核心基础设施在压测全绿后依然被一次 30 秒网络抖动拖进瘫痪态，靠经验判断已经不够。本书以 10 套双配置 TLA+ 状态机（20 个 `.cfg`）与 11 个纯 Python 标准库离散事件仿真器（`tools/sim.py`）作为双验证轴，覆盖形式化状态机、离散事件仿真与跨层验证落地三阶段共 17 篇正文与 1 篇全景总索引（`VER-01` 至 `VER-18`，全书约 58.9 万字符，配 108 张零依赖手绘矢量图与 330 条次权威文献引用），把大规模基础设施的可靠性分析推进到机器可证明、单种子可重放的定量实证阶段。
 
 ## 全书定位与分工边界
 
@@ -10,11 +10,11 @@
 - **与《分布式算法演进录》的分工**：[《分布式算法演进录》](https://zyaochen.github.io/distributed-algorithms/) 聚焦 1978–2026 年间共识、时钟、事务与亚稳态的理论起源、协议演进与开源源码分叉；本书把这些抽象不变量翻译成围绕真实 SRE 故障面（GC 停顿、跨区切换、双写回填、Saga 重入、异常配置推送、证书自锁与发布校验）的百行可跑 `.tla` 规约与双配置反例证明。
 - **与《世界级生产事故解剖录》的分工**：[《世界级生产事故解剖录》](https://zyaochen.github.io/outage-anatomy/) 逐分钟复原 2012–2025 年间 22 起公开生产事故的全栈级联历史；本书把这些事故背后反复出现的脑裂、亚稳态滞回、异常配置与自锁放大器提炼为可参数化复现的状态机与离散事件仿真，让读者在本机几秒钟内亲眼看到防线开关从 `FALSE` 拨到 `TRUE` 后的行为跃迁。
 - **与《SRE 架构评审与故障推演》的分工**：[《SRE 架构评审与故障推演》](https://zyaochen.github.io/sre-review-drills/) 提供 50 道覆盖 12 层基础设施的开放评审推演、快速量级估算与考官三档标尺；本书承接白板推演之后的下一步——当手算近似不再足以定论时，用 TLC 广度优先反例与纯标准库 DES 曲线给出机器级证据。
-- **双配置与确定性约定**：书中全部 9 套 TLA+ 规约均配齐 Buggy（必违背、返退出码 12）与 Fixed（穷举零违背、返退出码 0）双 `.cfg`；全部 10 个 DES 仿真器基于纯 Python 标准库优先队列与确定性 MT19937 伪随机数生成器，任何单种子结果均可在不同机器上精确复现。
+- **双配置与确定性约定**：书中全部 10 套 TLA+ 规约均配齐 Buggy（必违背、返退出码 12）与 Fixed（穷举零违背、返退出码 0）双 `.cfg`；全部 11 个 DES 仿真器基于纯 Python 标准库优先队列与确定性 MT19937 伪随机数生成器，任何单种子结果均可在不同机器上精确复现。
 
-## 三阶段与总索引 17 篇目录总表
+## 三阶段与总索引 18 篇目录总表
 
-全书正文 16 篇（`VER-01` 至 `VER-16`，合计 528,916 字符）按「形式化状态机 → 离散事件仿真 → 跨层验证落地」三阶段展开，收尾于全景总索引 `VER-17`（33,948 字符，全书 17 篇共 562,864 字符、102 张原生 SVG）。
+全书正文 17 篇（`VER-01` 至 `VER-16`、`VER-18`，合计 553,893 字符）按「形式化状态机 → 离散事件仿真 → 跨层验证落地」三阶段展开，收尾于全景总索引 `VER-17`（34,867 字符，全书 18 篇共 588,760 字符、108 张原生 SVG）。
 
 ### 一、形式化不变量与状态机（VER-01 至 VER-07，7 套 TLA+ / 14 配置）
 
@@ -39,33 +39,34 @@
 | VER-12 | [采集与冷启动滞后引发的 HPA 锯齿振荡与稳态边界](./12-hpa-delay-oscillation.md) | `tools/sim.py hpa_oscillation` | 激进 HPA 折返 4 次（峰值 30 pods，变更 123）；稳定窗 HPA 仅折返 1 次并收敛至 12 pods |
 | VER-13 | [熔断器半开惊群与 Little 定律自适应并发限制仿真](./13-circuit-breaker-adaptive-limit.md) | `tools/sim.py adaptive_limit` | 容量腰斩时固定并发+半开熔断 Goodput 48.7 req/s；Vegas/AIMD 稳住 240.81 req/s（P99 82.22 ms） |
 
-### 三、跨层验证与工程落地（VER-14 至 VER-16，2 套 TLA+ + 4 个 DES/DST）
+### 三、跨层验证与工程落地（VER-14 至 VER-16、VER-18，3 套 TLA+ + 5 个 DES/DST）
 
 | 篇号 | 标题 | 绑定可执行载体 | 核心验证结论 |
 |---|---|---|---|
 | VER-14 | [跨区切流溢出与 Shuffle Sharding：状态机路由与排队联合验证](./14-cell-failover-shuffle-sharding.md) | `labs/tla/CellRouting.tla` + `tools/sim.py cell_failover` | TLA+ 5 步抓跨 Cell 双写、661 状态证 Epoch 排空安全；洗牌分片 $`C(16, 2)`$ 将爆炸半径从 23.81% 压至 0.0% |
 | VER-15 | [万卡训练 Checkpoint ETTR 拐点与推理 PD 分离抢占仿真](./15-ai-cluster-ettr-inference-des.md) | `tools/sim.py ai_training_ettr` + `tools/sim.py ai_inference_pd` | 异步 Ckpt + 2% 热备将万卡 ETTR 由 70.85% 提至 89.22%（+18.37 pp）；PD 分离将 Decode TPOT P99 由 508.38 ms 压至 25.21 ms |
 | VER-16 | [从 TLA+ 规约到实现：属性测试、确定性故障仿真与 CI 缺陷排查](./16-from-spec-to-dst-ci.md) | `labs/tla/CIWorkflow.tla` + `tools/sim.py mini_chaos_dst` | TLA+ 5 步抓热修旁路、779 状态证三锁完整链路；200 种子 DST 捕 Buggy 135/200（`seed = 42` 哈希一致），Fixed 200/200 零违背 |
+| VER-18 | [拜占庭多 Agent 告警仲裁的 TLA+ 形式化证明与防欺骗离散仿真](./18-byzantine-agent-arbitration-tla.md) | `labs/tla/AgentArbiter.tla` + `tools/sim.py agent_arbiter` | TLA+ 5 步抓多数票误杀、15,170 状态证签名探针与 Epoch 防重放安全；Simplex 门控 0.0% 误杀且 P99 封顶 6.50 s |
 
 ### 索引与方法选型（VER-17）
 
 | 篇号 | 标题 | 用途 |
 |---|---|---|
-| VER-17 | [9 套 TLA+ 验证清单、10 个 DES 相变阈值速查与方法选型树](./17-verification-atlas-index.md) | 9 套 TLA+ 18 配置实跑清单、10 个 DES 相变阈值与公式总表、四层验证方法选型决策树，以及四卷编外 × 十二卷正传全景互链与症状反查表 |
+| VER-17 | [10 套 TLA+ 验证清单、11 个 DES 相变阈值速查与方法选型树](./17-verification-atlas-index.md) | 10 套 TLA+ 20 配置实跑清单、11 个 DES 相变阈值与公式总表、四层验证方法选型决策树，以及编外体系 × 十二卷正传全景互链与症状反查表 |
 
 ## 本机一键运行 TLC、DES 与绘图校验
 
 仓库内所有 Python 工具与离散事件仿真器均只依赖 Python 3 标准库；运行 TLC 模型检验仅需本机已安装 OpenJDK（`run_tlc.py` 会自动校验 SHA-256 并缓存官方 `tla2tools-v1.8.0.jar`）：
 
 ```bash
-# 1. 一键跑完 9 套 TLA+ 规约（18 个 Buggy/Fixed .cfg）并核验全部预期断言
+# 1. 一键跑完 10 套 TLA+ 规约（20 个 Buggy/Fixed .cfg）并核验全部预期断言
 python3 labs/tla/run_tlc.py --verify
 
 # 2. 单独调试任意一套规约的 Buggy 反例与 Fixed 穷举
 python3 labs/tla/run_tlc.py --spec LeaseFencing.tla --config LeaseFencingBuggy.cfg
 python3 labs/tla/run_tlc.py --spec LeaseFencing.tla --config LeaseFencingFixed.cfg
 
-# 3. 一键运行全部 10 个纯标准库 DES 仿真并校验全部相变阈值断言（10/10 PASS）
+# 3. 一键运行全部 11 个纯标准库 DES 仿真并校验全部相变阈值断言（11/11 PASS）
 python3 tools/sim.py --verify-all
 
 # 4. 单独运行某一仿真并导出 series_plot 曲线 JSON，再用 sketch_svg.py 渲染为手绘 SVG
@@ -73,7 +74,7 @@ python3 tools/sim.py retry_storm --json
 python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm/03.json
 python3 tools/sketch_svg.py 09
 
-# 5. 全书 102 张 SVG 字节一致性校验与全书结构/引用/文风门禁检查
+# 5. 全书 108 张 SVG 字节一致性校验与全书结构/引用/文风门禁检查
 python3 tools/sketch_svg.py --check
 python3 tools/check_book.py --all
 ```
@@ -83,7 +84,7 @@ python3 tools/check_book.py --all
 - **分布式存储与控制面架构师（攻克并发协议脑裂与漂移）**：`VER-01` → `VER-02` → `VER-03` → `VER-04` → `VER-05` → `VER-14` → `VER-16` → `VER-17`。
 - **稳定性治理与流控工程师（驯服亚稳态与反馈振荡）**：`VER-08` → `VER-09` → `VER-10` → `VER-11` → `VER-12` → `VER-13` → `VER-17`。
 - **云原生平台与变更安全负责人（防异常配置与控制面自锁）**：`VER-01` → `VER-06` → `VER-07` → `VER-12` → `VER-14` → `VER-16` → `VER-17`。
-- **AI 基础设施与大模型推理 SRE（量化万卡 ETTR 与 PD 分离收益）**：`VER-08` → `VER-10` → `VER-12` → `VER-15` → `VER-16` → `VER-17`。
+- **AI 基础设施与大模型推理 / Agent SRE（量化万卡 ETTR、PD 分离与多 Agent 防欺骗仲裁）**：`VER-08` → `VER-10` → `VER-12` → `VER-15` → `VER-16` → `VER-18` → `VER-17`。
 
 ## SRE 正传十二书与四卷编外体系导航
 
@@ -104,4 +105,4 @@ python3 tools/check_book.py --all
 | 分布式算法演进录（编外卷） | 1978–2026 共识、时钟、事务、亚稳态与形式化验证的理论推演与源码分叉 | [进入阅读](https://zyaochen.github.io/distributed-algorithms/) |
 | 世界级生产事故解剖录（编外卷） | 2012–2025 共 22 起世界级公开生产事故的跨层解剖、级联分类学与正传反查 | [进入阅读](https://zyaochen.github.io/outage-anatomy/) |
 | SRE 架构评审与故障推演（编外卷） | 50 道覆盖 12 层基础设施的生产级开放推演、快速量级复算、三档标尺与反模式图谱 | [进入阅读](https://zyaochen.github.io/sre-review-drills/) |
-| 可靠性形式化验证与故障仿真（本卷 · 编外卷） | 9 套双配置 TLA+ 状态机、10 个纯标准库 DES 仿真、方法选型树与防规约漂移 CI 校验 | 本书总览 |
+| 可靠性形式化验证与故障仿真（本卷 · 编外卷） | 10 套双配置 TLA+ 状态机、11 个纯标准库 DES 仿真、方法选型树与防规约漂移 CI 校验 | 本书总览 |

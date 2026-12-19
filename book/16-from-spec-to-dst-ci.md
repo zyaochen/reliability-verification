@@ -466,4 +466,4 @@ $$
 
 ---
 
-上一篇：[VER-15](./15-ai-cluster-ettr-inference-des.md) · [目录](./README.md) · 下一篇：[VER-17](./17-verification-atlas-index.md)
+上一篇：[VER-15](./15-ai-cluster-ettr-inference-des.md) · [目录](./README.md) · 下一篇：[VER-18](./18-byzantine-agent-arbitration-tla.md)

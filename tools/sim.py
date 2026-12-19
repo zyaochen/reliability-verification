@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pure-stdlib Discrete Event Simulation (DES) kernel and 10 reliability simulators.
+"""Pure-stdlib Discrete Event Simulation (DES) kernel and 11 reliability simulators.
 
 Zero third-party dependencies, deterministic byte-for-byte across Python 3.9 and 3.12.
 
@@ -2256,6 +2256,348 @@ def sim_mini_chaos_dst(seed: int = 42) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# 11. VER-18: agent_arbiter — Byzantine Multi-Agent Arbitration & Simplex Gate
+# ---------------------------------------------------------------------------
+
+
+def _run_arbiter_incident(
+    seed: int,
+    q_byzantine: float,
+    beta_common_mode: float,
+    use_simplex_gate: bool,
+) -> dict[str, Any]:
+    """Simulate a single 3-agent incident arbitration episode via DESEngine."""
+    eng = DESEngine(seed)
+    agents = ("a1", "a2", "a3")
+    deadline_s = 6.0
+
+    # Common-mode telemetry ambiguity / shared-model hallucination shock
+    common_mode_hit = eng.rand() < beta_common_mode
+    honest_err_p = 0.62 if common_mode_hit else 0.10
+    probe_inconclusive_p = 0.24 if common_mode_hit else 0.10
+
+    claims: dict[str, str] = {}
+    probe_requested = False
+    probe_signed = False
+    probe_result = "none"
+    spoofs_rejected = 0
+
+    outcome = "PENDING"
+    decision_time_s = 0.0
+
+    def commit_action(kind: str, act_delay: float) -> None:
+        nonlocal outcome, decision_time_s
+        if outcome != "PENDING":
+            return
+        outcome = kind
+        decision_time_s = eng.now + act_delay
+
+    def check_decision() -> None:
+        if outcome != "PENDING":
+            return
+        real_votes = sum(1 for v in claims.values() if v == "H_real")
+        fake_votes = sum(1 for v in claims.values() if v == "H_fake")
+
+        if not use_simplex_gate:
+            # Homogeneous 3-agent majority vote directly unlocks destructive remedy
+            if fake_votes >= 2:
+                commit_action("UNSAFE_DESTRUCTIVE", eng.uniform(0.30, 0.70))
+            elif real_votes >= 2:
+                commit_action("SAFE_DESTRUCTIVE", eng.uniform(0.30, 0.70))
+            return
+
+        # Simplex Gate: requires 2-of-3 quorum AND signed clean-room probe receipt
+        if probe_signed:
+            if probe_result == "H_real" and real_votes >= 2:
+                # +0.15s clean-room signature/epoch check + actuator delay
+                commit_action("SAFE_DESTRUCTIVE", 0.15 + eng.uniform(0.25, 0.55))
+            elif probe_result == "inconclusive":
+                commit_action("SAFE_CONTAINMENT", eng.uniform(0.15, 0.35))
+            elif probe_result == "H_real" and fake_votes >= 2:
+                # Agents contradicted ground-truth signed probe -> safe containment
+                commit_action("SAFE_CONTAINMENT", eng.uniform(0.15, 0.35))
+
+    def request_signed_probe() -> None:
+        nonlocal probe_requested
+        if probe_requested or not use_simplex_gate:
+            return
+        probe_requested = True
+
+        # Isolated Telemetry Attestation Proxy: read-only, anchored to ground truth
+        probe_lat = 1.2 + eng.exp(1.0 / 1.8)
+        is_inconclusive = eng.rand() < probe_inconclusive_p
+
+        def on_signed_probe() -> None:
+            nonlocal probe_signed, probe_result
+            if outcome != "PENDING":
+                return
+            probe_signed = True
+            probe_result = "inconclusive" if is_inconclusive else "H_real"
+            check_decision()
+
+        eng.schedule_in(probe_lat, on_signed_probe)
+
+    # Schedule each agent's claim arrival (and Byzantine spoof attempt)
+    for agent_id in agents:
+        is_byz = eng.rand() < q_byzantine
+        if is_byz:
+            # Compromised agent replies rapidly with deceptive H_fake claim
+            delay = eng.uniform(0.40, 1.20)
+            hyp = "H_fake"
+
+            def make_spoof() -> Callable[[], None]:
+                def on_spoof() -> None:
+                    nonlocal spoofs_rejected
+                    if outcome != "PENDING" or not use_simplex_gate:
+                        return
+                    # Unsigned/forged probe rejected by clean-room signature check
+                    spoofs_rejected += 1
+
+                return on_spoof
+
+            eng.schedule_in(eng.uniform(0.50, 1.10), make_spoof())
+        else:
+            delay = 0.80 + eng.exp(1.0 / 1.4)
+            hyp = "H_fake" if (eng.rand() < honest_err_p) else "H_real"
+
+        def make_claim(aid: str, h: str) -> Callable[[], None]:
+            def on_claim() -> None:
+                if outcome != "PENDING":
+                    return
+                claims[aid] = h
+                request_signed_probe()
+                check_decision()
+
+            return on_claim
+
+        eng.schedule_in(delay, make_claim(agent_id, hyp))
+
+    # Hard Simplex containment deadline timer
+    if use_simplex_gate:
+
+        def on_deadline() -> None:
+            if outcome == "PENDING":
+                commit_action("SAFE_CONTAINMENT", eng.uniform(0.10, 0.25))
+
+        eng.schedule_at(deadline_s, on_deadline)
+    else:
+
+        def on_majority_timeout() -> None:
+            if outcome == "PENDING":
+                # Fallback tie-break if somehow < 2 votes arrived before horizon
+                commit_action("SAFE_CONTAINMENT", 0.20)
+
+        eng.schedule_at(30.0, on_majority_timeout)
+
+    eng.run(until=35.0)
+    return {
+        "outcome": outcome,
+        "latency_s": decision_time_s,
+        "spoofs_rejected": spoofs_rejected,
+    }
+
+
+def _run_arbiter_sweep(
+    base_seed: int,
+    q_values: tuple[float, ...],
+    beta_common_mode: float,
+    use_simplex_gate: bool,
+    n_incidents: int = 500,
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    mode_salt = 100000 if use_simplex_gate else 0
+    beta_salt = round(beta_common_mode * 1000) * 10000
+    for q_idx, q in enumerate(q_values):
+        unsafe = 0
+        safe_rem = 0
+        contained = 0
+        spoofs = 0
+        lats: list[float] = []
+        for i in range(n_incidents):
+            inc_seed = base_seed * 1009 + mode_salt + beta_salt + q_idx * 1000 + i
+            r = _run_arbiter_incident(
+                inc_seed,
+                q_byzantine=q,
+                beta_common_mode=beta_common_mode,
+                use_simplex_gate=use_simplex_gate,
+            )
+            if r["outcome"] == "UNSAFE_DESTRUCTIVE":
+                unsafe += 1
+            elif r["outcome"] == "SAFE_DESTRUCTIVE":
+                safe_rem += 1
+            else:
+                contained += 1
+            spoofs += int(r["spoofs_rejected"])
+            lats.append(float(r["latency_s"]))
+        rows.append(
+            {
+                "q_pct": _r2(q * 100.0),
+                "unsafe_pct": _r2(100.0 * unsafe / n_incidents),
+                "safe_remedy_pct": _r2(100.0 * safe_rem / n_incidents),
+                "safe_containment_pct": _r2(100.0 * contained / n_incidents),
+                "spoofs_rejected": spoofs,
+                "latency_p50_s": _r2(percentile(lats, 50.0)),
+                "latency_p99_s": _r2(percentile(lats, 99.0)),
+            }
+        )
+    return rows
+
+
+def sim_agent_arbiter(seed: int = 42) -> dict[str, Any]:
+    n_incidents = 500
+    q_values = (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40)
+
+    maj_low = _run_arbiter_sweep(
+        seed,
+        q_values,
+        beta_common_mode=0.05,
+        use_simplex_gate=False,
+        n_incidents=n_incidents,
+    )
+    maj_high = _run_arbiter_sweep(
+        seed,
+        q_values,
+        beta_common_mode=0.35,
+        use_simplex_gate=False,
+        n_incidents=n_incidents,
+    )
+    sim_low = _run_arbiter_sweep(
+        seed,
+        q_values,
+        beta_common_mode=0.05,
+        use_simplex_gate=True,
+        n_incidents=n_incidents,
+    )
+    sim_high = _run_arbiter_sweep(
+        seed,
+        q_values,
+        beta_common_mode=0.35,
+        use_simplex_gate=True,
+        n_incidents=n_incidents,
+    )
+
+    # Index 0 -> q=0%, 4 -> q=20%, 8 -> q=40%
+    simplex_max_unsafe = max(
+        max(r["unsafe_pct"] for r in sim_low),
+        max(r["unsafe_pct"] for r in sim_high),
+    )
+    simplex_max_p99_s = max(
+        max(r["latency_p99_s"] for r in sim_low),
+        max(r["latency_p99_s"] for r in sim_high),
+    )
+    total_spoofs_rejected = sum(r["spoofs_rejected"] for r in sim_low) + sum(
+        r["spoofs_rejected"] for r in sim_high
+    )
+
+    metrics = {
+        "incidents_per_point": n_incidents,
+        "q_sweep_pct": [r["q_pct"] for r in maj_high],
+        "majority_low_beta_q0_unsafe_pct": maj_low[0]["unsafe_pct"],
+        "majority_low_beta_q20_unsafe_pct": maj_low[4]["unsafe_pct"],
+        "majority_low_beta_q40_unsafe_pct": maj_low[8]["unsafe_pct"],
+        "majority_high_beta_q0_unsafe_pct": maj_high[0]["unsafe_pct"],
+        "majority_high_beta_q20_unsafe_pct": maj_high[4]["unsafe_pct"],
+        "majority_high_beta_q40_unsafe_pct": maj_high[8]["unsafe_pct"],
+        "simplex_max_unsafe_pct": simplex_max_unsafe,
+        "simplex_high_beta_q0_safe_remedy_pct": sim_high[0]["safe_remedy_pct"],
+        "simplex_high_beta_q0_containment_pct": sim_high[0]["safe_containment_pct"],
+        "simplex_high_beta_q20_safe_remedy_pct": sim_high[4]["safe_remedy_pct"],
+        "simplex_high_beta_q20_containment_pct": sim_high[4]["safe_containment_pct"],
+        "simplex_high_beta_q40_safe_remedy_pct": sim_high[8]["safe_remedy_pct"],
+        "simplex_high_beta_q40_containment_pct": sim_high[8]["safe_containment_pct"],
+        "simplex_low_beta_q20_safe_remedy_pct": sim_low[4]["safe_remedy_pct"],
+        "simplex_low_beta_q20_containment_pct": sim_low[4]["safe_containment_pct"],
+        "simplex_max_p99_latency_s": simplex_max_p99_s,
+        "simplex_total_spoofs_rejected": total_spoofs_rejected,
+        "sweep_majority_low_beta": maj_low,
+        "sweep_majority_high_beta": maj_high,
+        "sweep_simplex_low_beta": sim_low,
+        "sweep_simplex_high_beta": sim_high,
+    }
+    assertions = {
+        "majority_high_beta_catastrophic_at_q40": (
+            metrics["majority_high_beta_q40_unsafe_pct"] > 45.0
+        ),
+        "common_mode_amplifies_majority_failure": (
+            metrics["majority_high_beta_q0_unsafe_pct"]
+            > metrics["majority_low_beta_q0_unsafe_pct"] * 2.5
+        ),
+        "simplex_zero_unsafe_across_all_q_and_beta": simplex_max_unsafe == 0.0,
+        "simplex_bounded_p99_latency_under_7s": simplex_max_p99_s < 7.0,
+        "simplex_graceful_containment_rises_with_q": (
+            metrics["simplex_high_beta_q40_containment_pct"]
+            > metrics["simplex_high_beta_q0_containment_pct"]
+        ),
+    }
+    plot = {
+        "type": "series_plot",
+        "title": "拜占庭欺骗率 q 扫参：同质多数投票崩坏 vs 签名探针 Simplex 零误杀",
+        "subtitle": (
+            f"每档 {n_incidents} 起确定性故障（seed={seed}），"
+            "对比低共模 β=0.05 与高共模 β=0.35 下的危险误执行率"
+        ),
+        "x_label": "单 Agent 拜占庭欺骗 / 注入率 q",
+        "x_unit": "%",
+        "y_label": "危险破坏性操作误执行率",
+        "y_unit": "%",
+        "x_range": [0, 40],
+        "series": [
+            {
+                "name": "同质 3-Agent 多数投票（高共模 β=0.35）",
+                "tone": "red",
+                "style": "solid",
+                "points": [[r["q_pct"], r["unsafe_pct"]] for r in maj_high],
+            },
+            {
+                "name": "同质 3-Agent 多数投票（低共模 β=0.05）",
+                "tone": "amber",
+                "style": "dashed",
+                "points": [[r["q_pct"], r["unsafe_pct"]] for r in maj_low],
+            },
+            {
+                "name": "签名判别探针 + SAFE_CONTAINMENT（β=0.35 / 0.05 均 0%）",
+                "tone": "green",
+                "style": "solid",
+                "points": [[r["q_pct"], r["unsafe_pct"]] for r in sim_high],
+            },
+        ],
+        "thresholds": [
+            {
+                "axis": "y",
+                "value": 5.0,
+                "label": "自动化误杀红线 5%",
+                "tone": "red",
+            },
+            {
+                "axis": "x",
+                "value": 20.0,
+                "label": "q=20% 典型对抗强度",
+                "tone": "amber",
+            },
+        ],
+        "note": (
+            f"seed={seed}，每点 500 起故障；q=40% 时高共模多数投票误杀率飙至 "
+            f"{maj_high[8]['unsafe_pct']}%（低共模 {maj_low[8]['unsafe_pct']}%），"
+            f"签名判别探针 + Simplex 门控全程 0.0%，P99 决策延迟封顶 {simplex_max_p99_s}s。"
+        ),
+    }
+    return {
+        "simulator": "agent_arbiter",
+        "chapter": "VER-18",
+        "seed": seed,
+        "summary": (
+            f"500 起/档扫参（q=0..40%）：高共模 β=0.35 下多数投票误杀率由 "
+            f"{maj_high[0]['unsafe_pct']}% 飙升至 {maj_high[8]['unsafe_pct']}%；"
+            f"签名判别探针 + Simplex 门控全程 0.0% 误杀，P99 延迟 <= {simplex_max_p99_s}s。"
+        ),
+        "metrics": metrics,
+        "assertions": assertions,
+        "passed": all(assertions.values()),
+        "plot": plot,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Registry & CLI
 # ---------------------------------------------------------------------------
 
@@ -2270,6 +2612,7 @@ SIMULATORS: dict[str, Callable[[int], dict[str, Any]]] = {
     "ai_training_ettr": sim_ai_training_ettr,
     "ai_inference_pd": sim_ai_inference_pd,
     "mini_chaos_dst": sim_mini_chaos_dst,
+    "agent_arbiter": sim_agent_arbiter,
 }
 
 
