@@ -191,17 +191,43 @@
   }
 
   function drawDualWriteSvg(v, violated) {
-    const W = 430, H = 235;
+    const W = 430, H = 245;
     let svg = "";
     svg += svgText(W / 2, 18, "DualWriteMigration：旧库 + 新库 + 回填通道", { size: 12, mono: true, weight: 700, fill: violated ? "var(--red-stroke)" : "var(--ink)" });
-    svg += nodeBox(90, 100, "olddb", `OldDB`, `k1.ver=${v.oldVer?.k1 ?? "-"} · k2.ver=${v.oldVer?.k2 ?? "-"}`, "blue");
-    svg += nodeBox(340, 100, "newdb", `NewDB`, `k1.ver=${v.newVer?.k1 ?? "-"} · k2.ver=${v.newVer?.k2 ?? "-"}`, violated ? "red" : "green");
-    svg += sketchArrow(178, 100, 252, 100, { stroke: "var(--paper-border)", width: 1.8 });
-    svg += svgText(215, 86, `readTarget=${v.readTarget}`, { size: 10.5, mono: true, fill: "var(--ink-muted)" });
-    svg += nodeBox(215, 40, "backfill", `Backfill 回放`, `k1 queued=${v.backfillBuf?.k1 ?? "-"} · pendingDual k1=${v.pendingDual?.k1 ?? "-"}`, "amber");
+    // 上面两个主库小箱，下面 Backfill。箱子宽 148 防跟 viewBox 干涉。
+    const box = (cx, cy, tone, name, sub) =>
+      sketchRect(cx - 74, cy - 30, 148, 60, {
+        seed: `dw-${name}`,
+        fill: toneVar(tone, "fill"),
+        stroke: toneVar(tone, "stroke"),
+        width: 2,
+        shadow: true,
+        rx: 10,
+      }) +
+      svgText(cx, cy - 6, name, { size: 12, weight: 800, mono: true, fill: toneVar(tone, "text") }) +
+      svgText(cx, cy + 14, sub, { size: 10, mono: true, fill: toneVar(tone, "text") });
+    svg += box(95, 80, "blue", "OldDB 旧库", `k1.ver=${v.oldVer?.k1 ?? "-"} · k2.ver=${v.oldVer?.k2 ?? "-"}`);
+    svg += box(335, 80, violated ? "red" : "green", "NewDB 新库", `k1.ver=${v.newVer?.k1 ?? "-"} · k2.ver=${v.newVer?.k2 ?? "-"}`);
+    svg += sketchArrow(170, 80, 260, 80, { stroke: "var(--paper-border)", width: 1.8 });
+    svg += svgText(215, 68, `readTarget=${v.readTarget}`, { size: 10, mono: true, fill: "var(--ink-muted)" });
+    // 下方 Backfill 回放通道
+    svg += sketchRect(90, 150, 250, 38, {
+      seed: "dw-bf",
+      fill: "var(--amber-fill)",
+      stroke: "var(--amber-stroke)",
+      width: 2,
+      dashed: true,
+      shadow: true,
+      rx: 8,
+    });
+    svg += svgText(215, 165, `Backfill 回放`, { size: 11.5, weight: 800, fill: "var(--amber-text)" });
+    svg += svgText(215, 182, `k1 queued=${v.backfillBuf?.k1 ?? "-"} · pendingDual k1=${v.pendingDual?.k1 ?? "-"}`, { size: 10, mono: true, fill: "var(--amber-text)" });
+    // backfill → newdb 的弧线
+    svg += sketchArrow(215, 150, 300, 112, { stroke: "var(--amber-stroke)", width: 1.4, dashed: "3 3" });
+    svg += svgText(272, 134, "迟回填", { size: 9.5, mono: true, fill: "var(--amber-stroke)" });
     if (violated) {
-      svg += sketchRect(18, 178, W - 36, 24, { seed: "dw-v", fill: "var(--red-fill)", stroke: "var(--red-stroke)", shadow: true });
-      svg += svgText(W / 2, 194, "✗ NoDataRegression：回填把 k1 从 ver2 倒回 ver1", { size: 11, weight: 700, fill: "var(--red-text)" });
+      svg += sketchRect(18, 200, W - 36, 24, { seed: "dw-v", fill: "var(--red-fill)", stroke: "var(--red-stroke)", shadow: true });
+      svg += svgText(W / 2, 216, "✗ NoDataRegression：回填把 k1 从 ver2 倒回 ver1", { size: 11, weight: 700, fill: "var(--red-text)" });
     }
     return wrapSvg(W, H, svg);
   }
