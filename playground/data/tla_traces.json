@@ -1,0 +1,4172 @@
+{
+  "schema_version": "1.0",
+  "tla": {
+    "cell-routing": {
+      "buggy": {
+        "config": "CellRoutingBuggy.cfg",
+        "constants": {
+          "EnableEpochDrain": false,
+          "MaxEpoch": 3
+        },
+        "depth": 5,
+        "distinct_states": 36,
+        "passed": false,
+        "states_generated": 71,
+        "trace": [
+          {
+            "action": "Init",
+            "diff": [],
+            "line_end": null,
+            "line_start": null,
+            "location": null,
+            "num": 1,
+            "vars": {
+              "activeWrite": {
+                "cell1": {
+                  "t1": false
+                },
+                "cell2": {
+                  "t1": false
+                }
+              },
+              "cellAccepting": {
+                "cell1": {
+                  "t1": true
+                },
+                "cell2": {
+                  "t1": false
+                }
+              },
+              "cellEpoch": {
+                "cell1": {
+                  "t1": 1
+                },
+                "cell2": {
+                  "t1": 1
+                }
+              },
+              "ctrlCell": {
+                "t1": "cell1"
+              },
+              "ctrlEpoch": {
+                "t1": 1
+              },
+              "migPhase": {
+                "t1": "Steady"
+              },
+              "routerCell": {
+                "r1": {
+                  "t1": "cell1"
+                },
+                "r2": {
+                  "t1": "cell1"
+                },
+                "r3": {
+                  "t1": "cell1"
+                }
+              },
+              "routerEpoch": {
+                "r1": {
+                  "t1": 1
+                },
+                "r2": {
+                  "t1": 1
+                },
+                "r3": {
+                  "t1": 1
+                }
+              }
+            }
+          },
+          {
+            "action": "StartMigration(\"t1\",\"cell2\")",
+            "diff": [
+              {
+                "after": {
+                  "cell1": {
+                    "t1": true
+                  },
+                  "cell2": {
+                    "t1": true
+                  }
+                },
+                "before": {
+                  "cell1": {
+                    "t1": true
+                  },
+                  "cell2": {
+                    "t1": false
+                  }
+                },
+                "var": "cellAccepting"
+              },
+              {
+                "after": {
+                  "cell1": {
+                    "t1": 1
+                  },
+                  "cell2": {
+                    "t1": 2
+                  }
+                },
+                "before": {
+                  "cell1": {
+                    "t1": 1
+                  },
+                  "cell2": {
+                    "t1": 1
+                  }
+                },
+                "var": "cellEpoch"
+              },
+              {
+                "after": {
+                  "t1": "cell2"
+                },
+                "before": {
+                  "t1": "cell1"
+                },
+                "var": "ctrlCell"
+              },
+              {
+                "after": {
+                  "t1": 2
+                },
+                "before": {
+                  "t1": 1
+                },
+                "var": "ctrlEpoch"
+              }
+            ],
+            "line_end": 74,
+            "line_start": 61,
+            "location": "line 61, col 5 to line 74, col 57",
+            "num": 2,
+            "vars": {
+              "activeWrite": {
+                "cell1": {
+                  "t1": false
+                },
+                "cell2": {
+                  "t1": false
+                }
+              },
+              "cellAccepting": {
+                "cell1": {
+                  "t1": true
+                },
+                "cell2": {
+                  "t1": true
+                }
+              },
+              "cellEpoch": {
+                "cell1": {
+                  "t1": 1
+                },
+                "cell2": {
+                  "t1": 2
+                }
+              },
+              "ctrlCell": {
+                "t1": "cell2"
+              },
+              "ctrlEpoch": {
+                "t1": 2
+              },
+              "migPhase": {
+                "t1": "Steady"
+              },
+              "routerCell": {
+                "r1": {
+                  "t1": "cell1"
+                },
+                "r2": {
+                  "t1": "cell1"
+                },
+                "r3": {
+                  "t1": "cell1"
+                }
+              },
+              "routerEpoch": {
+                "r1": {
+                  "t1": 1
+                },
+                "r2": {
+                  "t1": 1
+                },
+                "r3": {
+                  "t1": 1
+                }
+              }
+            }
+          },
+          {
+            "action": "SyncRouter(\"r1\",\"t1\")",
+            "diff": [
+              {
+                "after": {
+                  "r1": {
+                    "t1": "cell2"
+                  },
+                  "r2": {
+                    "t1": "cell1"
+                  },
+                  "r3": {
+                    "t1": "cell1"
+                  }
+                },
+                "before": {
+                  "r1": {
+                    "t1": "cell1"
+                  },
+                  "r2": {
+                    "t1": "cell1"
+                  },
+                  "r3": {
+                    "t1": "cell1"
+                  }
+                },
+                "var": "routerCell"
+              },
+              {
+                "after": {
+                  "r1": {
+                    "t1": 2
+                  },
+                  "r2": {
+                    "t1": 1
+                  },
+                  "r3": {
+                    "t1": 1
+                  }
+                },
+                "before": {
+                  "r1": {
+                    "t1": 1
+                  },
+                  "r2": {
+                    "t1": 1
+                  },
+                  "r3": {
+                    "t1": 1
+                  }
+                },
+                "var": "routerEpoch"
+              }
+            ],
+            "line_end": 103,
+            "line_start": 100,
+            "location": "line 100, col 5 to line 103, col 89",
+            "num": 3,
+            "vars": {
+              "activeWrite": {
+                "cell1": {
+                  "t1": false
+                },
+                "cell2": {
+                  "t1": false
+                }
+              },
+              "cellAccepting": {
+                "cell1": {
+                  "t1": true
+                },
+                "cell2": {
+                  "t1": true
+                }
+              },
+              "cellEpoch": {
+                "cell1": {
+                  "t1": 1
+                },
+                "cell2": {
+                  "t1": 2
+                }
+              },
+              "ctrlCell": {
+                "t1": "cell2"
+              },
+              "ctrlEpoch": {
+                "t1": 2
+              },
+              "migPhase": {
+                "t1": "Steady"
+              },
+              "routerCell": {
+                "r1": {
+                  "t1": "cell2"
+                },
+                "r2": {
+                  "t1": "cell1"
+                },
+                "r3": {
+                  "t1": "cell1"
+                }
+              },
+              "routerEpoch": {
+                "r1": {
+                  "t1": 2
+                },
+                "r2": {
+                  "t1": 1
+                },
+                "r3": {
+                  "t1": 1
+                }
+              }
+            }
+          },
+          {
+            "action": "BeginWrite(\"r1\",\"t1\")",
+            "diff": [
+              {
+                "after": {
+                  "cell1": {
+                    "t1": false
+                  },
+                  "cell2": {
+                    "t1": true
+                  }
+                },
+                "before": {
+                  "cell1": {
+                    "t1": false
+                  },
+                  "cell2": {
+                    "t1": false
+                  }
+                },
+                "var": "activeWrite"
+              }
+            ],
+            "line_end": 113,
+            "line_start": 107,
+            "location": "line 107, col 5 to line 113, col 101",
+            "num": 4,
+            "vars": {
+              "activeWrite": {
+                "cell1": {
+                  "t1": false
+                },
+                "cell2": {
+                  "t1": true
+                }
+              },
+              "cellAccepting": {
+                "cell1": {
+                  "t1": true
+                },
+                "cell2": {
+                  "t1": true
+                }
+              },
+              "cellEpoch": {
+                "cell1": {
+                  "t1": 1
+                },
+                "cell2": {
+                  "t1": 2
+                }
+              },
+              "ctrlCell": {
+                "t1": "cell2"
+              },
+              "ctrlEpoch": {
+                "t1": 2
+              },
+              "migPhase": {
+                "t1": "Steady"
+              },
+              "routerCell": {
+                "r1": {
+                  "t1": "cell2"
+                },
+                "r2": {
+                  "t1": "cell1"
+                },
+                "r3": {
+                  "t1": "cell1"
+                }
+              },
+              "routerEpoch": {
+                "r1": {
+                  "t1": 2
+                },
+                "r2": {
+                  "t1": 1
+                },
+                "r3": {
+                  "t1": 1
+                }
+              }
+            }
+          },
+          {
+            "action": "BeginWrite(\"r2\",\"t1\")",
+            "diff": [
+              {
+                "after": {
+                  "cell1": {
+                    "t1": true
+                  },
+                  "cell2": {
+                    "t1": true
+                  }
+                },
+                "before": {
+                  "cell1": {
+                    "t1": false
+                  },
+                  "cell2": {
+                    "t1": true
+                  }
+                },
+                "var": "activeWrite"
+              }
+            ],
+            "line_end": 113,
+            "line_start": 107,
+            "location": "line 107, col 5 to line 113, col 101",
+            "num": 5,
+            "vars": {
+              "activeWrite": {
+                "cell1": {
+                  "t1": true
+                },
+                "cell2": {
+                  "t1": true
+                }
+              },
+              "cellAccepting": {
+                "cell1": {
+                  "t1": true
+                },
+                "cell2": {
+                  "t1": true
+                }
+              },
+              "cellEpoch": {
+                "cell1": {
+                  "t1": 1
+                },
+                "cell2": {
+                  "t1": 2
+                }
+              },
+              "ctrlCell": {
+                "t1": "cell2"
+              },
+              "ctrlEpoch": {
+                "t1": 2
+              },
+              "migPhase": {
+                "t1": "Steady"
+              },
+              "routerCell": {
+                "r1": {
+                  "t1": "cell2"
+                },
+                "r2": {
+                  "t1": "cell1"
+                },
+                "r3": {
+                  "t1": "cell1"
+                }
+              },
+              "routerEpoch": {
+                "r1": {
+                  "t1": 2
+                },
+                "r2": {
+                  "t1": 1
+                },
+                "r3": {
+                  "t1": 1
+                }
+              }
+            }
+          }
+        ],
+        "violated": true,
+        "violated_invariant": "ExclusiveTenantRouting"
+      },
+      "chapter": "VER-14",
+      "guards": [
+        {
+          "description": "切换状态机强制旧 Cell 排空确认后新 Cell 才允许接写，重叠窗口被判违规",
+          "name": "EnableEpochDrain"
+        }
+      ],
+      "id": "cell-routing",
+      "invariant": "ExclusiveTenantRouting",
+      "module": "CellRouting",
+      "safe": {
+        "config": "CellRoutingFixed.cfg",
+        "constants": {
+          "EnableEpochDrain": true,
+          "MaxEpoch": 3
+        },
+        "depth": 11,
+        "distinct_states": 201,
+        "passed": true,
+        "states_generated": 661,
+        "violated": false
+      },
+      "source": [
+        "---------------------------- MODULE CellRouting ----------------------------",
+        "\\* Formal specification of Multi-Cell Tenant Failover & Route Epoch Fence (VER-14).",
+        "\\*",
+        "\\* Models edge routers asynchronously pulling tenant->cell routing tables while",
+        "\\* a control plane migrates a tenant from one cell to another.",
+        "\\* Toggle EnableEpochDrain to contrast:",
+        "\\*   - FALSE (Buggy): Target cell begins accepting writes before old cell is",
+        "\\*                    fenced and drained; stale routers hit old cell while fresh",
+        "\\*                    routers hit new cell, causing dual-cell writes for a tenant.",
+        "\\*   - TRUE  (Fixed): Control plane bumps routing epoch, fences old cell against",
+        "\\*                    stale epochs, waits for in-flight writes to drain, and only",
+        "\\*                    then opens target cell for writes.",
+        "",
+        "EXTENDS Naturals, FiniteSets",
+        "",
+        "CONSTANTS",
+        "    MaxEpoch,           \\* Maximum routing epoch modeled",
+        "    EnableEpochDrain    \\* Guard: fence old cell + drain in-flight writes first",
+        "",
+        "Cells == {\"cell1\", \"cell2\"}",
+        "Routers == {\"r1\", \"r2\", \"r3\"}",
+        "Tenants == {\"t1\"}",
+        "",
+        "VARIABLES",
+        "    ctrlCell,           \\* [Tenants -> Cells] (authoritative target cell)",
+        "    ctrlEpoch,          \\* [Tenants -> 1..MaxEpoch]",
+        "    migPhase,           \\* [Tenants -> {\"Steady\", \"Fencing\", \"Draining\"}]",
+        "    routerCell,         \\* [Routers -> [Tenants -> Cells]]",
+        "    routerEpoch,        \\* [Routers -> [Tenants -> 1..MaxEpoch]]",
+        "    cellAccepting,      \\* [Cells -> [Tenants -> BOOLEAN]]",
+        "    cellEpoch,          \\* [Cells -> [Tenants -> 1..MaxEpoch]]",
+        "    activeWrite         \\* [Cells -> [Tenants -> BOOLEAN]]",
+        "",
+        "vars == <<",
+        "    ctrlCell, ctrlEpoch, migPhase, routerCell, routerEpoch,",
+        "    cellAccepting, cellEpoch, activeWrite",
+        ">>",
+        "",
+        "TypeOK ==",
+        "    /\\ ctrlCell \\in [Tenants -> Cells]",
+        "    /\\ ctrlEpoch \\in [Tenants -> 1..MaxEpoch]",
+        "    /\\ migPhase \\in [Tenants -> {\"Steady\", \"Fencing\", \"Draining\"}]",
+        "    /\\ routerCell \\in [Routers -> [Tenants -> Cells]]",
+        "    /\\ routerEpoch \\in [Routers -> [Tenants -> 1..MaxEpoch]]",
+        "    /\\ cellAccepting \\in [Cells -> [Tenants -> BOOLEAN]]",
+        "    /\\ cellEpoch \\in [Cells -> [Tenants -> 1..MaxEpoch]]",
+        "    /\\ activeWrite \\in [Cells -> [Tenants -> BOOLEAN]]",
+        "",
+        "Init ==",
+        "    /\\ ctrlCell = [t \\in Tenants |-> \"cell1\"]",
+        "    /\\ ctrlEpoch = [t \\in Tenants |-> 1]",
+        "    /\\ migPhase = [t \\in Tenants |-> \"Steady\"]",
+        "    /\\ routerCell = [r \\in Routers |-> [t \\in Tenants |-> \"cell1\"]]",
+        "    /\\ routerEpoch = [r \\in Routers |-> [t \\in Tenants |-> 1]]",
+        "    /\\ cellAccepting = [c \\in Cells |-> [t \\in Tenants |-> c = \"cell1\"]]",
+        "    /\\ cellEpoch = [c \\in Cells |-> [t \\in Tenants |-> 1]]",
+        "    /\\ activeWrite = [c \\in Cells |-> [t \\in Tenants |-> FALSE]]",
+        "",
+        "\\* Control plane starts migrating tenant t to destination cell dst.",
+        "StartMigration(t, dst) ==",
+        "    /\\ migPhase[t] = \"Steady\"",
+        "    /\\ dst # ctrlCell[t]",
+        "    /\\ ctrlEpoch[t] < MaxEpoch",
+        "    /\\ LET nextE == ctrlEpoch[t] + 1",
+        "       IN  /\\ ctrlCell' = [ctrlCell EXCEPT ![t] = dst]",
+        "           /\\ ctrlEpoch' = [ctrlEpoch EXCEPT ![t] = nextE]",
+        "           /\\ IF EnableEpochDrain",
+        "              THEN /\\ migPhase' = [migPhase EXCEPT ![t] = \"Fencing\"]",
+        "                   /\\ UNCHANGED <<cellAccepting, cellEpoch>>",
+        "              ELSE \\* Buggy shortcut: immediately open destination cell without drain",
+        "                   /\\ migPhase' = [migPhase EXCEPT ![t] = \"Steady\"]",
+        "                   /\\ cellAccepting' = [cellAccepting EXCEPT ![dst][t] = TRUE]",
+        "                   /\\ cellEpoch' = [cellEpoch EXCEPT ![dst][t] = nextE]",
+        "    /\\ UNCHANGED <<routerCell, routerEpoch, activeWrite>>",
+        "",
+        "\\* Old cell raises epoch fence and stops accepting new writes for tenant t.",
+        "FenceOldCell(t) ==",
+        "    /\\ EnableEpochDrain",
+        "    /\\ migPhase[t] = \"Fencing\"",
+        "    /\\ LET old == CHOOSE c \\in Cells : c # ctrlCell[t]",
+        "       IN  /\\ cellAccepting' = [cellAccepting EXCEPT ![old][t] = FALSE]",
+        "           /\\ cellEpoch' = [cellEpoch EXCEPT ![old][t] = ctrlEpoch[t]]",
+        "           /\\ migPhase' = [migPhase EXCEPT ![t] = \"Draining\"]",
+        "    /\\ UNCHANGED <<ctrlCell, ctrlEpoch, routerCell, routerEpoch, activeWrite>>",
+        "",
+        "\\* Once old cell has drained in-flight writes, open target cell at the new epoch.",
+        "CompleteDrainAndOpen(t) ==",
+        "    /\\ EnableEpochDrain",
+        "    /\\ migPhase[t] = \"Draining\"",
+        "    /\\ LET old == CHOOSE c \\in Cells : c # ctrlCell[t]",
+        "           dst == ctrlCell[t]",
+        "       IN  /\\ ~activeWrite[old][t]",
+        "           /\\ cellAccepting' = [cellAccepting EXCEPT ![dst][t] = TRUE]",
+        "           /\\ cellEpoch' = [cellEpoch EXCEPT ![dst][t] = ctrlEpoch[t]]",
+        "           /\\ migPhase' = [migPhase EXCEPT ![t] = \"Steady\"]",
+        "    /\\ UNCHANGED <<ctrlCell, ctrlEpoch, routerCell, routerEpoch, activeWrite>>",
+        "",
+        "\\* Edge router asynchronously pulls the latest routing table from control plane.",
+        "SyncRouter(r, t) ==",
+        "    /\\ routerEpoch[r][t] < ctrlEpoch[t]",
+        "    /\\ routerCell' = [routerCell EXCEPT ![r][t] = ctrlCell[t]]",
+        "    /\\ routerEpoch' = [routerEpoch EXCEPT ![r][t] = ctrlEpoch[t]]",
+        "    /\\ UNCHANGED <<ctrlCell, ctrlEpoch, migPhase, cellAccepting, cellEpoch, activeWrite>>",
+        "",
+        "\\* Edge router dispatches a write for tenant t to its locally cached cell.",
+        "BeginWrite(r, t) ==",
+        "    /\\ LET c == routerCell[r][t]",
+        "           e == routerEpoch[r][t]",
+        "       IN  /\\ ~activeWrite[c][t]",
+        "           /\\ cellAccepting[c][t]",
+        "           /\\ (EnableEpochDrain => e >= cellEpoch[c][t])",
+        "           /\\ activeWrite' = [activeWrite EXCEPT ![c][t] = TRUE]",
+        "    /\\ UNCHANGED <<ctrlCell, ctrlEpoch, migPhase, routerCell, routerEpoch, cellAccepting, cellEpoch>>",
+        "",
+        "\\* An in-flight write on cell c finishes and releases the slot.",
+        "FinishWrite(c, t) ==",
+        "    /\\ activeWrite[c][t]",
+        "    /\\ activeWrite' = [activeWrite EXCEPT ![c][t] = FALSE]",
+        "    /\\ UNCHANGED <<ctrlCell, ctrlEpoch, migPhase, routerCell, routerEpoch, cellAccepting, cellEpoch>>",
+        "",
+        "Next ==",
+        "    \\/ \\E t \\in Tenants, dst \\in Cells : StartMigration(t, dst)",
+        "    \\/ \\E t \\in Tenants : FenceOldCell(t) \\/ CompleteDrainAndOpen(t)",
+        "    \\/ \\E r \\in Routers, t \\in Tenants : SyncRouter(r, t) \\/ BeginWrite(r, t)",
+        "    \\/ \\E c \\in Cells, t \\in Tenants : FinishWrite(c, t)",
+        "",
+        "Spec == Init /\\ [][Next]_vars",
+        "",
+        "\\* Safety invariant: no tenant ever has concurrent active writes in two cells.",
+        "ExclusiveTenantRouting ==",
+        "    \\A t \\in Tenants :",
+        "        Cardinality({c \\in Cells : activeWrite[c][t]}) <= 1",
+        "",
+        "============================================================================="
+      ],
+      "spec_file": "CellRouting.tla",
+      "summary": "租户跨 Cell 切换的瞬间，旧 Cell 未停写而新 Cell 已接写即爆炸；验证路由状态机先排空旧 Cell 队列再放行新 Cell（EnableEpochDrain）收敛窗内独占归属。",
+      "title": "单元化路由收敛窗：状态机切流防跨 Cell 双写"
+    },
+    "cert-rotation-lock": {
+      "buggy": {
+        "config": "CertRotationLockBuggy.cfg",
+        "constants": {
+          "EnableDualRootEscape": false,
+          "MaxCA": 3
+        },
+        "depth": 5,
+        "distinct_states": 5,
+        "passed": false,
+        "states_generated": 6,
+        "trace": [
+          {
+            "action": "Init",
+            "diff": [],
+            "line_end": null,
+            "line_start": null,
+            "location": null,
+            "num": 1,
+            "vars": {
+              "activeCA": 1,
+              "caIssued": [
+                1
+              ],
+              "nextCA": 1,
+              "phase": "Steady",
+              "stagedBundle": [
+                1
+              ],
+              "systemExempt": false,
+              "trustBundle": [
+                1
+              ],
+              "webhookCA": 1,
+              "webhookUp": true,
+              "workloadCA": {
+                "api_client": 1,
+                "cert_mgr": 1,
+                "ingress": 1,
+                "worker": 1
+              }
+            }
+          },
+          {
+            "action": "StartRotation",
+            "diff": [
+              {
+                "after": 2,
+                "before": 1,
+                "var": "nextCA"
+              },
+              {
+                "after": "GenCA",
+                "before": "Steady",
+                "var": "phase"
+              }
+            ],
+            "line_end": 69,
+            "line_start": 64,
+            "location": "line 64, col 5 to line 69, col 67",
+            "num": 2,
+            "vars": {
+              "activeCA": 1,
+              "caIssued": [
+                1
+              ],
+              "nextCA": 2,
+              "phase": "GenCA",
+              "stagedBundle": [
+                1
+              ],
+              "systemExempt": false,
+              "trustBundle": [
+                1
+              ],
+              "webhookCA": 1,
+              "webhookUp": true,
+              "workloadCA": {
+                "api_client": 1,
+                "cert_mgr": 1,
+                "ingress": 1,
+                "worker": 1
+              }
+            }
+          },
+          {
+            "action": "GenerateNewCA",
+            "diff": [
+              {
+                "after": [
+                  1,
+                  2
+                ],
+                "before": [
+                  1
+                ],
+                "var": "caIssued"
+              },
+              {
+                "after": "StageTrust",
+                "before": "GenCA",
+                "var": "phase"
+              }
+            ],
+            "line_end": 77,
+            "line_start": 73,
+            "location": "line 73, col 5 to line 77, col 67",
+            "num": 3,
+            "vars": {
+              "activeCA": 1,
+              "caIssued": [
+                1,
+                2
+              ],
+              "nextCA": 2,
+              "phase": "StageTrust",
+              "stagedBundle": [
+                1
+              ],
+              "systemExempt": false,
+              "trustBundle": [
+                1
+              ],
+              "webhookCA": 1,
+              "webhookUp": true,
+              "workloadCA": {
+                "api_client": 1,
+                "cert_mgr": 1,
+                "ingress": 1,
+                "worker": 1
+              }
+            }
+          },
+          {
+            "action": "StageTrustBundle",
+            "diff": [
+              {
+                "after": [
+                  2
+                ],
+                "before": [
+                  1
+                ],
+                "var": "stagedBundle"
+              }
+            ],
+            "line_end": 87,
+            "line_start": 82,
+            "location": "line 82, col 5 to line 87, col 74",
+            "num": 4,
+            "vars": {
+              "activeCA": 1,
+              "caIssued": [
+                1,
+                2
+              ],
+              "nextCA": 2,
+              "phase": "StageTrust",
+              "stagedBundle": [
+                2
+              ],
+              "systemExempt": false,
+              "trustBundle": [
+                1
+              ],
+              "webhookCA": 1,
+              "webhookUp": true,
+              "workloadCA": {
+                "api_client": 1,
+                "cert_mgr": 1,
+                "ingress": 1,
+                "worker": 1
+              }
+            }
+          },
+          {
+            "action": "ActivateTrustBundle",
+            "diff": [
+              {
+                "after": "RotateCerts",
+                "before": "StageTrust",
+                "var": "phase"
+              },
+              {
+                "after": [
+                  2
+                ],
+                "before": [
+                  1
+                ],
+                "var": "trustBundle"
+              }
+            ],
+            "line_end": 96,
+            "line_start": 91,
+            "location": "line 91, col 5 to line 96, col 67",
+            "num": 5,
+            "vars": {
+              "activeCA": 1,
+              "caIssued": [
+                1,
+                2
+              ],
+              "nextCA": 2,
+              "phase": "RotateCerts",
+              "stagedBundle": [
+                2
+              ],
+              "systemExempt": false,
+              "trustBundle": [
+                2
+              ],
+              "webhookCA": 1,
+              "webhookUp": true,
+              "workloadCA": {
+                "api_client": 1,
+                "cert_mgr": 1,
+                "ingress": 1,
+                "worker": 1
+              }
+            }
+          }
+        ],
+        "violated": true,
+        "violated_invariant": "NoClusterLockout"
+      },
+      "chapter": "VER-07",
+      "guards": [
+        {
+          "description": "新旧根 CA 重叠窗口内双侧都被信任，且修复通道所在的系统命名空间免于拦截",
+          "name": "EnableDualRootEscape"
+        }
+      ],
+      "id": "cert-rotation-lock",
+      "invariant": "NoClusterLockout",
+      "module": "CertRotationLock",
+      "safe": {
+        "config": "CertRotationLockFixed.cfg",
+        "constants": {
+          "EnableDualRootEscape": true,
+          "MaxCA": 3
+        },
+        "depth": 24,
+        "distinct_states": 146,
+        "passed": true,
+        "states_generated": 479,
+        "violated": false
+      },
+      "source": [
+        "-------------------------- MODULE CertRotationLock --------------------------",
+        "\\* Formal specification of Short-Lived CA Rotation & Webhook Lockout (VER-07).",
+        "\\*",
+        "\\* Models cluster CA trust-bundle rotation when an admission webhook validates",
+        "\\* API mutations using the same cluster CA. Toggle EnableDualRootEscape:",
+        "\\*   - FALSE (Buggy): Single-root swap overwrites trustBundle with {nextCA}",
+        "\\*                    before webhook and workloads are re-signed, breaking TLS",
+        "\\*                    authentication and locking out self-healing mutations.",
+        "\\*   - TRUE  (Fixed): Dual-root overlap window keeps {oldCA, nextCA} trusted",
+        "\\*                    until webhook and all workloads rotate to nextCA, and",
+        "\\*                    critical system namespaces hold a webhook escape hatch.",
+        "",
+        "EXTENDS Naturals, FiniteSets",
+        "",
+        "CONSTANTS",
+        "    MaxCA,                  \\* Maximum CA generation modeled",
+        "    EnableDualRootEscape    \\* Guard: dual-root trust window + system escape hatch",
+        "",
+        "Workloads == {\"cert_mgr\", \"ingress\", \"api_client\", \"worker\"}",
+        "",
+        "VARIABLES",
+        "    activeCA,               \\* 1..MaxCA (current target CA generation)",
+        "    nextCA,                 \\* 1..MaxCA (incoming CA generation during rotation)",
+        "    caIssued,               \\* SUBSET (1..MaxCA)",
+        "    trustBundle,            \\* SUBSET (1..MaxCA) (active API server trust roots)",
+        "    stagedBundle,           \\* SUBSET (1..MaxCA) (staged ConfigMap bundle)",
+        "    webhookCA,              \\* 1..MaxCA (CA signing the admission webhook cert)",
+        "    webhookUp,              \\* BOOLEAN (webhook pod liveness)",
+        "    systemExempt,           \\* BOOLEAN (critical system namespaces bypass webhook)",
+        "    workloadCA,             \\* [Workloads -> 1..MaxCA]",
+        "    phase                   \\* {\"Steady\", \"GenCA\", \"StageTrust\", \"RotateCerts\", \"Prune\"}",
+        "",
+        "vars == <<",
+        "    activeCA, nextCA, caIssued, trustBundle, stagedBundle,",
+        "    webhookCA, webhookUp, systemExempt, workloadCA, phase",
+        ">>",
+        "",
+        "TypeOK ==",
+        "    /\\ activeCA \\in 1..MaxCA",
+        "    /\\ nextCA \\in 1..MaxCA",
+        "    /\\ caIssued \\subseteq (1..MaxCA)",
+        "    /\\ trustBundle \\subseteq (1..MaxCA)",
+        "    /\\ stagedBundle \\subseteq (1..MaxCA)",
+        "    /\\ webhookCA \\in 1..MaxCA",
+        "    /\\ webhookUp \\in BOOLEAN",
+        "    /\\ systemExempt \\in BOOLEAN",
+        "    /\\ workloadCA \\in [Workloads -> 1..MaxCA]",
+        "    /\\ phase \\in {\"Steady\", \"GenCA\", \"StageTrust\", \"RotateCerts\", \"Prune\"}",
+        "",
+        "Init ==",
+        "    /\\ activeCA = 1",
+        "    /\\ nextCA = 1",
+        "    /\\ caIssued = {1}",
+        "    /\\ trustBundle = {1}",
+        "    /\\ stagedBundle = {1}",
+        "    /\\ webhookCA = 1",
+        "    /\\ webhookUp = TRUE",
+        "    /\\ systemExempt = EnableDualRootEscape",
+        "    /\\ workloadCA = [w \\in Workloads |-> 1]",
+        "    /\\ phase = \"Steady\"",
+        "",
+        "\\* Operator starts a scheduled CA rotation to the next generation.",
+        "StartRotation ==",
+        "    /\\ phase = \"Steady\"",
+        "    /\\ activeCA < MaxCA",
+        "    /\\ nextCA' = activeCA + 1",
+        "    /\\ phase' = \"GenCA\"",
+        "    /\\ UNCHANGED <<activeCA, caIssued, trustBundle, stagedBundle,",
+        "                   webhookCA, webhookUp, systemExempt, workloadCA>>",
+        "",
+        "\\* PKI generates the new root CA keypair.",
+        "GenerateNewCA ==",
+        "    /\\ phase = \"GenCA\"",
+        "    /\\ caIssued' = caIssued \\cup {nextCA}",
+        "    /\\ phase' = \"StageTrust\"",
+        "    /\\ UNCHANGED <<activeCA, nextCA, trustBundle, stagedBundle,",
+        "                   webhookCA, webhookUp, systemExempt, workloadCA>>",
+        "",
+        "\\* Stage the updated trust bundle ConfigMap.",
+        "\\* Guard (EnableDualRootEscape): union old and new roots instead of replacing.",
+        "StageTrustBundle ==",
+        "    /\\ phase = \"StageTrust\"",
+        "    /\\ stagedBundle' = IF EnableDualRootEscape",
+        "                       THEN trustBundle \\cup {nextCA}",
+        "                       ELSE {nextCA}",
+        "    /\\ UNCHANGED <<activeCA, nextCA, caIssued, trustBundle,",
+        "                   webhookCA, webhookUp, systemExempt, workloadCA, phase>>",
+        "",
+        "\\* API server reloads the staged trust bundle into live TLS verification.",
+        "ActivateTrustBundle ==",
+        "    /\\ phase = \"StageTrust\"",
+        "    /\\ stagedBundle # trustBundle",
+        "    /\\ trustBundle' = stagedBundle",
+        "    /\\ phase' = \"RotateCerts\"",
+        "    /\\ UNCHANGED <<activeCA, nextCA, caIssued, stagedBundle,",
+        "                   webhookCA, webhookUp, systemExempt, workloadCA>>",
+        "",
+        "\\* Re-sign the admission webhook serving certificate with nextCA.",
+        "RotateWebhookCert ==",
+        "    /\\ phase = \"RotateCerts\"",
+        "    /\\ webhookCA # nextCA",
+        "    /\\ nextCA \\in trustBundle",
+        "    /\\ webhookCA' = nextCA",
+        "    /\\ UNCHANGED <<activeCA, nextCA, caIssued, trustBundle, stagedBundle,",
+        "                   webhookUp, systemExempt, workloadCA, phase>>",
+        "",
+        "\\* Re-sign a workload / cert-manager client certificate with nextCA.",
+        "RotateWorkloadCert(w) ==",
+        "    /\\ phase = \"RotateCerts\"",
+        "    /\\ workloadCA[w] # nextCA",
+        "    /\\ nextCA \\in trustBundle",
+        "    /\\ workloadCA' = [workloadCA EXCEPT ![w] = nextCA]",
+        "    /\\ UNCHANGED <<activeCA, nextCA, caIssued, trustBundle, stagedBundle,",
+        "                   webhookCA, webhookUp, systemExempt, phase>>",
+        "",
+        "\\* Enter prune phase once webhook and every workload hold nextCA certificates.",
+        "ReadyToPrune ==",
+        "    /\\ phase = \"RotateCerts\"",
+        "    /\\ webhookCA = nextCA",
+        "    /\\ \\A w \\in Workloads : workloadCA[w] = nextCA",
+        "    /\\ phase' = \"Prune\"",
+        "    /\\ UNCHANGED <<activeCA, nextCA, caIssued, trustBundle, stagedBundle,",
+        "                   webhookCA, webhookUp, systemExempt, workloadCA>>",
+        "",
+        "\\* Remove expired old CA root from trustBundle and finalize rotation.",
+        "PruneOldRoot ==",
+        "    /\\ phase = \"Prune\"",
+        "    /\\ trustBundle' = {nextCA}",
+        "    /\\ stagedBundle' = {nextCA}",
+        "    /\\ activeCA' = nextCA",
+        "    /\\ phase' = \"Steady\"",
+        "    /\\ UNCHANGED <<nextCA, caIssued, webhookCA, webhookUp, systemExempt, workloadCA>>",
+        "",
+        "\\* Transient webhook pod restart during certificate reload.",
+        "WebhookReloadStart ==",
+        "    /\\ phase = \"RotateCerts\"",
+        "    /\\ webhookUp",
+        "    /\\ webhookUp' = FALSE",
+        "    /\\ UNCHANGED <<activeCA, nextCA, caIssued, trustBundle, stagedBundle,",
+        "                   webhookCA, systemExempt, workloadCA, phase>>",
+        "",
+        "WebhookReloadDone ==",
+        "    /\\ ~webhookUp",
+        "    /\\ webhookUp' = TRUE",
+        "    /\\ UNCHANGED <<activeCA, nextCA, caIssued, trustBundle, stagedBundle,",
+        "                   webhookCA, systemExempt, workloadCA, phase>>",
+        "",
+        "Next ==",
+        "    \\/ StartRotation",
+        "    \\/ GenerateNewCA",
+        "    \\/ StageTrustBundle",
+        "    \\/ ActivateTrustBundle",
+        "    \\/ RotateWebhookCert",
+        "    \\/ ReadyToPrune",
+        "    \\/ PruneOldRoot",
+        "    \\/ WebhookReloadStart",
+        "    \\/ WebhookReloadDone",
+        "    \\/ \\E w \\in Workloads : RotateWorkloadCert(w)",
+        "",
+        "Spec == Init /\\ [][Next]_vars",
+        "",
+        "\\* All workloads can authenticate against the active trust bundle.",
+        "ClientsCanAuth ==",
+        "    \\A w \\in Workloads : workloadCA[w] \\in trustBundle",
+        "",
+        "\\* Admission webhook is reachable with valid TLS, or critical namespaces bypass it.",
+        "CanSelfHeal ==",
+        "    (webhookUp /\\ webhookCA \\in trustBundle) \\/ systemExempt",
+        "",
+        "\\* Safety invariant: cluster never locks out authentication or control-plane recovery.",
+        "NoClusterLockout ==",
+        "    ClientsCanAuth /\\ CanSelfHeal",
+        "",
+        "============================================================================="
+      ],
+      "spec_file": "CertRotationLock.tla",
+      "summary": "CA 换代时若准入 Webhook 仍持旧根，连修复证书的写操作也会被拒签形成自锁；验证双根信任窗重叠与系统命名空间豁免（EnableDualRootEscape）两轮轮换零锁死。",
+      "title": "证书轮换：双根信任窗 + 系统豁免防准入自锁"
+    },
+    "ci-workflow": {
+      "buggy": {
+        "config": "CIWorkflowBuggy.cfg",
+        "constants": {
+          "EnforceSpecAndDSTGate": false,
+          "MaxVer": 4
+        },
+        "depth": 5,
+        "distinct_states": 41,
+        "passed": false,
+        "states_generated": 54,
+        "trace": [
+          {
+            "action": "Init",
+            "diff": [],
+            "line_end": null,
+            "line_start": null,
+            "location": null,
+            "num": 1,
+            "vars": {
+              "codeAligned": true,
+              "codeVer": 1,
+              "dstPassedVer": 1,
+              "prStatus": "Clean",
+              "prodVer": 1,
+              "specVer": 1,
+              "tlcPassedVer": 1,
+              "verifiedReleases": [
+                1
+              ]
+            }
+          },
+          {
+            "action": "EditProtocolCode",
+            "diff": [
+              {
+                "after": false,
+                "before": true,
+                "var": "codeAligned"
+              },
+              {
+                "after": 2,
+                "before": 1,
+                "var": "codeVer"
+              },
+              {
+                "after": "Open",
+                "before": "Clean",
+                "var": "prStatus"
+              }
+            ],
+            "line_end": 60,
+            "line_start": 55,
+            "location": "line 55, col 5 to line 60, col 83",
+            "num": 2,
+            "vars": {
+              "codeAligned": false,
+              "codeVer": 2,
+              "dstPassedVer": 1,
+              "prStatus": "Open",
+              "prodVer": 1,
+              "specVer": 1,
+              "tlcPassedVer": 1,
+              "verifiedReleases": [
+                1
+              ]
+            }
+          },
+          {
+            "action": "ApprovePR",
+            "diff": [
+              {
+                "after": "Approved",
+                "before": "Open",
+                "var": "prStatus"
+              }
+            ],
+            "line_end": 88,
+            "line_start": 86,
+            "location": "line 86, col 5 to line 88, col 105",
+            "num": 3,
+            "vars": {
+              "codeAligned": false,
+              "codeVer": 2,
+              "dstPassedVer": 1,
+              "prStatus": "Approved",
+              "prodVer": 1,
+              "specVer": 1,
+              "tlcPassedVer": 1,
+              "verifiedReleases": [
+                1
+              ]
+            }
+          },
+          {
+            "action": "HotfixBypassMerge",
+            "diff": [
+              {
+                "after": "Merged",
+                "before": "Approved",
+                "var": "prStatus"
+              }
+            ],
+            "line_end": 106,
+            "line_start": 102,
+            "location": "line 102, col 5 to line 106, col 105",
+            "num": 4,
+            "vars": {
+              "codeAligned": false,
+              "codeVer": 2,
+              "dstPassedVer": 1,
+              "prStatus": "Merged",
+              "prodVer": 1,
+              "specVer": 1,
+              "tlcPassedVer": 1,
+              "verifiedReleases": [
+                1
+              ]
+            }
+          },
+          {
+            "action": "DeployToProd",
+            "diff": [
+              {
+                "after": "Clean",
+                "before": "Merged",
+                "var": "prStatus"
+              },
+              {
+                "after": 2,
+                "before": 1,
+                "var": "prodVer"
+              }
+            ],
+            "line_end": 113,
+            "line_start": 110,
+            "location": "line 110, col 5 to line 113, col 96",
+            "num": 5,
+            "vars": {
+              "codeAligned": false,
+              "codeVer": 2,
+              "dstPassedVer": 1,
+              "prStatus": "Clean",
+              "prodVer": 2,
+              "specVer": 1,
+              "tlcPassedVer": 1,
+              "verifiedReleases": [
+                1
+              ]
+            }
+          }
+        ],
+        "violated": true,
+        "violated_invariant": "NoUnverifiedRelease"
+      },
+      "chapter": "VER-16",
+      "guards": [
+        {
+          "description": "发布前必须完成规约一致性比对与确定性仿真回归，热修路径不可旁路任一把锁",
+          "name": "EnforceSpecAndDSTGate"
+        }
+      ],
+      "id": "ci-workflow",
+      "invariant": "NoUnverifiedRelease",
+      "module": "CIWorkflow",
+      "safe": {
+        "config": "CIWorkflowFixed.cfg",
+        "constants": {
+          "EnforceSpecAndDSTGate": true,
+          "MaxVer": 4
+        },
+        "depth": 23,
+        "distinct_states": 316,
+        "passed": true,
+        "states_generated": 779,
+        "violated": false
+      },
+      "source": [
+        "----------------------------- MODULE CIWorkflow -----------------------------",
+        "\\* Formal specification of Spec-to-Code CI Gate & DST Verification (VER-16).",
+        "\\*",
+        "\\* Models an engineering release pipeline binding TLA+ protocol specifications,",
+        "\\* TLC model checking, deterministic simulation testing (DST) seed suites, and",
+        "\\* production deployments. Toggle EnforceSpecAndDSTGate to contrast:",
+        "\\*   - FALSE (Buggy): Emergency hotfix merges bypass TLA+ spec alignment or DST",
+        "\\*                    seed gates, shipping an unverified version to production.",
+        "\\*   - TRUE  (Fixed): Every merged and deployed revision must match the verified",
+        "\\*                    spec version and pass both TLC and the DST seed suite.",
+        "",
+        "EXTENDS Naturals",
+        "",
+        "CONSTANTS",
+        "    MaxVer,                 \\* Maximum protocol/code revision modeled",
+        "    EnforceSpecAndDSTGate   \\* Guard: block merge/deploy unless spec+TLC+DST green",
+        "",
+        "VARIABLES",
+        "    specVer,                \\* 1..MaxVer (TLA+ spec revision on branch)",
+        "    codeVer,                \\* 1..MaxVer (implementation revision on branch)",
+        "    codeAligned,            \\* BOOLEAN (codeVer matches specVer contract)",
+        "    tlcPassedVer,           \\* 0..MaxVer (latest specVer verified by TLC)",
+        "    dstPassedVer,           \\* 0..MaxVer (latest codeVer verified by DST seeds)",
+        "    prStatus,               \\* {\"Clean\", \"Open\", \"Approved\", \"Merged\"}",
+        "    prodVer,                \\* 1..MaxVer (revision currently serving production)",
+        "    verifiedReleases        \\* SUBSET (1..MaxVer) (revisions verified end-to-end)",
+        "",
+        "vars == <<",
+        "    specVer, codeVer, codeAligned, tlcPassedVer, dstPassedVer,",
+        "    prStatus, prodVer, verifiedReleases",
+        ">>",
+        "",
+        "TypeOK ==",
+        "    /\\ specVer \\in 1..MaxVer",
+        "    /\\ codeVer \\in 1..MaxVer",
+        "    /\\ codeAligned \\in BOOLEAN",
+        "    /\\ tlcPassedVer \\in 0..MaxVer",
+        "    /\\ dstPassedVer \\in 0..MaxVer",
+        "    /\\ prStatus \\in {\"Clean\", \"Open\", \"Approved\", \"Merged\"}",
+        "    /\\ prodVer \\in 1..MaxVer",
+        "    /\\ verifiedReleases \\subseteq (1..MaxVer)",
+        "",
+        "Init ==",
+        "    /\\ specVer = 1",
+        "    /\\ codeVer = 1",
+        "    /\\ codeAligned = TRUE",
+        "    /\\ tlcPassedVer = 1",
+        "    /\\ dstPassedVer = 1",
+        "    /\\ prStatus = \"Clean\"",
+        "    /\\ prodVer = 1",
+        "    /\\ verifiedReleases = {1}",
+        "",
+        "\\* Developer modifies protocol implementation, opening a PR and invalidating alignment.",
+        "EditProtocolCode ==",
+        "    /\\ prStatus \\in {\"Clean\", \"Open\"}",
+        "    /\\ codeVer < MaxVer",
+        "    /\\ codeVer' = codeVer + 1",
+        "    /\\ codeAligned' = FALSE",
+        "    /\\ prStatus' = \"Open\"",
+        "    /\\ UNCHANGED <<specVer, tlcPassedVer, dstPassedVer, prodVer, verifiedReleases>>",
+        "",
+        "\\* Engineer updates TLA+ spec to match the new protocol code revision.",
+        "UpdateFormalSpec ==",
+        "    /\\ prStatus \\in {\"Open\", \"Approved\"}",
+        "    /\\ specVer < codeVer",
+        "    /\\ specVer' = codeVer",
+        "    /\\ codeAligned' = TRUE",
+        "    /\\ UNCHANGED <<codeVer, tlcPassedVer, dstPassedVer, prStatus, prodVer, verifiedReleases>>",
+        "",
+        "\\* CI runs TLC on the current TLA+ spec revision.",
+        "RunTLCGate ==",
+        "    /\\ prStatus \\in {\"Open\", \"Approved\"}",
+        "    /\\ tlcPassedVer < specVer",
+        "    /\\ tlcPassedVer' = specVer",
+        "    /\\ UNCHANGED <<specVer, codeVer, codeAligned, dstPassedVer, prStatus, prodVer, verifiedReleases>>",
+        "",
+        "\\* CI runs deterministic simulation (DST) seed corpus against the current code revision.",
+        "RunDSTGate ==",
+        "    /\\ prStatus \\in {\"Open\", \"Approved\"}",
+        "    /\\ dstPassedVer < codeVer",
+        "    /\\ dstPassedVer' = codeVer",
+        "    /\\ UNCHANGED <<specVer, codeVer, codeAligned, tlcPassedVer, prStatus, prodVer, verifiedReleases>>",
+        "",
+        "\\* Reviewer approves the open PR.",
+        "ApprovePR ==",
+        "    /\\ prStatus = \"Open\"",
+        "    /\\ prStatus' = \"Approved\"",
+        "    /\\ UNCHANGED <<specVer, codeVer, codeAligned, tlcPassedVer, dstPassedVer, prodVer, verifiedReleases>>",
+        "",
+        "\\* Standard gated merge: requires alignment + TLC green + DST green.",
+        "VerifiedMerge ==",
+        "    /\\ prStatus = \"Approved\"",
+        "    /\\ codeAligned",
+        "    /\\ tlcPassedVer = specVer",
+        "    /\\ dstPassedVer = codeVer",
+        "    /\\ prStatus' = \"Merged\"",
+        "    /\\ verifiedReleases' = verifiedReleases \\cup {codeVer}",
+        "    /\\ UNCHANGED <<specVer, codeVer, codeAligned, tlcPassedVer, dstPassedVer, prodVer>>",
+        "",
+        "\\* Emergency hotfix merge bypassing formal/DST gates (only possible when guard disabled).",
+        "HotfixBypassMerge ==",
+        "    /\\ ~EnforceSpecAndDSTGate",
+        "    /\\ prStatus = \"Approved\"",
+        "    /\\ ~(codeAligned /\\ tlcPassedVer = specVer /\\ dstPassedVer = codeVer)",
+        "    /\\ prStatus' = \"Merged\"",
+        "    /\\ UNCHANGED <<specVer, codeVer, codeAligned, tlcPassedVer, dstPassedVer, prodVer, verifiedReleases>>",
+        "",
+        "\\* Release pipeline deploys the merged revision to production.",
+        "DeployToProd ==",
+        "    /\\ prStatus = \"Merged\"",
+        "    /\\ prodVer' = codeVer",
+        "    /\\ prStatus' = \"Clean\"",
+        "    /\\ UNCHANGED <<specVer, codeVer, codeAligned, tlcPassedVer, dstPassedVer, verifiedReleases>>",
+        "",
+        "\\* Operator rolls production back to an earlier verified revision.",
+        "RollbackProd(v) ==",
+        "    /\\ v \\in verifiedReleases",
+        "    /\\ v < prodVer",
+        "    /\\ prodVer' = v",
+        "    /\\ UNCHANGED <<specVer, codeVer, codeAligned, tlcPassedVer, dstPassedVer, prStatus, verifiedReleases>>",
+        "",
+        "Next ==",
+        "    \\/ EditProtocolCode",
+        "    \\/ UpdateFormalSpec",
+        "    \\/ RunTLCGate",
+        "    \\/ RunDSTGate",
+        "    \\/ ApprovePR",
+        "    \\/ VerifiedMerge",
+        "    \\/ HotfixBypassMerge",
+        "    \\/ DeployToProd",
+        "    \\/ \\E v \\in 1..MaxVer : RollbackProd(v)",
+        "",
+        "Spec == Init /\\ [][Next]_vars",
+        "",
+        "\\* Safety invariant: production never runs a revision missing spec/TLC/DST verification.",
+        "NoUnverifiedRelease ==",
+        "    prodVer \\in verifiedReleases",
+        "",
+        "============================================================================="
+      ],
+      "spec_file": "CIWorkflow.tla",
+      "summary": "事故夜里绕过规约校验的紧急热修会让抽屉里的证明作废；验证「SPEC 比对 + DST 回归 + 评审锁」三锁链路（EnforceSpecAndDSTGate）不允许未经守门验证的变更进入发布。",
+      "title": "发布管线三锁：规约校验 + DST 必检防热修旁路"
+    },
+    "config-rollout": {
+      "buggy": {
+        "config": "ConfigRolloutBuggy.cfg",
+        "constants": {
+          "EnableCanaryGate": false,
+          "MaxVer": 4
+        },
+        "depth": 5,
+        "distinct_states": 22,
+        "passed": false,
+        "states_generated": 28,
+        "trace": [
+          {
+            "action": "Init",
+            "diff": [],
+            "line_end": null,
+            "line_start": null,
+            "location": null,
+            "num": 1,
+            "vars": {
+              "canaryPassed": true,
+              "cellHealth": {
+                "canary": "Healthy",
+                "cell_a": "Healthy",
+                "cell_b": "Healthy",
+                "cell_c": "Healthy"
+              },
+              "cellVer": {
+                "canary": 1,
+                "cell_a": 1,
+                "cell_b": 1,
+                "cell_c": 1
+              },
+              "lastGoodVer": 1,
+              "rolloutPhase": "Idle",
+              "targetVer": 1,
+              "verKind": [
+                "Good",
+                "Good",
+                "Good",
+                "Good"
+              ]
+            }
+          },
+          {
+            "action": "PublishConfig(\"Poison\")",
+            "diff": [
+              {
+                "after": false,
+                "before": true,
+                "var": "canaryPassed"
+              },
+              {
+                "after": "Staged",
+                "before": "Idle",
+                "var": "rolloutPhase"
+              },
+              {
+                "after": 2,
+                "before": 1,
+                "var": "targetVer"
+              },
+              {
+                "after": [
+                  "Good",
+                  "Poison",
+                  "Good",
+                  "Good"
+                ],
+                "before": [
+                  "Good",
+                  "Good",
+                  "Good",
+                  "Good"
+                ],
+                "var": "verKind"
+              }
+            ],
+            "line_end": 66,
+            "line_start": 58,
+            "location": "line 58, col 5 to line 66, col 53",
+            "num": 2,
+            "vars": {
+              "canaryPassed": false,
+              "cellHealth": {
+                "canary": "Healthy",
+                "cell_a": "Healthy",
+                "cell_b": "Healthy",
+                "cell_c": "Healthy"
+              },
+              "cellVer": {
+                "canary": 1,
+                "cell_a": 1,
+                "cell_b": 1,
+                "cell_c": 1
+              },
+              "lastGoodVer": 1,
+              "rolloutPhase": "Staged",
+              "targetVer": 2,
+              "verKind": [
+                "Good",
+                "Poison",
+                "Good",
+                "Good"
+              ]
+            }
+          },
+          {
+            "action": "StartRollout",
+            "diff": [
+              {
+                "after": "Rolling",
+                "before": "Staged",
+                "var": "rolloutPhase"
+              }
+            ],
+            "line_end": 72,
+            "line_start": 70,
+            "location": "line 70, col 5 to line 72, col 87",
+            "num": 3,
+            "vars": {
+              "canaryPassed": false,
+              "cellHealth": {
+                "canary": "Healthy",
+                "cell_a": "Healthy",
+                "cell_b": "Healthy",
+                "cell_c": "Healthy"
+              },
+              "cellVer": {
+                "canary": 1,
+                "cell_a": 1,
+                "cell_b": 1,
+                "cell_c": 1
+              },
+              "lastGoodVer": 1,
+              "rolloutPhase": "Rolling",
+              "targetVer": 2,
+              "verKind": [
+                "Good",
+                "Poison",
+                "Good",
+                "Good"
+              ]
+            }
+          },
+          {
+            "action": "PushCanary",
+            "diff": [
+              {
+                "after": {
+                  "canary": "Crashed",
+                  "cell_a": "Healthy",
+                  "cell_b": "Healthy",
+                  "cell_c": "Healthy"
+                },
+                "before": {
+                  "canary": "Healthy",
+                  "cell_a": "Healthy",
+                  "cell_b": "Healthy",
+                  "cell_c": "Healthy"
+                },
+                "var": "cellHealth"
+              },
+              {
+                "after": {
+                  "canary": 2,
+                  "cell_a": 1,
+                  "cell_b": 1,
+                  "cell_c": 1
+                },
+                "before": {
+                  "canary": 1,
+                  "cell_a": 1,
+                  "cell_b": 1,
+                  "cell_c": 1
+                },
+                "var": "cellVer"
+              }
+            ],
+            "line_end": 83,
+            "line_start": 76,
+            "location": "line 76, col 5 to line 83, col 80",
+            "num": 4,
+            "vars": {
+              "canaryPassed": false,
+              "cellHealth": {
+                "canary": "Crashed",
+                "cell_a": "Healthy",
+                "cell_b": "Healthy",
+                "cell_c": "Healthy"
+              },
+              "cellVer": {
+                "canary": 2,
+                "cell_a": 1,
+                "cell_b": 1,
+                "cell_c": 1
+              },
+              "lastGoodVer": 1,
+              "rolloutPhase": "Rolling",
+              "targetVer": 2,
+              "verKind": [
+                "Good",
+                "Poison",
+                "Good",
+                "Good"
+              ]
+            }
+          },
+          {
+            "action": "PushFleetCell(\"cell_a\")",
+            "diff": [
+              {
+                "after": {
+                  "canary": "Crashed",
+                  "cell_a": "Crashed",
+                  "cell_b": "Healthy",
+                  "cell_c": "Healthy"
+                },
+                "before": {
+                  "canary": "Crashed",
+                  "cell_a": "Healthy",
+                  "cell_b": "Healthy",
+                  "cell_c": "Healthy"
+                },
+                "var": "cellHealth"
+              },
+              {
+                "after": {
+                  "canary": 2,
+                  "cell_a": 2,
+                  "cell_b": 1,
+                  "cell_c": 1
+                },
+                "before": {
+                  "canary": 2,
+                  "cell_a": 1,
+                  "cell_b": 1,
+                  "cell_c": 1
+                },
+                "var": "cellVer"
+              }
+            ],
+            "line_end": 115,
+            "line_start": 106,
+            "location": "line 106, col 5 to line 115, col 80",
+            "num": 5,
+            "vars": {
+              "canaryPassed": false,
+              "cellHealth": {
+                "canary": "Crashed",
+                "cell_a": "Crashed",
+                "cell_b": "Healthy",
+                "cell_c": "Healthy"
+              },
+              "cellVer": {
+                "canary": 2,
+                "cell_a": 2,
+                "cell_b": 1,
+                "cell_c": 1
+              },
+              "lastGoodVer": 1,
+              "rolloutPhase": "Rolling",
+              "targetVer": 2,
+              "verKind": [
+                "Good",
+                "Poison",
+                "Good",
+                "Good"
+              ]
+            }
+          }
+        ],
+        "violated": true,
+        "violated_invariant": "NoGlobalOutage"
+      },
+      "chapter": "VER-06",
+      "guards": [
+        {
+          "description": "推送状态机在金丝雀健康确认前不允许推进到下一批次，并支持即时回滚",
+          "name": "EnableCanaryGate"
+        }
+      ],
+      "id": "config-rollout",
+      "invariant": "NoGlobalOutage",
+      "module": "ConfigRollout",
+      "safe": {
+        "config": "ConfigRolloutFixed.cfg",
+        "constants": {
+          "EnableCanaryGate": true,
+          "MaxVer": 4
+        },
+        "depth": 25,
+        "distinct_states": 127,
+        "passed": true,
+        "states_generated": 162,
+        "violated": false
+      },
+      "source": [
+        "--------------------------- MODULE ConfigRollout ---------------------------",
+        "\\* Formal specification of Global Config Rollout & Poison-Pill Canary Gate (VER-06).",
+        "\\*",
+        "\\* Models a control plane pushing monotonic configuration versions (which may",
+        "\\* contain a latent poison-pill crash bug) across 4 cells: 1 canary + 3 fleet.",
+        "\\* Toggle EnableCanaryGate to contrast:",
+        "\\*   - FALSE (Buggy): Control plane pushes unverified versions straight to fleet",
+        "\\*                    cells, crashing a majority of cells (global outage).",
+        "\\*   - TRUE  (Fixed): Every new version must bake and pass health verification on",
+        "\\*                    the canary cell before any production fleet cell receives it;",
+        "\\*                    poison pills are halted at canary and rolled back.",
+        "",
+        "EXTENDS Naturals, FiniteSets",
+        "",
+        "CONSTANTS",
+        "    MaxVer,             \\* Maximum configuration version modeled",
+        "    EnableCanaryGate    \\* Guard: enforce canary health gate before fleet push",
+        "",
+        "FleetCells == {\"cell_a\", \"cell_b\", \"cell_c\"}",
+        "Cells == {\"canary\"} \\cup FleetCells",
+        "",
+        "VARIABLES",
+        "    targetVer,          \\* 1..MaxVer (latest published config version)",
+        "    lastGoodVer,        \\* 1..MaxVer (most recent verified healthy version)",
+        "    verKind,            \\* [1..MaxVer -> {\"Good\", \"Poison\"}]",
+        "    rolloutPhase,       \\* {\"Idle\", \"Staged\", \"Rolling\", \"Halted\"}",
+        "    canaryPassed,       \\* BOOLEAN (canary passed health check on targetVer)",
+        "    cellVer,            \\* [Cells -> 1..MaxVer]",
+        "    cellHealth          \\* [Cells -> {\"Healthy\", \"Crashed\"}]",
+        "",
+        "vars == <<",
+        "    targetVer, lastGoodVer, verKind, rolloutPhase,",
+        "    canaryPassed, cellVer, cellHealth",
+        ">>",
+        "",
+        "HealthyCells == {c \\in Cells : cellHealth[c] = \"Healthy\"}",
+        "",
+        "TypeOK ==",
+        "    /\\ targetVer \\in 1..MaxVer",
+        "    /\\ lastGoodVer \\in 1..MaxVer",
+        "    /\\ verKind \\in [1..MaxVer -> {\"Good\", \"Poison\"}]",
+        "    /\\ rolloutPhase \\in {\"Idle\", \"Staged\", \"Rolling\", \"Halted\"}",
+        "    /\\ canaryPassed \\in BOOLEAN",
+        "    /\\ cellVer \\in [Cells -> 1..MaxVer]",
+        "    /\\ cellHealth \\in [Cells -> {\"Healthy\", \"Crashed\"}]",
+        "",
+        "Init ==",
+        "    /\\ targetVer = 1",
+        "    /\\ lastGoodVer = 1",
+        "    /\\ verKind = [v \\in 1..MaxVer |-> \"Good\"]",
+        "    /\\ rolloutPhase = \"Idle\"",
+        "    /\\ canaryPassed = TRUE",
+        "    /\\ cellVer = [c \\in Cells |-> 1]",
+        "    /\\ cellHealth = [c \\in Cells |-> \"Healthy\"]",
+        "",
+        "\\* Operator publishes a new monotonic config version (may be Good or Poison).",
+        "PublishConfig(kind) ==",
+        "    /\\ rolloutPhase = \"Idle\"",
+        "    /\\ targetVer < MaxVer",
+        "    /\\ kind \\in {\"Good\", \"Poison\"}",
+        "    /\\ LET nextV == targetVer + 1",
+        "       IN  /\\ targetVer' = nextV",
+        "           /\\ verKind' = [verKind EXCEPT ![nextV] = kind]",
+        "           /\\ rolloutPhase' = \"Staged\"",
+        "           /\\ canaryPassed' = FALSE",
+        "    /\\ UNCHANGED <<lastGoodVer, cellVer, cellHealth>>",
+        "",
+        "\\* Control plane opens rollout wave for targetVer.",
+        "StartRollout ==",
+        "    /\\ rolloutPhase = \"Staged\"",
+        "    /\\ rolloutPhase' = \"Rolling\"",
+        "    /\\ UNCHANGED <<targetVer, lastGoodVer, verKind, canaryPassed, cellVer, cellHealth>>",
+        "",
+        "\\* Control plane pushes targetVer to the canary cell.",
+        "PushCanary ==",
+        "    /\\ rolloutPhase = \"Rolling\"",
+        "    /\\ cellVer[\"canary\"] < targetVer",
+        "    /\\ cellVer' = [cellVer EXCEPT ![\"canary\"] = targetVer]",
+        "    /\\ cellHealth' = [",
+        "           cellHealth EXCEPT ![\"canary\"] =",
+        "               IF verKind[targetVer] = \"Poison\" THEN \"Crashed\" ELSE \"Healthy\"",
+        "       ]",
+        "    /\\ UNCHANGED <<targetVer, lastGoodVer, verKind, rolloutPhase, canaryPassed>>",
+        "",
+        "\\* Canary health probe passes when canary runs targetVer and stays Healthy.",
+        "ApproveCanary ==",
+        "    /\\ rolloutPhase = \"Rolling\"",
+        "    /\\ ~canaryPassed",
+        "    /\\ cellVer[\"canary\"] = targetVer",
+        "    /\\ cellHealth[\"canary\"] = \"Healthy\"",
+        "    /\\ canaryPassed' = TRUE",
+        "    /\\ lastGoodVer' = targetVer",
+        "    /\\ UNCHANGED <<targetVer, verKind, rolloutPhase, cellVer, cellHealth>>",
+        "",
+        "\\* Canary health probe detects crash and halts rollout for rollback.",
+        "HaltOnCanaryFail ==",
+        "    /\\ rolloutPhase = \"Rolling\"",
+        "    /\\ cellVer[\"canary\"] = targetVer",
+        "    /\\ cellHealth[\"canary\"] = \"Crashed\"",
+        "    /\\ rolloutPhase' = \"Halted\"",
+        "    /\\ UNCHANGED <<targetVer, lastGoodVer, verKind, canaryPassed, cellVer, cellHealth>>",
+        "",
+        "\\* Control plane pushes targetVer to a production fleet cell.",
+        "\\* Guard (EnableCanaryGate): fleet cells blocked until canaryPassed = TRUE.",
+        "PushFleetCell(c) ==",
+        "    /\\ c \\in FleetCells",
+        "    /\\ rolloutPhase = \"Rolling\"",
+        "    /\\ cellVer[c] < targetVer",
+        "    /\\ (EnableCanaryGate => canaryPassed)",
+        "    /\\ cellVer' = [cellVer EXCEPT ![c] = targetVer]",
+        "    /\\ cellHealth' = [",
+        "           cellHealth EXCEPT ![c] =",
+        "               IF verKind[targetVer] = \"Poison\" THEN \"Crashed\" ELSE \"Healthy\"",
+        "       ]",
+        "    /\\ UNCHANGED <<targetVer, lastGoodVer, verKind, rolloutPhase, canaryPassed>>",
+        "",
+        "\\* Roll back a crashed cell to lastGoodVer when rollout is halted.",
+        "RollbackCell(c) ==",
+        "    /\\ rolloutPhase = \"Halted\"",
+        "    /\\ cellHealth[c] = \"Crashed\"",
+        "    /\\ cellVer' = [cellVer EXCEPT ![c] = lastGoodVer]",
+        "    /\\ cellHealth' = [cellHealth EXCEPT ![c] = \"Healthy\"]",
+        "    /\\ UNCHANGED <<targetVer, lastGoodVer, verKind, rolloutPhase, canaryPassed>>",
+        "",
+        "\\* Complete rollout wave once all cells are healthy (either rolled forward or rolled back).",
+        "FinishWave ==",
+        "    /\\ rolloutPhase \\in {\"Rolling\", \"Halted\"}",
+        "    /\\ \\A c \\in Cells : cellHealth[c] = \"Healthy\"",
+        "    /\\ (rolloutPhase = \"Rolling\" => \\A c \\in Cells : cellVer[c] = targetVer)",
+        "    /\\ rolloutPhase' = \"Idle\"",
+        "    /\\ UNCHANGED <<targetVer, lastGoodVer, verKind, canaryPassed, cellVer, cellHealth>>",
+        "",
+        "Next ==",
+        "    \\/ \\E k \\in {\"Good\", \"Poison\"} : PublishConfig(k)",
+        "    \\/ StartRollout",
+        "    \\/ PushCanary",
+        "    \\/ ApproveCanary",
+        "    \\/ HaltOnCanaryFail",
+        "    \\/ FinishWave",
+        "    \\/ \\E c \\in FleetCells : PushFleetCell(c)",
+        "    \\/ \\E c \\in Cells : RollbackCell(c)",
+        "",
+        "Spec == Init /\\ [][Next]_vars",
+        "",
+        "\\* Safety invariant: strict majority (at least 3 of 4 cells) remains healthy at all times.",
+        "NoGlobalOutage ==",
+        "    Cardinality(HealthyCells) >= 3",
+        "",
+        "============================================================================="
+      ],
+      "spec_file": "ConfigRollout.tla",
+      "summary": "语法合法的配置也能在数秒内经配置总线摧毁全球单元；验证控制面「金丝雀全绿前不得扩大推送」的同步硬守卫（EnableCanaryGate），而非靠异步告警软止损。",
+      "title": "全局配置推送：金丝雀必检硬守卫防毒丸扩散"
+    },
+    "dual-write-migration": {
+      "buggy": {
+        "config": "DualWriteMigrationBuggy.cfg",
+        "constants": {
+          "EnableVersionCAS": false,
+          "MaxVer": 3
+        },
+        "depth": 5,
+        "distinct_states": 47,
+        "passed": false,
+        "states_generated": 71,
+        "trace": [
+          {
+            "action": "Init",
+            "diff": [],
+            "line_end": null,
+            "line_start": null,
+            "location": null,
+            "num": 1,
+            "vars": {
+              "backfillBuf": {
+                "k1": 0,
+                "k2": 0
+              },
+              "maxNewVer": {
+                "k1": 0,
+                "k2": 0
+              },
+              "newVer": {
+                "k1": 0,
+                "k2": 0
+              },
+              "oldVer": {
+                "k1": 1,
+                "k2": 1
+              },
+              "pendingDual": {
+                "k1": 0,
+                "k2": 0
+              },
+              "readTarget": "OldDB"
+            }
+          },
+          {
+            "action": "BackfillRead(\"k1\")",
+            "diff": [
+              {
+                "after": {
+                  "k1": 1,
+                  "k2": 0
+                },
+                "before": {
+                  "k1": 0,
+                  "k2": 0
+                },
+                "var": "backfillBuf"
+              }
+            ],
+            "line_end": 53,
+            "line_start": 50,
+            "location": "line 50, col 5 to line 53, col 71",
+            "num": 2,
+            "vars": {
+              "backfillBuf": {
+                "k1": 1,
+                "k2": 0
+              },
+              "maxNewVer": {
+                "k1": 0,
+                "k2": 0
+              },
+              "newVer": {
+                "k1": 0,
+                "k2": 0
+              },
+              "oldVer": {
+                "k1": 1,
+                "k2": 1
+              },
+              "pendingDual": {
+                "k1": 0,
+                "k2": 0
+              },
+              "readTarget": "OldDB"
+            }
+          },
+          {
+            "action": "LiveWriteOld(\"k1\")",
+            "diff": [
+              {
+                "after": {
+                  "k1": 2,
+                  "k2": 1
+                },
+                "before": {
+                  "k1": 1,
+                  "k2": 1
+                },
+                "var": "oldVer"
+              },
+              {
+                "after": {
+                  "k1": 2,
+                  "k2": 0
+                },
+                "before": {
+                  "k1": 0,
+                  "k2": 0
+                },
+                "var": "pendingDual"
+              }
+            ],
+            "line_end": 62,
+            "line_start": 57,
+            "location": "line 57, col 5 to line 62, col 63",
+            "num": 3,
+            "vars": {
+              "backfillBuf": {
+                "k1": 1,
+                "k2": 0
+              },
+              "maxNewVer": {
+                "k1": 0,
+                "k2": 0
+              },
+              "newVer": {
+                "k1": 0,
+                "k2": 0
+              },
+              "oldVer": {
+                "k1": 2,
+                "k2": 1
+              },
+              "pendingDual": {
+                "k1": 2,
+                "k2": 0
+              },
+              "readTarget": "OldDB"
+            }
+          },
+          {
+            "action": "LiveDualWriteNew(\"k1\")",
+            "diff": [
+              {
+                "after": {
+                  "k1": 2,
+                  "k2": 0
+                },
+                "before": {
+                  "k1": 0,
+                  "k2": 0
+                },
+                "var": "maxNewVer"
+              },
+              {
+                "after": {
+                  "k1": 2,
+                  "k2": 0
+                },
+                "before": {
+                  "k1": 0,
+                  "k2": 0
+                },
+                "var": "newVer"
+              },
+              {
+                "after": {
+                  "k1": 0,
+                  "k2": 0
+                },
+                "before": {
+                  "k1": 2,
+                  "k2": 0
+                },
+                "var": "pendingDual"
+              }
+            ],
+            "line_end": 72,
+            "line_start": 66,
+            "location": "line 66, col 5 to line 72, col 52",
+            "num": 4,
+            "vars": {
+              "backfillBuf": {
+                "k1": 1,
+                "k2": 0
+              },
+              "maxNewVer": {
+                "k1": 2,
+                "k2": 0
+              },
+              "newVer": {
+                "k1": 2,
+                "k2": 0
+              },
+              "oldVer": {
+                "k1": 2,
+                "k2": 1
+              },
+              "pendingDual": {
+                "k1": 0,
+                "k2": 0
+              },
+              "readTarget": "OldDB"
+            }
+          },
+          {
+            "action": "BackfillWriteNew(\"k1\")",
+            "diff": [
+              {
+                "after": {
+                  "k1": 0,
+                  "k2": 0
+                },
+                "before": {
+                  "k1": 1,
+                  "k2": 0
+                },
+                "var": "backfillBuf"
+              },
+              {
+                "after": {
+                  "k1": 1,
+                  "k2": 0
+                },
+                "before": {
+                  "k1": 2,
+                  "k2": 0
+                },
+                "var": "newVer"
+              }
+            ],
+            "line_end": 83,
+            "line_start": 77,
+            "location": "line 77, col 5 to line 83, col 52",
+            "num": 5,
+            "vars": {
+              "backfillBuf": {
+                "k1": 0,
+                "k2": 0
+              },
+              "maxNewVer": {
+                "k1": 2,
+                "k2": 0
+              },
+              "newVer": {
+                "k1": 1,
+                "k2": 0
+              },
+              "oldVer": {
+                "k1": 2,
+                "k2": 1
+              },
+              "pendingDual": {
+                "k1": 0,
+                "k2": 0
+              },
+              "readTarget": "OldDB"
+            }
+          }
+        ],
+        "violated": true,
+        "violated_invariant": "NoDataRegression"
+      },
+      "chapter": "VER-04",
+      "guards": [
+        {
+          "description": "写入仅当携带版本大于现存版本时生效，迟到回填与乱序双写被同一条防线拦下",
+          "name": "EnableVersionCAS"
+        }
+      ],
+      "id": "dual-write-migration",
+      "invariant": "NoDataRegression",
+      "module": "DualWriteMigration",
+      "safe": {
+        "config": "DualWriteMigrationFixed.cfg",
+        "constants": {
+          "EnableVersionCAS": true,
+          "MaxVer": 3
+        },
+        "depth": 13,
+        "distinct_states": 650,
+        "passed": true,
+        "states_generated": 2350,
+        "violated": false
+      },
+      "source": [
+        "------------------------- MODULE DualWriteMigration -------------------------",
+        "\\* Formal specification of Online Dual-Write Migration & Historical Backfill (VER-04).",
+        "\\*",
+        "\\* Models migrating keys from OldDB to NewDB while live traffic dual-writes to",
+        "\\* both databases and an asynchronous backfill worker copies historical rows.",
+        "\\* Toggle EnableVersionCAS to contrast:",
+        "\\*   - FALSE (Buggy): Backfill overwrites NewDB unconditionally, silently",
+        "\\*                    regressing a row that live dual-write already updated.",
+        "\\*   - TRUE  (Fixed): Backfill and dual-write apply version-guarded CAS",
+        "\\*                    (UPDATE ... WHERE version < incoming_version).",
+        "",
+        "EXTENDS Naturals",
+        "",
+        "CONSTANTS",
+        "    MaxVer,             \\* Maximum logical row version modeled",
+        "    EnableVersionCAS    \\* Guard: require incoming version > current NewDB version",
+        "",
+        "Keys == {\"k1\", \"k2\"}",
+        "",
+        "VARIABLES",
+        "    oldVer,             \\* [Keys -> 1..MaxVer] (authoritative version in OldDB)",
+        "    newVer,             \\* [Keys -> 0..MaxVer] (current version in NewDB; 0 = absent)",
+        "    maxNewVer,          \\* [Keys -> 0..MaxVer] (highest version ever written to NewDB)",
+        "    pendingDual,        \\* [Keys -> 0..MaxVer] (in-flight live dual-write version)",
+        "    backfillBuf,        \\* [Keys -> 0..MaxVer] (snapshot read by backfill worker)",
+        "    readTarget          \\* {\"OldDB\", \"NewDB\"} (where application reads are routed)",
+        "",
+        "vars == <<oldVer, newVer, maxNewVer, pendingDual, backfillBuf, readTarget>>",
+        "",
+        "Max(a, b) == IF a >= b THEN a ELSE b",
+        "",
+        "TypeOK ==",
+        "    /\\ oldVer \\in [Keys -> 1..MaxVer]",
+        "    /\\ newVer \\in [Keys -> 0..MaxVer]",
+        "    /\\ maxNewVer \\in [Keys -> 0..MaxVer]",
+        "    /\\ pendingDual \\in [Keys -> 0..MaxVer]",
+        "    /\\ backfillBuf \\in [Keys -> 0..MaxVer]",
+        "    /\\ readTarget \\in {\"OldDB\", \"NewDB\"}",
+        "",
+        "Init ==",
+        "    /\\ oldVer = [k \\in Keys |-> 1]",
+        "    /\\ newVer = [k \\in Keys |-> 0]",
+        "    /\\ maxNewVer = [k \\in Keys |-> 0]",
+        "    /\\ pendingDual = [k \\in Keys |-> 0]",
+        "    /\\ backfillBuf = [k \\in Keys |-> 0]",
+        "    /\\ readTarget = \"OldDB\"",
+        "",
+        "\\* Background backfill worker reads historical row snapshot from OldDB.",
+        "BackfillRead(k) ==",
+        "    /\\ readTarget = \"OldDB\"",
+        "    /\\ backfillBuf[k] = 0",
+        "    /\\ backfillBuf' = [backfillBuf EXCEPT ![k] = oldVer[k]]",
+        "    /\\ UNCHANGED <<oldVer, newVer, maxNewVer, pendingDual, readTarget>>",
+        "",
+        "\\* Live traffic writes a new version to OldDB and enqueues dual-write to NewDB.",
+        "LiveWriteOld(k) ==",
+        "    /\\ oldVer[k] < MaxVer",
+        "    /\\ pendingDual[k] = 0",
+        "    /\\ LET nextV == oldVer[k] + 1",
+        "       IN  /\\ oldVer' = [oldVer EXCEPT ![k] = nextV]",
+        "           /\\ pendingDual' = [pendingDual EXCEPT ![k] = nextV]",
+        "    /\\ UNCHANGED <<newVer, maxNewVer, backfillBuf, readTarget>>",
+        "",
+        "\\* In-flight live dual-write lands on NewDB.",
+        "LiveDualWriteNew(k) ==",
+        "    /\\ pendingDual[k] > 0",
+        "    /\\ LET v == pendingDual[k]",
+        "           applied == IF EnableVersionCAS THEN Max(newVer[k], v) ELSE v",
+        "       IN  /\\ newVer' = [newVer EXCEPT ![k] = applied]",
+        "           /\\ maxNewVer' = [maxNewVer EXCEPT ![k] = Max(maxNewVer[k], applied)]",
+        "           /\\ pendingDual' = [pendingDual EXCEPT ![k] = 0]",
+        "    /\\ UNCHANGED <<oldVer, backfillBuf, readTarget>>",
+        "",
+        "\\* Backfill worker flushes its buffered snapshot to NewDB.",
+        "\\* Guard (EnableVersionCAS): conditional upsert preserves newer live writes.",
+        "BackfillWriteNew(k) ==",
+        "    /\\ backfillBuf[k] > 0",
+        "    /\\ LET v == backfillBuf[k]",
+        "           applied == IF EnableVersionCAS THEN Max(newVer[k], v) ELSE v",
+        "       IN  /\\ newVer' = [newVer EXCEPT ![k] = applied]",
+        "           /\\ maxNewVer' = [maxNewVer EXCEPT ![k] = Max(maxNewVer[k], applied)]",
+        "           /\\ backfillBuf' = [backfillBuf EXCEPT ![k] = 0]",
+        "    /\\ UNCHANGED <<oldVer, pendingDual, readTarget>>",
+        "",
+        "\\* Cut over application reads to NewDB once all keys are caught up and idle.",
+        "CutoverRead ==",
+        "    /\\ readTarget = \"OldDB\"",
+        "    /\\ \\A k \\in Keys :",
+        "        /\\ backfillBuf[k] = 0",
+        "        /\\ pendingDual[k] = 0",
+        "        /\\ newVer[k] = oldVer[k]",
+        "    /\\ readTarget' = \"NewDB\"",
+        "    /\\ UNCHANGED <<oldVer, newVer, maxNewVer, pendingDual, backfillBuf>>",
+        "",
+        "Next ==",
+        "    \\/ CutoverRead",
+        "    \\/ \\E k \\in Keys :",
+        "        \\/ BackfillRead(k)",
+        "        \\/ LiveWriteOld(k)",
+        "        \\/ LiveDualWriteNew(k)",
+        "        \\/ BackfillWriteNew(k)",
+        "",
+        "Spec == Init /\\ [][Next]_vars",
+        "",
+        "\\* Safety invariant: NewDB never silently regresses to a version older than its peak.",
+        "NoDataRegression ==",
+        "    \\A k \\in Keys : newVer[k] >= maxNewVer[k]",
+        "",
+        "============================================================================="
+      ],
+      "spec_file": "DualWriteMigration.tla",
+      "summary": "先双写、再回填、后切读的在线迁移里，迟到的历史回填写可静默覆盖线上更高版本；验证新库存储端必须执行单调版本 CAS（EnableVersionCAS）保持零数据回退。",
+      "title": "在线双写迁移：单调版本 CAS 防回填覆盖"
+    },
+    "lease-fencing": {
+      "buggy": {
+        "config": "LeaseFencingBuggy.cfg",
+        "constants": {
+          "EnableFencing": false,
+          "MaxToken": 3
+        },
+        "depth": 9,
+        "distinct_states": 167,
+        "passed": false,
+        "states_generated": 218,
+        "trace": [
+          {
+            "action": "Init",
+            "diff": [],
+            "line_end": null,
+            "line_start": null,
+            "location": null,
+            "num": 1,
+            "vars": {
+              "clientToken": {
+                "c1": 0,
+                "c2": 0
+              },
+              "leaseHolder": "none",
+              "lockToken": 0,
+              "maxToken": 0,
+              "paused": {
+                "c1": false,
+                "c2": false
+              },
+              "pendingWrite": {
+                "c1": 0,
+                "c2": 0
+              },
+              "storageVal": 0
+            }
+          },
+          {
+            "action": "AcquireLease(\"c1\")",
+            "diff": [
+              {
+                "after": {
+                  "c1": 1,
+                  "c2": 0
+                },
+                "before": {
+                  "c1": 0,
+                  "c2": 0
+                },
+                "var": "clientToken"
+              },
+              {
+                "after": "c1",
+                "before": "none",
+                "var": "leaseHolder"
+              },
+              {
+                "after": 1,
+                "before": 0,
+                "var": "lockToken"
+              }
+            ],
+            "line_end": 62,
+            "line_start": 55,
+            "location": "line 55, col 5 to line 62, col 63",
+            "num": 2,
+            "vars": {
+              "clientToken": {
+                "c1": 1,
+                "c2": 0
+              },
+              "leaseHolder": "c1",
+              "lockToken": 1,
+              "maxToken": 0,
+              "paused": {
+                "c1": false,
+                "c2": false
+              },
+              "pendingWrite": {
+                "c1": 0,
+                "c2": 0
+              },
+              "storageVal": 0
+            }
+          },
+          {
+            "action": "PrepareWrite(\"c1\")",
+            "diff": [
+              {
+                "after": {
+                  "c1": 1,
+                  "c2": 0
+                },
+                "before": {
+                  "c1": 0,
+                  "c2": 0
+                },
+                "var": "pendingWrite"
+              }
+            ],
+            "line_end": 71,
+            "line_start": 66,
+            "location": "line 66, col 5 to line 71, col 86",
+            "num": 3,
+            "vars": {
+              "clientToken": {
+                "c1": 1,
+                "c2": 0
+              },
+              "leaseHolder": "c1",
+              "lockToken": 1,
+              "maxToken": 0,
+              "paused": {
+                "c1": false,
+                "c2": false
+              },
+              "pendingWrite": {
+                "c1": 1,
+                "c2": 0
+              },
+              "storageVal": 0
+            }
+          },
+          {
+            "action": "GCPauseExceedsLease(\"c1\")",
+            "diff": [
+              {
+                "after": "none",
+                "before": "c1",
+                "var": "leaseHolder"
+              },
+              {
+                "after": {
+                  "c1": true,
+                  "c2": false
+                },
+                "before": {
+                  "c1": false,
+                  "c2": false
+                },
+                "var": "paused"
+              }
+            ],
+            "line_end": 80,
+            "line_start": 75,
+            "location": "line 75, col 5 to line 80, col 79",
+            "num": 4,
+            "vars": {
+              "clientToken": {
+                "c1": 1,
+                "c2": 0
+              },
+              "leaseHolder": "none",
+              "lockToken": 1,
+              "maxToken": 0,
+              "paused": {
+                "c1": true,
+                "c2": false
+              },
+              "pendingWrite": {
+                "c1": 1,
+                "c2": 0
+              },
+              "storageVal": 0
+            }
+          },
+          {
+            "action": "GCResume(\"c1\")",
+            "diff": [
+              {
+                "after": {
+                  "c1": false,
+                  "c2": false
+                },
+                "before": {
+                  "c1": true,
+                  "c2": false
+                },
+                "var": "paused"
+              }
+            ],
+            "line_end": 86,
+            "line_start": 84,
+            "location": "line 84, col 5 to line 86, col 92",
+            "num": 5,
+            "vars": {
+              "clientToken": {
+                "c1": 1,
+                "c2": 0
+              },
+              "leaseHolder": "none",
+              "lockToken": 1,
+              "maxToken": 0,
+              "paused": {
+                "c1": false,
+                "c2": false
+              },
+              "pendingWrite": {
+                "c1": 1,
+                "c2": 0
+              },
+              "storageVal": 0
+            }
+          },
+          {
+            "action": "AcquireLease(\"c2\")",
+            "diff": [
+              {
+                "after": {
+                  "c1": 1,
+                  "c2": 2
+                },
+                "before": {
+                  "c1": 1,
+                  "c2": 0
+                },
+                "var": "clientToken"
+              },
+              {
+                "after": "c2",
+                "before": "none",
+                "var": "leaseHolder"
+              },
+              {
+                "after": 2,
+                "before": 1,
+                "var": "lockToken"
+              }
+            ],
+            "line_end": 62,
+            "line_start": 55,
+            "location": "line 55, col 5 to line 62, col 63",
+            "num": 6,
+            "vars": {
+              "clientToken": {
+                "c1": 1,
+                "c2": 2
+              },
+              "leaseHolder": "c2",
+              "lockToken": 2,
+              "maxToken": 0,
+              "paused": {
+                "c1": false,
+                "c2": false
+              },
+              "pendingWrite": {
+                "c1": 1,
+                "c2": 0
+              },
+              "storageVal": 0
+            }
+          },
+          {
+            "action": "PrepareWrite(\"c2\")",
+            "diff": [
+              {
+                "after": {
+                  "c1": 1,
+                  "c2": 2
+                },
+                "before": {
+                  "c1": 1,
+                  "c2": 0
+                },
+                "var": "pendingWrite"
+              }
+            ],
+            "line_end": 71,
+            "line_start": 66,
+            "location": "line 66, col 5 to line 71, col 86",
+            "num": 7,
+            "vars": {
+              "clientToken": {
+                "c1": 1,
+                "c2": 2
+              },
+              "leaseHolder": "c2",
+              "lockToken": 2,
+              "maxToken": 0,
+              "paused": {
+                "c1": false,
+                "c2": false
+              },
+              "pendingWrite": {
+                "c1": 1,
+                "c2": 2
+              },
+              "storageVal": 0
+            }
+          },
+          {
+            "action": "StorageProcessWrite(\"c2\")",
+            "diff": [
+              {
+                "after": 2,
+                "before": 0,
+                "var": "maxToken"
+              },
+              {
+                "after": {
+                  "c1": 1,
+                  "c2": 0
+                },
+                "before": {
+                  "c1": 1,
+                  "c2": 2
+                },
+                "var": "pendingWrite"
+              },
+              {
+                "after": 2,
+                "before": 0,
+                "var": "storageVal"
+              }
+            ],
+            "line_end": 110,
+            "line_start": 99,
+            "location": "line 99, col 5 to line 110, col 64",
+            "num": 8,
+            "vars": {
+              "clientToken": {
+                "c1": 1,
+                "c2": 2
+              },
+              "leaseHolder": "c2",
+              "lockToken": 2,
+              "maxToken": 2,
+              "paused": {
+                "c1": false,
+                "c2": false
+              },
+              "pendingWrite": {
+                "c1": 1,
+                "c2": 0
+              },
+              "storageVal": 2
+            }
+          },
+          {
+            "action": "StorageProcessWrite(\"c1\")",
+            "diff": [
+              {
+                "after": {
+                  "c1": 0,
+                  "c2": 0
+                },
+                "before": {
+                  "c1": 1,
+                  "c2": 0
+                },
+                "var": "pendingWrite"
+              },
+              {
+                "after": 1,
+                "before": 2,
+                "var": "storageVal"
+              }
+            ],
+            "line_end": 110,
+            "line_start": 99,
+            "location": "line 99, col 5 to line 110, col 64",
+            "num": 9,
+            "vars": {
+              "clientToken": {
+                "c1": 1,
+                "c2": 2
+              },
+              "leaseHolder": "c2",
+              "lockToken": 2,
+              "maxToken": 2,
+              "paused": {
+                "c1": false,
+                "c2": false
+              },
+              "pendingWrite": {
+                "c1": 0,
+                "c2": 0
+              },
+              "storageVal": 1
+            }
+          }
+        ],
+        "violated": true,
+        "violated_invariant": "NoStaleWrite"
+      },
+      "chapter": "VER-02",
+      "guards": [
+        {
+          "description": "存储端拒绝 token 小于等于当前最大值的写请求，使迟到写被幂等拦截",
+          "name": "EnableFencing"
+        }
+      ],
+      "id": "lease-fencing",
+      "invariant": "NoStaleWrite",
+      "module": "LeaseFencing",
+      "safe": {
+        "config": "LeaseFencingFixed.cfg",
+        "constants": {
+          "EnableFencing": true,
+          "MaxToken": 3
+        },
+        "depth": 13,
+        "distinct_states": 421,
+        "passed": true,
+        "states_generated": 803,
+        "violated": false
+      },
+      "source": [
+        "---------------------------- MODULE LeaseFencing ----------------------------",
+        "\\* Formal specification of Leases, GC Pauses, and Monotonic Fencing Tokens (VER-02).",
+        "\\*",
+        "\\* Models clients acquiring time-bounded leases from a lock service and writing",
+        "\\* to a shared storage node. A client may suffer a JVM GC pause after preparing",
+        "\\* a write; while paused, its lease expires and a newer client commits a write",
+        "\\* with a higher fencing token. Toggle EnableFencing to contrast:",
+        "\\*   - FALSE (Buggy): Storage applies arriving writes blindly, letting a resumed",
+        "\\*                    zombie client overwrite newer data with a stale token.",
+        "\\*   - TRUE  (Fixed): Storage tracks monotonic maxToken and rejects any write",
+        "\\*                    carrying token < maxToken.",
+        "",
+        "EXTENDS Naturals",
+        "",
+        "CONSTANTS",
+        "    MaxToken,           \\* Maximum monotonic fencing token issued by lock service",
+        "    EnableFencing       \\* Guard: storage rejects writes with token < maxToken",
+        "",
+        "Clients == {\"c1\", \"c2\"}",
+        "",
+        "VARIABLES",
+        "    lockToken,          \\* 0..MaxToken (monotonic token counter on lock service)",
+        "    leaseHolder,        \\* Clients \\cup {\"none\"}",
+        "    clientToken,        \\* [Clients -> 0..MaxToken] (token held by each client)",
+        "    pendingWrite,       \\* [Clients -> 0..MaxToken] (in-flight write token; 0 = none)",
+        "    paused,             \\* [Clients -> BOOLEAN] (client stalled in GC pause)",
+        "    storageVal,         \\* 0..MaxToken (token of the most recent write applied)",
+        "    maxToken            \\* 0..MaxToken (highest token ever applied to storage)",
+        "",
+        "vars == <<",
+        "    lockToken, leaseHolder, clientToken, pendingWrite,",
+        "    paused, storageVal, maxToken",
+        ">>",
+        "",
+        "TypeOK ==",
+        "    /\\ lockToken \\in 0..MaxToken",
+        "    /\\ leaseHolder \\in Clients \\cup {\"none\"}",
+        "    /\\ clientToken \\in [Clients -> 0..MaxToken]",
+        "    /\\ pendingWrite \\in [Clients -> 0..MaxToken]",
+        "    /\\ paused \\in [Clients -> BOOLEAN]",
+        "    /\\ storageVal \\in 0..MaxToken",
+        "    /\\ maxToken \\in 0..MaxToken",
+        "",
+        "Init ==",
+        "    /\\ lockToken = 0",
+        "    /\\ leaseHolder = \"none\"",
+        "    /\\ clientToken = [c \\in Clients |-> 0]",
+        "    /\\ pendingWrite = [c \\in Clients |-> 0]",
+        "    /\\ paused = [c \\in Clients |-> FALSE]",
+        "    /\\ storageVal = 0",
+        "    /\\ maxToken = 0",
+        "",
+        "\\* An idle, unpaused client acquires an exclusive lease and receives a fresh token.",
+        "AcquireLease(c) ==",
+        "    /\\ leaseHolder = \"none\"",
+        "    /\\ ~paused[c]",
+        "    /\\ pendingWrite[c] = 0",
+        "    /\\ lockToken < MaxToken",
+        "    /\\ lockToken' = lockToken + 1",
+        "    /\\ leaseHolder' = c",
+        "    /\\ clientToken' = [clientToken EXCEPT ![c] = lockToken + 1]",
+        "    /\\ UNCHANGED <<pendingWrite, paused, storageVal, maxToken>>",
+        "",
+        "\\* Current lease holder prepares a write carrying its fencing token.",
+        "PrepareWrite(c) ==",
+        "    /\\ leaseHolder = c",
+        "    /\\ ~paused[c]",
+        "    /\\ clientToken[c] > 0",
+        "    /\\ pendingWrite[c] = 0",
+        "    /\\ pendingWrite' = [pendingWrite EXCEPT ![c] = clientToken[c]]",
+        "    /\\ UNCHANGED <<lockToken, leaseHolder, clientToken, paused, storageVal, maxToken>>",
+        "",
+        "\\* Client enters a stop-the-world GC pause longer than lease TTL; lock service revokes lease.",
+        "GCPauseExceedsLease(c) ==",
+        "    /\\ leaseHolder = c",
+        "    /\\ ~paused[c]",
+        "    /\\ pendingWrite[c] > 0",
+        "    /\\ paused' = [paused EXCEPT ![c] = TRUE]",
+        "    /\\ leaseHolder' = \"none\"",
+        "    /\\ UNCHANGED <<lockToken, clientToken, pendingWrite, storageVal, maxToken>>",
+        "",
+        "\\* Paused client wakes up from GC (still unaware its lease expired).",
+        "GCResume(c) ==",
+        "    /\\ paused[c]",
+        "    /\\ paused' = [paused EXCEPT ![c] = FALSE]",
+        "    /\\ UNCHANGED <<lockToken, leaseHolder, clientToken, pendingWrite, storageVal, maxToken>>",
+        "",
+        "\\* Client voluntarily releases its lease after finishing work.",
+        "ReleaseLease(c) ==",
+        "    /\\ leaseHolder = c",
+        "    /\\ ~paused[c]",
+        "    /\\ pendingWrite[c] = 0",
+        "    /\\ leaseHolder' = \"none\"",
+        "    /\\ UNCHANGED <<lockToken, clientToken, pendingWrite, paused, storageVal, maxToken>>",
+        "",
+        "\\* Storage receives and processes a pending write from an unpaused client.",
+        "\\* Guard (EnableFencing): reject writes whose token is strictly less than maxToken.",
+        "StorageProcessWrite(c) ==",
+        "    /\\ ~paused[c]",
+        "    /\\ pendingWrite[c] > 0",
+        "    /\\ LET tok == pendingWrite[c]",
+        "       IN  IF EnableFencing /\\ tok < maxToken",
+        "           THEN \\* Fencing token rejected by storage node",
+        "                /\\ pendingWrite' = [pendingWrite EXCEPT ![c] = 0]",
+        "                /\\ UNCHANGED <<storageVal, maxToken>>",
+        "           ELSE \\* Write applied to storage node",
+        "                /\\ storageVal' = tok",
+        "                /\\ maxToken' = IF tok > maxToken THEN tok ELSE maxToken",
+        "                /\\ pendingWrite' = [pendingWrite EXCEPT ![c] = 0]",
+        "    /\\ UNCHANGED <<lockToken, leaseHolder, clientToken, paused>>",
+        "",
+        "Next ==",
+        "    \\E c \\in Clients :",
+        "        \\/ AcquireLease(c)",
+        "        \\/ PrepareWrite(c)",
+        "        \\/ GCPauseExceedsLease(c)",
+        "        \\/ GCResume(c)",
+        "        \\/ ReleaseLease(c)",
+        "        \\/ StorageProcessWrite(c)",
+        "",
+        "Spec == Init /\\ [][Next]_vars",
+        "",
+        "\\* Safety invariant: storage never regresses to a value from an older fencing token.",
+        "NoStaleWrite ==",
+        "    storageVal >= maxToken",
+        "",
+        "============================================================================="
+      ],
+      "spec_file": "LeaseFencing.tla",
+      "summary": "旧主持租约时进入 GC 停顿，期间新主获租落盘；验证存储端必须校验单调递增的 Fencing Token（EnableFencing），否则旧主苏醒后的迟到写会覆写新主数据。",
+      "title": "租约 + GC 停顿：单调 Fencing Token 防僵尸写"
+    },
+    "region-failover": {
+      "buggy": {
+        "config": "RegionFailoverBuggy.cfg",
+        "constants": {
+          "MaxEpoch": 2,
+          "UseWitnessQuorum": false
+        },
+        "depth": 5,
+        "distinct_states": 26,
+        "passed": false,
+        "states_generated": 59,
+        "trace": [
+          {
+            "action": "Init",
+            "diff": [],
+            "line_end": null,
+            "line_start": null,
+            "location": null,
+            "num": 1,
+            "vars": {
+              "failoverReq": {
+                "us_east": false,
+                "us_west": false
+              },
+              "leaseExpired": false,
+              "peerLost": {
+                "us_east": false,
+                "us_west": false
+              },
+              "regEpoch": {
+                "us_east": 1,
+                "us_west": 1
+              },
+              "regLinkUp": true,
+              "regState": {
+                "us_east": "Active",
+                "us_west": "Standby"
+              },
+              "witReach": {
+                "us_east": true,
+                "us_west": true
+              },
+              "witnessEpoch": 1,
+              "witnessOwner": "us_east"
+            }
+          },
+          {
+            "action": "PartitionRegions",
+            "diff": [
+              {
+                "after": false,
+                "before": true,
+                "var": "regLinkUp"
+              }
+            ],
+            "line_end": 64,
+            "line_start": 61,
+            "location": "line 61, col 5 to line 64, col 61",
+            "num": 2,
+            "vars": {
+              "failoverReq": {
+                "us_east": false,
+                "us_west": false
+              },
+              "leaseExpired": false,
+              "peerLost": {
+                "us_east": false,
+                "us_west": false
+              },
+              "regEpoch": {
+                "us_east": 1,
+                "us_west": 1
+              },
+              "regLinkUp": false,
+              "regState": {
+                "us_east": "Active",
+                "us_west": "Standby"
+              },
+              "witReach": {
+                "us_east": true,
+                "us_west": true
+              },
+              "witnessEpoch": 1,
+              "witnessOwner": "us_east"
+            }
+          },
+          {
+            "action": "DetectPeerLoss(\"us_west\")",
+            "diff": [
+              {
+                "after": {
+                  "us_east": false,
+                  "us_west": true
+                },
+                "before": {
+                  "us_east": false,
+                  "us_west": false
+                },
+                "var": "peerLost"
+              }
+            ],
+            "line_end": 95,
+            "line_start": 90,
+            "location": "line 90, col 5 to line 95, col 61",
+            "num": 3,
+            "vars": {
+              "failoverReq": {
+                "us_east": false,
+                "us_west": false
+              },
+              "leaseExpired": false,
+              "peerLost": {
+                "us_east": false,
+                "us_west": true
+              },
+              "regEpoch": {
+                "us_east": 1,
+                "us_west": 1
+              },
+              "regLinkUp": false,
+              "regState": {
+                "us_east": "Active",
+                "us_west": "Standby"
+              },
+              "witReach": {
+                "us_east": true,
+                "us_west": true
+              },
+              "witnessEpoch": 1,
+              "witnessOwner": "us_east"
+            }
+          },
+          {
+            "action": "RequestFailover(\"us_west\")",
+            "diff": [
+              {
+                "after": {
+                  "us_east": false,
+                  "us_west": true
+                },
+                "before": {
+                  "us_east": false,
+                  "us_west": false
+                },
+                "var": "failoverReq"
+              }
+            ],
+            "line_end": 104,
+            "line_start": 99,
+            "location": "line 99, col 5 to line 104, col 61",
+            "num": 4,
+            "vars": {
+              "failoverReq": {
+                "us_east": false,
+                "us_west": true
+              },
+              "leaseExpired": false,
+              "peerLost": {
+                "us_east": false,
+                "us_west": true
+              },
+              "regEpoch": {
+                "us_east": 1,
+                "us_west": 1
+              },
+              "regLinkUp": false,
+              "regState": {
+                "us_east": "Active",
+                "us_west": "Standby"
+              },
+              "witReach": {
+                "us_east": true,
+                "us_west": true
+              },
+              "witnessEpoch": 1,
+              "witnessOwner": "us_east"
+            }
+          },
+          {
+            "action": "PromoteRegion(\"us_west\")",
+            "diff": [
+              {
+                "after": {
+                  "us_east": false,
+                  "us_west": false
+                },
+                "before": {
+                  "us_east": false,
+                  "us_west": true
+                },
+                "var": "failoverReq"
+              },
+              {
+                "after": {
+                  "us_east": "Active",
+                  "us_west": "Active"
+                },
+                "before": {
+                  "us_east": "Active",
+                  "us_west": "Standby"
+                },
+                "var": "regState"
+              }
+            ],
+            "line_end": 148,
+            "line_start": 139,
+            "location": "line 139, col 5 to line 148, col 61",
+            "num": 5,
+            "vars": {
+              "failoverReq": {
+                "us_east": false,
+                "us_west": false
+              },
+              "leaseExpired": false,
+              "peerLost": {
+                "us_east": false,
+                "us_west": true
+              },
+              "regEpoch": {
+                "us_east": 1,
+                "us_west": 1
+              },
+              "regLinkUp": false,
+              "regState": {
+                "us_east": "Active",
+                "us_west": "Active"
+              },
+              "witReach": {
+                "us_east": true,
+                "us_west": true
+              },
+              "witnessEpoch": 1,
+              "witnessOwner": "us_east"
+            }
+          }
+        ],
+        "violated": true,
+        "violated_invariant": "SingleActiveRegion"
+      },
+      "chapter": "VER-03",
+      "guards": [
+        {
+          "description": "升主必须拿到 Witness 仲裁票与单调任期；被分区的一侧自动降级隔离",
+          "name": "UseWitnessQuorum"
+        }
+      ],
+      "id": "region-failover",
+      "invariant": "SingleActiveRegion",
+      "module": "RegionFailover",
+      "safe": {
+        "config": "RegionFailoverFixed.cfg",
+        "constants": {
+          "MaxEpoch": 2,
+          "UseWitnessQuorum": true
+        },
+        "depth": 23,
+        "distinct_states": 968,
+        "passed": true,
+        "states_generated": 4509,
+        "violated": false
+      },
+      "source": [
+        "--------------------------- MODULE RegionFailover ---------------------------",
+        "\\* Formal specification of Cross-Region Failover and Witness Quorum Fencing (VER-03).",
+        "\\*",
+        "\\* Models an Active-Standby dual-region architecture (us_east, us_west) paired",
+        "\\* with an independent third-site Witness. Under cross-region network partition,",
+        "\\* toggle UseWitnessQuorum to contrast:",
+        "\\*   - FALSE (Buggy): Standby blindly promotes locally after losing cross-region",
+        "\\*                    heartbeats, causing dual-active split-brain.",
+        "\\*   - TRUE  (Fixed): Promotion requires an exclusive monotonic epoch lease from",
+        "\\*                    the Witness, and any region losing Witness connectivity",
+        "\\*                    must self-fence before Witness grants the next epoch.",
+        "",
+        "EXTENDS Naturals, FiniteSets",
+        "",
+        "CONSTANTS",
+        "    MaxEpoch,           \\* Maximum Witness epoch modeled",
+        "    UseWitnessQuorum    \\* Guard: require Witness quorum epoch and self-fencing",
+        "",
+        "Regions == {\"us_east\", \"us_west\"}",
+        "",
+        "VARIABLES",
+        "    regState,           \\* [Regions -> {\"Active\", \"Standby\", \"Fenced\"}]",
+        "    regEpoch,           \\* [Regions -> 1..MaxEpoch]",
+        "    regLinkUp,          \\* BOOLEAN (inter-region replication & heartbeat link)",
+        "    witReach,           \\* [Regions -> BOOLEAN] (region can reach Witness)",
+        "    peerLost,           \\* [Regions -> BOOLEAN] (region suspects peer down)",
+        "    failoverReq,        \\* [Regions -> BOOLEAN] (standby initiated failover)",
+        "    witnessEpoch,       \\* 1..MaxEpoch (monotonic epoch held by Witness)",
+        "    witnessOwner,       \\* Regions \\cup {\"none\"}",
+        "    leaseExpired        \\* BOOLEAN (old owner lease expired after fencing)",
+        "",
+        "vars == <<",
+        "    regState, regEpoch, regLinkUp, witReach, peerLost,",
+        "    failoverReq, witnessEpoch, witnessOwner, leaseExpired",
+        ">>",
+        "",
+        "TypeOK ==",
+        "    /\\ regState \\in [Regions -> {\"Active\", \"Standby\", \"Fenced\"}]",
+        "    /\\ regEpoch \\in [Regions -> 1..MaxEpoch]",
+        "    /\\ regLinkUp \\in BOOLEAN",
+        "    /\\ witReach \\in [Regions -> BOOLEAN]",
+        "    /\\ peerLost \\in [Regions -> BOOLEAN]",
+        "    /\\ failoverReq \\in [Regions -> BOOLEAN]",
+        "    /\\ witnessEpoch \\in 1..MaxEpoch",
+        "    /\\ witnessOwner \\in Regions \\cup {\"none\"}",
+        "    /\\ leaseExpired \\in BOOLEAN",
+        "",
+        "Init ==",
+        "    /\\ regState = [r \\in Regions |-> IF r = \"us_east\" THEN \"Active\" ELSE \"Standby\"]",
+        "    /\\ regEpoch = [r \\in Regions |-> 1]",
+        "    /\\ regLinkUp = TRUE",
+        "    /\\ witReach = [r \\in Regions |-> TRUE]",
+        "    /\\ peerLost = [r \\in Regions |-> FALSE]",
+        "    /\\ failoverReq = [r \\in Regions |-> FALSE]",
+        "    /\\ witnessEpoch = 1",
+        "    /\\ witnessOwner = \"us_east\"",
+        "    /\\ leaseExpired = FALSE",
+        "",
+        "\\* Cross-region fiber cut partitions us_east and us_west from each other.",
+        "PartitionRegions ==",
+        "    /\\ regLinkUp",
+        "    /\\ regLinkUp' = FALSE",
+        "    /\\ UNCHANGED <<regState, regEpoch, witReach, peerLost, failoverReq,",
+        "                   witnessEpoch, witnessOwner, leaseExpired>>",
+        "",
+        "\\* Cross-region link heals.",
+        "HealRegions ==",
+        "    /\\ ~regLinkUp",
+        "    /\\ regLinkUp' = TRUE",
+        "    /\\ peerLost' = [r \\in Regions |-> FALSE]",
+        "    /\\ UNCHANGED <<regState, regEpoch, witReach, failoverReq,",
+        "                   witnessEpoch, witnessOwner, leaseExpired>>",
+        "",
+        "\\* Network fault isolates a single region from the external Witness.",
+        "CutWitnessLink(r) ==",
+        "    /\\ witReach[r]",
+        "    /\\ witReach' = [witReach EXCEPT ![r] = FALSE]",
+        "    /\\ UNCHANGED <<regState, regEpoch, regLinkUp, peerLost, failoverReq,",
+        "                   witnessEpoch, witnessOwner, leaseExpired>>",
+        "",
+        "\\* Witness link for region r recovers.",
+        "HealWitnessLink(r) ==",
+        "    /\\ ~witReach[r]",
+        "    /\\ witReach' = [witReach EXCEPT ![r] = TRUE]",
+        "    /\\ UNCHANGED <<regState, regEpoch, regLinkUp, peerLost, failoverReq,",
+        "                   witnessEpoch, witnessOwner, leaseExpired>>",
+        "",
+        "\\* Standby observes heartbeat timeout across the severed inter-region link.",
+        "DetectPeerLoss(r) ==",
+        "    /\\ ~regLinkUp",
+        "    /\\ regState[r] = \"Standby\"",
+        "    /\\ ~peerLost[r]",
+        "    /\\ peerLost' = [peerLost EXCEPT ![r] = TRUE]",
+        "    /\\ UNCHANGED <<regState, regEpoch, regLinkUp, witReach, failoverReq,",
+        "                   witnessEpoch, witnessOwner, leaseExpired>>",
+        "",
+        "\\* Standby enters failover request workflow.",
+        "RequestFailover(r) ==",
+        "    /\\ peerLost[r]",
+        "    /\\ regState[r] = \"Standby\"",
+        "    /\\ ~failoverReq[r]",
+        "    /\\ failoverReq' = [failoverReq EXCEPT ![r] = TRUE]",
+        "    /\\ UNCHANGED <<regState, regEpoch, regLinkUp, witReach, peerLost,",
+        "                   witnessEpoch, witnessOwner, leaseExpired>>",
+        "",
+        "\\* Active region that lost Witness connectivity must self-fence (stop serving writes).",
+        "SelfFence(r) ==",
+        "    /\\ regState[r] = \"Active\"",
+        "    /\\ ~witReach[r]",
+        "    /\\ regState' = [regState EXCEPT ![r] = \"Fenced\"]",
+        "    /\\ leaseExpired' = IF witnessOwner = r THEN TRUE ELSE leaseExpired",
+        "    /\\ UNCHANGED <<regEpoch, regLinkUp, witReach, peerLost, failoverReq,",
+        "                   witnessEpoch, witnessOwner>>",
+        "",
+        "\\* Witness revokes expired owner lease once the old active region has fenced.",
+        "WitnessRevoke ==",
+        "    /\\ leaseExpired",
+        "    /\\ witnessOwner \\in Regions",
+        "    /\\ regState[witnessOwner] # \"Active\"",
+        "    /\\ witnessOwner' = \"none\"",
+        "    /\\ UNCHANGED <<regState, regEpoch, regLinkUp, witReach, peerLost,",
+        "                   failoverReq, witnessEpoch, leaseExpired>>",
+        "",
+        "\\* Witness grants an exclusive new epoch lease to a reachable candidate region.",
+        "WitnessGrant(r) ==",
+        "    /\\ failoverReq[r]",
+        "    /\\ witReach[r]",
+        "    /\\ witnessOwner = \"none\"",
+        "    /\\ witnessEpoch < MaxEpoch",
+        "    /\\ witnessEpoch' = witnessEpoch + 1",
+        "    /\\ witnessOwner' = r",
+        "    /\\ leaseExpired' = FALSE",
+        "    /\\ regEpoch' = [regEpoch EXCEPT ![r] = witnessEpoch + 1]",
+        "    /\\ UNCHANGED <<regState, regLinkUp, witReach, peerLost, failoverReq>>",
+        "",
+        "\\* Region promotes to Active.",
+        "\\* Guard (UseWitnessQuorum): must hold current Witness lease at witnessEpoch.",
+        "PromoteRegion(r) ==",
+        "    /\\ failoverReq[r]",
+        "    /\\ regState[r] = \"Standby\"",
+        "    /\\ (UseWitnessQuorum =>",
+        "            /\\ witnessOwner = r",
+        "            /\\ ~leaseExpired",
+        "            /\\ regEpoch[r] = witnessEpoch)",
+        "    /\\ regState' = [regState EXCEPT ![r] = \"Active\"]",
+        "    /\\ failoverReq' = [failoverReq EXCEPT ![r] = FALSE]",
+        "    /\\ UNCHANGED <<regEpoch, regLinkUp, witReach, peerLost,",
+        "                   witnessEpoch, witnessOwner, leaseExpired>>",
+        "",
+        "\\* Fenced region rejoins as Standby once links heal.",
+        "RejoinAsStandby(r) ==",
+        "    /\\ regState[r] = \"Fenced\"",
+        "    /\\ witReach[r]",
+        "    /\\ regState' = [regState EXCEPT ![r] = \"Standby\"]",
+        "    /\\ UNCHANGED <<regEpoch, regLinkUp, witReach, peerLost, failoverReq,",
+        "                   witnessEpoch, witnessOwner, leaseExpired>>",
+        "",
+        "Next ==",
+        "    \\/ PartitionRegions",
+        "    \\/ HealRegions",
+        "    \\/ WitnessRevoke",
+        "    \\/ \\E r \\in Regions :",
+        "        \\/ CutWitnessLink(r)",
+        "        \\/ HealWitnessLink(r)",
+        "        \\/ DetectPeerLoss(r)",
+        "        \\/ RequestFailover(r)",
+        "        \\/ SelfFence(r)",
+        "        \\/ WitnessGrant(r)",
+        "        \\/ PromoteRegion(r)",
+        "        \\/ RejoinAsStandby(r)",
+        "",
+        "Spec == Init /\\ [][Next]_vars",
+        "",
+        "\\* Safety invariant: at most one region is Active at any time.",
+        "SingleActiveRegion ==",
+        "    Cardinality({r \\in Regions : regState[r] = \"Active\"}) <= 1",
+        "",
+        "============================================================================="
+      ],
+      "spec_file": "RegionFailover.tla",
+      "summary": "跨区链路闪断与「主区断电」在备区探测眼里信号完全相同；验证第三站点 Witness 仲裁与旧主自隔离（UseWitnessQuorum）能在分区期间保证至多一个 Active 区域。",
+      "title": "跨区域自动切主：Witness 仲裁防双主脑裂"
+    },
+    "saga-compensation": {
+      "buggy": {
+        "config": "SagaCompensationBuggy.cfg",
+        "constants": {
+          "EnableIdempotentLog": false,
+          "MaxCrashes": 4,
+          "MaxOps": 2
+        },
+        "depth": 7,
+        "distinct_states": 19,
+        "passed": false,
+        "states_generated": 22,
+        "trace": [
+          {
+            "action": "Init",
+            "diff": [],
+            "line_end": null,
+            "line_start": null,
+            "location": null,
+            "num": 1,
+            "vars": {
+              "chargeCount": 0,
+              "crashes": 0,
+              "durableLog": [],
+              "idemStore": [],
+              "invReserved": 0,
+              "orchStep": "Init",
+              "pendingAck": "none",
+              "refundCount": 0,
+              "sagaStatus": "Running"
+            }
+          },
+          {
+            "action": "SendCharge",
+            "diff": [
+              {
+                "after": "ChargeSent",
+                "before": "Init",
+                "var": "orchStep"
+              }
+            ],
+            "line_end": 76,
+            "line_start": 71,
+            "location": "line 71, col 5 to line 76, col 67",
+            "num": 2,
+            "vars": {
+              "chargeCount": 0,
+              "crashes": 0,
+              "durableLog": [],
+              "idemStore": [],
+              "invReserved": 0,
+              "orchStep": "ChargeSent",
+              "pendingAck": "none",
+              "refundCount": 0,
+              "sagaStatus": "Running"
+            }
+          },
+          {
+            "action": "ExecCharge",
+            "diff": [
+              {
+                "after": 1,
+                "before": 0,
+                "var": "chargeCount"
+              },
+              {
+                "after": "ChargeAck",
+                "before": "none",
+                "var": "pendingAck"
+              }
+            ],
+            "line_end": 90,
+            "line_start": 80,
+            "location": "line 80, col 5 to line 90, col 88",
+            "num": 3,
+            "vars": {
+              "chargeCount": 1,
+              "crashes": 0,
+              "durableLog": [],
+              "idemStore": [],
+              "invReserved": 0,
+              "orchStep": "ChargeSent",
+              "pendingAck": "ChargeAck",
+              "refundCount": 0,
+              "sagaStatus": "Running"
+            }
+          },
+          {
+            "action": "OrchestratorCrash",
+            "diff": [
+              {
+                "after": 1,
+                "before": 0,
+                "var": "crashes"
+              },
+              {
+                "after": "Crashed",
+                "before": "ChargeSent",
+                "var": "orchStep"
+              },
+              {
+                "after": "none",
+                "before": "ChargeAck",
+                "var": "pendingAck"
+              }
+            ],
+            "line_end": 222,
+            "line_start": 215,
+            "location": "line 215, col 5 to line 222, col 58",
+            "num": 4,
+            "vars": {
+              "chargeCount": 1,
+              "crashes": 1,
+              "durableLog": [],
+              "idemStore": [],
+              "invReserved": 0,
+              "orchStep": "Crashed",
+              "pendingAck": "none",
+              "refundCount": 0,
+              "sagaStatus": "Running"
+            }
+          },
+          {
+            "action": "OrchestratorRecover",
+            "diff": [
+              {
+                "after": "Init",
+                "before": "Crashed",
+                "var": "orchStep"
+              }
+            ],
+            "line_end": 245,
+            "line_start": 226,
+            "location": "line 226, col 5 to line 245, col 67",
+            "num": 5,
+            "vars": {
+              "chargeCount": 1,
+              "crashes": 1,
+              "durableLog": [],
+              "idemStore": [],
+              "invReserved": 0,
+              "orchStep": "Init",
+              "pendingAck": "none",
+              "refundCount": 0,
+              "sagaStatus": "Running"
+            }
+          },
+          {
+            "action": "SendCharge",
+            "diff": [
+              {
+                "after": "ChargeSent",
+                "before": "Init",
+                "var": "orchStep"
+              }
+            ],
+            "line_end": 76,
+            "line_start": 71,
+            "location": "line 71, col 5 to line 76, col 67",
+            "num": 6,
+            "vars": {
+              "chargeCount": 1,
+              "crashes": 1,
+              "durableLog": [],
+              "idemStore": [],
+              "invReserved": 0,
+              "orchStep": "ChargeSent",
+              "pendingAck": "none",
+              "refundCount": 0,
+              "sagaStatus": "Running"
+            }
+          },
+          {
+            "action": "ExecCharge",
+            "diff": [
+              {
+                "after": 2,
+                "before": 1,
+                "var": "chargeCount"
+              },
+              {
+                "after": "ChargeAck",
+                "before": "none",
+                "var": "pendingAck"
+              }
+            ],
+            "line_end": 90,
+            "line_start": 80,
+            "location": "line 80, col 5 to line 90, col 88",
+            "num": 7,
+            "vars": {
+              "chargeCount": 2,
+              "crashes": 1,
+              "durableLog": [],
+              "idemStore": [],
+              "invReserved": 0,
+              "orchStep": "ChargeSent",
+              "pendingAck": "ChargeAck",
+              "refundCount": 0,
+              "sagaStatus": "Running"
+            }
+          }
+        ],
+        "violated": true,
+        "violated_invariant": "ConsistentOutcome"
+      },
+      "chapter": "VER-05",
+      "guards": [
+        {
+          "description": "编排器先落 WAL 再发 RPC，且下游按幂等键去重，崩溃重入至多生效一次",
+          "name": "EnableIdempotentLog"
+        }
+      ],
+      "id": "saga-compensation",
+      "invariant": "ConsistentOutcome",
+      "module": "SagaCompensation",
+      "safe": {
+        "config": "SagaCompensationFixed.cfg",
+        "constants": {
+          "EnableIdempotentLog": true,
+          "MaxCrashes": 4,
+          "MaxOps": 2
+        },
+        "depth": 19,
+        "distinct_states": 126,
+        "passed": true,
+        "states_generated": 181,
+        "violated": false
+      },
+      "source": [
+        "-------------------------- MODULE SagaCompensation --------------------------",
+        "\\* Formal specification of a 2-Step Order Saga with Crash Recovery (VER-05).",
+        "\\*",
+        "\\* Models an orchestrator coordinating Step 1 (ChargePayment) and Step 2",
+        "\\* (ReserveInventory), with reverse compensation (RefundPayment) on failure.",
+        "\\* Crucially models the real crash window *between* downstream RPC execution",
+        "\\* and orchestrator WAL commit. Toggle EnableIdempotentLog to contrast:",
+        "\\*   - FALSE (Buggy): Crash loses volatile progress and retries without",
+        "\\*                    idempotency keys, causing duplicate charges or unbalanced",
+        "\\*                    terminal outcomes.",
+        "\\*   - TRUE  (Fixed): Durable write-ahead progress log + service-side idempotency",
+        "\\*                    keys guarantee exact-once effects and ordered compensation.",
+        "",
+        "EXTENDS Naturals",
+        "",
+        "CONSTANTS",
+        "    MaxCrashes,          \\* Maximum orchestrator crash/restart cycles modeled",
+        "    MaxOps,              \\* Bound on side-effect counters for finite state space",
+        "    EnableIdempotentLog  \\* Guard: durable WAL + idempotency keys on retries",
+        "",
+        "OrchStates == {",
+        "    \"Init\", \"ChargeSent\", \"ChargeDone\",",
+        "    \"ReserveSent\", \"ReserveDone\", \"CompSent\", \"CompDone\",",
+        "    \"Crashed\", \"Finished\"",
+        "}",
+        "",
+        "PendingAcks == {\"none\", \"ChargeAck\", \"ReserveAck\", \"ReserveFailAck\", \"RefundAck\"}",
+        "LogEntries == {\"ChargeLogged\", \"ReserveLogged\", \"ReserveFailed\", \"RefundLogged\"}",
+        "IdemTokens == {\"charge_key\", \"reserve_key\", \"refund_key\"}",
+        "",
+        "VARIABLES",
+        "    sagaStatus,          \\* {\"Running\", \"Compensating\", \"Committed\", \"Aborted\"}",
+        "    orchStep,            \\* OrchStates (orchestrator volatile in-memory state)",
+        "    pendingAck,          \\* PendingAcks (RPC reply in flight before WAL commit)",
+        "    durableLog,          \\* SUBSET LogEntries (durable WAL when guard enabled)",
+        "    idemStore,           \\* SUBSET IdemTokens (downstream idempotency table)",
+        "    chargeCount,         \\* 0..MaxOps (actual payment charges executed)",
+        "    refundCount,         \\* 0..MaxOps (actual payment refunds executed)",
+        "    invReserved,         \\* 0..MaxOps (actual inventory reservations executed)",
+        "    crashes              \\* 0..MaxCrashes",
+        "",
+        "vars == <<",
+        "    sagaStatus, orchStep, pendingAck, durableLog, idemStore,",
+        "    chargeCount, refundCount, invReserved, crashes",
+        ">>",
+        "",
+        "TypeOK ==",
+        "    /\\ sagaStatus \\in {\"Running\", \"Compensating\", \"Committed\", \"Aborted\"}",
+        "    /\\ orchStep \\in OrchStates",
+        "    /\\ pendingAck \\in PendingAcks",
+        "    /\\ durableLog \\subseteq LogEntries",
+        "    /\\ idemStore \\subseteq IdemTokens",
+        "    /\\ chargeCount \\in 0..MaxOps",
+        "    /\\ refundCount \\in 0..MaxOps",
+        "    /\\ invReserved \\in 0..MaxOps",
+        "    /\\ crashes \\in 0..MaxCrashes",
+        "",
+        "Init ==",
+        "    /\\ sagaStatus = \"Running\"",
+        "    /\\ orchStep = \"Init\"",
+        "    /\\ pendingAck = \"none\"",
+        "    /\\ durableLog = {}",
+        "    /\\ idemStore = {}",
+        "    /\\ chargeCount = 0",
+        "    /\\ refundCount = 0",
+        "    /\\ invReserved = 0",
+        "    /\\ crashes = 0",
+        "",
+        "\\* Step 1a: Orchestrator dispatches ChargePayment RPC.",
+        "SendCharge ==",
+        "    /\\ sagaStatus = \"Running\"",
+        "    /\\ orchStep = \"Init\"",
+        "    /\\ pendingAck = \"none\"",
+        "    /\\ orchStep' = \"ChargeSent\"",
+        "    /\\ UNCHANGED <<sagaStatus, pendingAck, durableLog, idemStore,",
+        "                   chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Step 1b: Payment service executes charge (deduped if EnableIdempotentLog) and replies.",
+        "ExecCharge ==",
+        "    /\\ orchStep = \"ChargeSent\"",
+        "    /\\ pendingAck = \"none\"",
+        "    /\\ chargeCount < MaxOps",
+        "    /\\ IF EnableIdempotentLog /\\ \"charge_key\" \\in idemStore",
+        "       THEN UNCHANGED <<chargeCount, idemStore>>",
+        "       ELSE /\\ chargeCount' = chargeCount + 1",
+        "            /\\ idemStore' = IF EnableIdempotentLog",
+        "                            THEN idemStore \\cup {\"charge_key\"}",
+        "                            ELSE idemStore",
+        "    /\\ pendingAck' = \"ChargeAck\"",
+        "    /\\ UNCHANGED <<sagaStatus, orchStep, durableLog, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Step 1c: Orchestrator receives ChargeAck and persists progress to durable WAL.",
+        "AckCharge ==",
+        "    /\\ orchStep = \"ChargeSent\"",
+        "    /\\ pendingAck = \"ChargeAck\"",
+        "    /\\ pendingAck' = \"none\"",
+        "    /\\ orchStep' = \"ChargeDone\"",
+        "    /\\ durableLog' = IF EnableIdempotentLog",
+        "                     THEN durableLog \\cup {\"ChargeLogged\"}",
+        "                     ELSE durableLog",
+        "    /\\ UNCHANGED <<sagaStatus, idemStore, chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Step 2a: Orchestrator dispatches ReserveInventory RPC.",
+        "SendReserve ==",
+        "    /\\ sagaStatus = \"Running\"",
+        "    /\\ orchStep = \"ChargeDone\"",
+        "    /\\ pendingAck = \"none\"",
+        "    /\\ orchStep' = \"ReserveSent\"",
+        "    /\\ UNCHANGED <<sagaStatus, pendingAck, durableLog, idemStore,",
+        "                   chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Step 2b (success): Inventory service reserves stock and replies.",
+        "ExecReserveSuccess ==",
+        "    /\\ orchStep = \"ReserveSent\"",
+        "    /\\ pendingAck = \"none\"",
+        "    /\\ invReserved < MaxOps",
+        "    /\\ IF EnableIdempotentLog /\\ \"reserve_key\" \\in idemStore",
+        "       THEN UNCHANGED <<invReserved, idemStore>>",
+        "       ELSE /\\ invReserved' = invReserved + 1",
+        "            /\\ idemStore' = IF EnableIdempotentLog",
+        "                            THEN idemStore \\cup {\"reserve_key\"}",
+        "                            ELSE idemStore",
+        "    /\\ pendingAck' = \"ReserveAck\"",
+        "    /\\ UNCHANGED <<sagaStatus, orchStep, durableLog, chargeCount, refundCount, crashes>>",
+        "",
+        "\\* Step 2b (failure): Out-of-stock rejects reservation (cannot fail if already reserved).",
+        "ExecReserveFail ==",
+        "    /\\ orchStep = \"ReserveSent\"",
+        "    /\\ pendingAck = \"none\"",
+        "    /\\ \"reserve_key\" \\notin idemStore",
+        "    /\\ invReserved = 0",
+        "    /\\ pendingAck' = \"ReserveFailAck\"",
+        "    /\\ UNCHANGED <<sagaStatus, orchStep, durableLog, idemStore,",
+        "                   chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Step 2c (success ack): Orchestrator records ReserveLogged in WAL.",
+        "AckReserveSuccess ==",
+        "    /\\ orchStep = \"ReserveSent\"",
+        "    /\\ pendingAck = \"ReserveAck\"",
+        "    /\\ pendingAck' = \"none\"",
+        "    /\\ orchStep' = \"ReserveDone\"",
+        "    /\\ durableLog' = IF EnableIdempotentLog",
+        "                     THEN durableLog \\cup {\"ReserveLogged\"}",
+        "                     ELSE durableLog",
+        "    /\\ UNCHANGED <<sagaStatus, idemStore, chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Step 2c (failure ack): Orchestrator enters reverse compensation.",
+        "AckReserveFail ==",
+        "    /\\ orchStep = \"ReserveSent\"",
+        "    /\\ pendingAck = \"ReserveFailAck\"",
+        "    /\\ pendingAck' = \"none\"",
+        "    /\\ sagaStatus' = \"Compensating\"",
+        "    /\\ orchStep' = \"ChargeDone\"",
+        "    /\\ durableLog' = IF EnableIdempotentLog",
+        "                     THEN durableLog \\cup {\"ReserveFailed\"}",
+        "                     ELSE durableLog",
+        "    /\\ UNCHANGED <<idemStore, chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Compensation Step 1a: Orchestrator dispatches RefundPayment RPC.",
+        "SendCompensate ==",
+        "    /\\ sagaStatus = \"Compensating\"",
+        "    /\\ orchStep = \"ChargeDone\"",
+        "    /\\ pendingAck = \"none\"",
+        "    /\\ orchStep' = \"CompSent\"",
+        "    /\\ UNCHANGED <<sagaStatus, pendingAck, durableLog, idemStore,",
+        "                   chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Compensation Step 1b: Payment service executes refund (deduped if guard enabled).",
+        "ExecCompensate ==",
+        "    /\\ orchStep = \"CompSent\"",
+        "    /\\ pendingAck = \"none\"",
+        "    /\\ refundCount < MaxOps",
+        "    /\\ IF EnableIdempotentLog /\\ \"refund_key\" \\in idemStore",
+        "       THEN UNCHANGED <<refundCount, idemStore>>",
+        "       ELSE /\\ refundCount' = refundCount + 1",
+        "            /\\ idemStore' = IF EnableIdempotentLog",
+        "                            THEN idemStore \\cup {\"refund_key\"}",
+        "                            ELSE idemStore",
+        "    /\\ pendingAck' = \"RefundAck\"",
+        "    /\\ UNCHANGED <<sagaStatus, orchStep, durableLog, chargeCount, invReserved, crashes>>",
+        "",
+        "\\* Compensation Step 1c: Orchestrator receives RefundAck and commits to WAL.",
+        "AckCompensate ==",
+        "    /\\ orchStep = \"CompSent\"",
+        "    /\\ pendingAck = \"RefundAck\"",
+        "    /\\ pendingAck' = \"none\"",
+        "    /\\ orchStep' = \"CompDone\"",
+        "    /\\ durableLog' = IF EnableIdempotentLog",
+        "                     THEN durableLog \\cup {\"RefundLogged\"}",
+        "                     ELSE durableLog",
+        "    /\\ UNCHANGED <<sagaStatus, idemStore, chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Commit saga once both forward steps succeeded.",
+        "FinishCommit ==",
+        "    /\\ sagaStatus = \"Running\"",
+        "    /\\ orchStep = \"ReserveDone\"",
+        "    /\\ pendingAck = \"none\"",
+        "    /\\ sagaStatus' = \"Committed\"",
+        "    /\\ orchStep' = \"Finished\"",
+        "    /\\ UNCHANGED <<pendingAck, durableLog, idemStore,",
+        "                   chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Abort saga once reverse compensation completed.",
+        "FinishAbort ==",
+        "    /\\ sagaStatus = \"Compensating\"",
+        "    /\\ orchStep = \"CompDone\"",
+        "    /\\ pendingAck = \"none\"",
+        "    /\\ sagaStatus' = \"Aborted\"",
+        "    /\\ orchStep' = \"Finished\"",
+        "    /\\ UNCHANGED <<pendingAck, durableLog, idemStore,",
+        "                   chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "\\* Orchestrator crashes mid-flight, losing volatile memory and any in-flight reply.",
+        "OrchestratorCrash ==",
+        "    /\\ crashes < MaxCrashes",
+        "    /\\ sagaStatus \\in {\"Running\", \"Compensating\"}",
+        "    /\\ orchStep \\notin {\"Init\", \"Crashed\", \"Finished\"}",
+        "    /\\ crashes' = crashes + 1",
+        "    /\\ orchStep' = \"Crashed\"",
+        "    /\\ pendingAck' = \"none\"",
+        "    /\\ UNCHANGED <<sagaStatus, durableLog, idemStore,",
+        "                   chargeCount, refundCount, invReserved>>",
+        "",
+        "\\* Orchestrator restarts: replays durableLog if enabled, else restarts blind from Init.",
+        "OrchestratorRecover ==",
+        "    /\\ orchStep = \"Crashed\"",
+        "    /\\ IF ~EnableIdempotentLog",
+        "       THEN /\\ orchStep' = \"Init\"",
+        "            /\\ sagaStatus' = \"Running\"",
+        "       ELSE IF \"RefundLogged\" \\in durableLog",
+        "            THEN /\\ orchStep' = \"CompDone\"",
+        "                 /\\ sagaStatus' = \"Compensating\"",
+        "            ELSE IF \"ReserveFailed\" \\in durableLog",
+        "                 THEN /\\ orchStep' = \"ChargeDone\"",
+        "                      /\\ sagaStatus' = \"Compensating\"",
+        "                 ELSE IF \"ReserveLogged\" \\in durableLog",
+        "                      THEN /\\ orchStep' = \"ReserveDone\"",
+        "                           /\\ sagaStatus' = \"Running\"",
+        "                      ELSE IF \"ChargeLogged\" \\in durableLog",
+        "                           THEN /\\ orchStep' = \"ChargeDone\"",
+        "                                /\\ sagaStatus' = \"Running\"",
+        "                           ELSE /\\ orchStep' = \"Init\"",
+        "                                /\\ sagaStatus' = \"Running\"",
+        "    /\\ UNCHANGED <<pendingAck, durableLog, idemStore,",
+        "                   chargeCount, refundCount, invReserved, crashes>>",
+        "",
+        "Next ==",
+        "    \\/ SendCharge",
+        "    \\/ ExecCharge",
+        "    \\/ AckCharge",
+        "    \\/ SendReserve",
+        "    \\/ ExecReserveSuccess",
+        "    \\/ ExecReserveFail",
+        "    \\/ AckReserveSuccess",
+        "    \\/ AckReserveFail",
+        "    \\/ SendCompensate",
+        "    \\/ ExecCompensate",
+        "    \\/ AckCompensate",
+        "    \\/ FinishCommit",
+        "    \\/ FinishAbort",
+        "    \\/ OrchestratorCrash",
+        "    \\/ OrchestratorRecover",
+        "",
+        "Spec == Init /\\ [][Next]_vars",
+        "",
+        "\\* Safety invariant: no duplicate charge/reservation, and terminal outcomes balance.",
+        "ConsistentOutcome ==",
+        "    /\\ chargeCount <= 1",
+        "    /\\ refundCount <= chargeCount",
+        "    /\\ invReserved <= 1",
+        "    /\\ (sagaStatus = \"Committed\" => (chargeCount - refundCount = 1 /\\ invReserved = 1))",
+        "    /\\ (sagaStatus = \"Aborted\" => (chargeCount - refundCount = 0 /\\ invReserved = 0))",
+        "",
+        "============================================================================="
+      ],
+      "spec_file": "SagaCompensation.tla",
+      "summary": "下游已在远端落盘而编排器 WAL 尚未提交的崩溃缝隙，会使恢复后的重试把同一操作再执行一次；验证编排器持久化 WAL 与下游原子幂等键（EnableIdempotentLog）双边缺一不可。",
+      "title": "Saga 编排：持久化 WAL + 幂等键防崩溃重入重复扣款"
+    },
+    "simple-failover": {
+      "buggy": {
+        "config": "SimpleFailoverBuggy.cfg",
+        "constants": {
+          "MaxEpoch": 2,
+          "UseQuorumEpoch": false
+        },
+        "depth": 5,
+        "distinct_states": 20,
+        "passed": false,
+        "states_generated": 39,
+        "trace": [
+          {
+            "action": "Init",
+            "diff": [],
+            "line_end": null,
+            "line_start": null,
+            "location": null,
+            "num": 1,
+            "vars": {
+              "candidate": [],
+              "coordEpoch": 1,
+              "epoch": {
+                "n1": 1,
+                "n2": 1,
+                "n3": 1
+              },
+              "hbDelayed": false,
+              "leaseActive": true,
+              "leaseOwner": "n1",
+              "role": {
+                "n1": "Leader",
+                "n2": "Standby",
+                "n3": "Standby"
+              },
+              "serving": {
+                "n1": true,
+                "n2": false,
+                "n3": false
+              },
+              "suspected": []
+            }
+          },
+          {
+            "action": "HeartbeatStall",
+            "diff": [
+              {
+                "after": true,
+                "before": false,
+                "var": "hbDelayed"
+              }
+            ],
+            "line_end": 62,
+            "line_start": 59,
+            "location": "line 59, col 5 to line 62, col 100",
+            "num": 2,
+            "vars": {
+              "candidate": [],
+              "coordEpoch": 1,
+              "epoch": {
+                "n1": 1,
+                "n2": 1,
+                "n3": 1
+              },
+              "hbDelayed": true,
+              "leaseActive": true,
+              "leaseOwner": "n1",
+              "role": {
+                "n1": "Leader",
+                "n2": "Standby",
+                "n3": "Standby"
+              },
+              "serving": {
+                "n1": true,
+                "n2": false,
+                "n3": false
+              },
+              "suspected": []
+            }
+          },
+          {
+            "action": "DetectTimeout(\"n2\")",
+            "diff": [
+              {
+                "after": [
+                  "n2"
+                ],
+                "before": [],
+                "var": "suspected"
+              }
+            ],
+            "line_end": 77,
+            "line_start": 73,
+            "location": "line 73, col 5 to line 77, col 100",
+            "num": 3,
+            "vars": {
+              "candidate": [],
+              "coordEpoch": 1,
+              "epoch": {
+                "n1": 1,
+                "n2": 1,
+                "n3": 1
+              },
+              "hbDelayed": true,
+              "leaseActive": true,
+              "leaseOwner": "n1",
+              "role": {
+                "n1": "Leader",
+                "n2": "Standby",
+                "n3": "Standby"
+              },
+              "serving": {
+                "n1": true,
+                "n2": false,
+                "n3": false
+              },
+              "suspected": [
+                "n2"
+              ]
+            }
+          },
+          {
+            "action": "StartFailover(\"n2\")",
+            "diff": [
+              {
+                "after": [
+                  "n2"
+                ],
+                "before": [],
+                "var": "candidate"
+              }
+            ],
+            "line_end": 85,
+            "line_start": 81,
+            "location": "line 81, col 5 to line 85, col 100",
+            "num": 4,
+            "vars": {
+              "candidate": [
+                "n2"
+              ],
+              "coordEpoch": 1,
+              "epoch": {
+                "n1": 1,
+                "n2": 1,
+                "n3": 1
+              },
+              "hbDelayed": true,
+              "leaseActive": true,
+              "leaseOwner": "n1",
+              "role": {
+                "n1": "Leader",
+                "n2": "Standby",
+                "n3": "Standby"
+              },
+              "serving": {
+                "n1": true,
+                "n2": false,
+                "n3": false
+              },
+              "suspected": [
+                "n2"
+              ]
+            }
+          },
+          {
+            "action": "PromoteLeader(\"n2\")",
+            "diff": [
+              {
+                "after": [],
+                "before": [
+                  "n2"
+                ],
+                "var": "candidate"
+              },
+              {
+                "after": {
+                  "n1": "Leader",
+                  "n2": "Leader",
+                  "n3": "Standby"
+                },
+                "before": {
+                  "n1": "Leader",
+                  "n2": "Standby",
+                  "n3": "Standby"
+                },
+                "var": "role"
+              },
+              {
+                "after": {
+                  "n1": true,
+                  "n2": true,
+                  "n3": false
+                },
+                "before": {
+                  "n1": true,
+                  "n2": false,
+                  "n3": false
+                },
+                "var": "serving"
+              },
+              {
+                "after": [],
+                "before": [
+                  "n2"
+                ],
+                "var": "suspected"
+              }
+            ],
+            "line_end": 122,
+            "line_start": 112,
+            "location": "line 112, col 5 to line 122, col 74",
+            "num": 5,
+            "vars": {
+              "candidate": [],
+              "coordEpoch": 1,
+              "epoch": {
+                "n1": 1,
+                "n2": 1,
+                "n3": 1
+              },
+              "hbDelayed": true,
+              "leaseActive": true,
+              "leaseOwner": "n1",
+              "role": {
+                "n1": "Leader",
+                "n2": "Leader",
+                "n3": "Standby"
+              },
+              "serving": {
+                "n1": true,
+                "n2": true,
+                "n3": false
+              },
+              "suspected": []
+            }
+          }
+        ],
+        "violated": true,
+        "violated_invariant": "SingleLeaderSafety"
+      },
+      "chapter": "VER-01",
+      "guards": [
+        {
+          "description": "升主与继续服务都必须经过携带单调任期的协调器授权，本地超时不可自立为主",
+          "name": "UseQuorumEpoch"
+        }
+      ],
+      "id": "simple-failover",
+      "invariant": "SingleLeaderSafety",
+      "module": "SimpleFailover",
+      "safe": {
+        "config": "SimpleFailoverFixed.cfg",
+        "constants": {
+          "MaxEpoch": 2,
+          "UseQuorumEpoch": true
+        },
+        "depth": 16,
+        "distinct_states": 404,
+        "passed": true,
+        "states_generated": 1435,
+        "violated": false
+      },
+      "source": [
+        "--------------------------- MODULE SimpleFailover ---------------------------",
+        "\\* Formal specification of Primary-Standby Failover with Quorum Epoch Leases (VER-01).",
+        "\\*",
+        "\\* Models a 3-node primary-standby cluster where heartbeat delays can trigger",
+        "\\* false failure suspicion on standbys. Toggle UseQuorumEpoch to contrast:",
+        "\\*   - FALSE (Buggy): Standbys promote locally after heartbeat timeout without",
+        "\\*                    revoking the old primary's lease, creating dual leaders.",
+        "\\*   - TRUE  (Fixed): Promotion requires acquiring a monotonically increasing",
+        "\\*                    coordinator epoch lease after the old lease is revoked.",
+        "",
+        "EXTENDS Naturals, FiniteSets",
+        "",
+        "CONSTANTS",
+        "    MaxEpoch,           \\* Maximum coordinator epoch modeled",
+        "    UseQuorumEpoch      \\* Guard: require coordinator epoch lease before promotion",
+        "",
+        "Nodes == {\"n1\", \"n2\", \"n3\"}",
+        "",
+        "VARIABLES",
+        "    role,               \\* [Nodes -> {\"Leader\", \"Standby\"}]",
+        "    serving,            \\* [Nodes -> BOOLEAN] (actively accepting primary writes)",
+        "    epoch,              \\* [Nodes -> 1..MaxEpoch]",
+        "    hbDelayed,          \\* BOOLEAN (heartbeat path temporarily stalled)",
+        "    suspected,          \\* SUBSET Nodes (standbys observing heartbeat timeout)",
+        "    candidate,          \\* SUBSET Nodes (standbys attempting promotion)",
+        "    coordEpoch,         \\* 1..MaxEpoch (monotonic epoch issued by coordinator)",
+        "    leaseOwner,         \\* Nodes \\cup {\"none\"}",
+        "    leaseActive         \\* BOOLEAN (whether current coordinator lease is live)",
+        "",
+        "vars == <<",
+        "    role, serving, epoch, hbDelayed, suspected, candidate,",
+        "    coordEpoch, leaseOwner, leaseActive",
+        ">>",
+        "",
+        "TypeOK ==",
+        "    /\\ role \\in [Nodes -> {\"Leader\", \"Standby\"}]",
+        "    /\\ serving \\in [Nodes -> BOOLEAN]",
+        "    /\\ epoch \\in [Nodes -> 1..MaxEpoch]",
+        "    /\\ hbDelayed \\in BOOLEAN",
+        "    /\\ suspected \\subseteq Nodes",
+        "    /\\ candidate \\subseteq Nodes",
+        "    /\\ coordEpoch \\in 1..MaxEpoch",
+        "    /\\ leaseOwner \\in Nodes \\cup {\"none\"}",
+        "    /\\ leaseActive \\in BOOLEAN",
+        "",
+        "Init ==",
+        "    /\\ role = [n \\in Nodes |-> IF n = \"n1\" THEN \"Leader\" ELSE \"Standby\"]",
+        "    /\\ serving = [n \\in Nodes |-> n = \"n1\"]",
+        "    /\\ epoch = [n \\in Nodes |-> 1]",
+        "    /\\ hbDelayed = FALSE",
+        "    /\\ suspected = {}",
+        "    /\\ candidate = {}",
+        "    /\\ coordEpoch = 1",
+        "    /\\ leaseOwner = \"n1\"",
+        "    /\\ leaseActive = TRUE",
+        "",
+        "\\* Transient network jitter or GC pause delays heartbeats from current leader.",
+        "HeartbeatStall ==",
+        "    /\\ ~hbDelayed",
+        "    /\\ \\E n \\in Nodes : serving[n]",
+        "    /\\ hbDelayed' = TRUE",
+        "    /\\ UNCHANGED <<role, serving, epoch, suspected, candidate, coordEpoch, leaseOwner, leaseActive>>",
+        "",
+        "\\* Heartbeat path recovers and clears false suspicion on standbys.",
+        "HeartbeatRecover ==",
+        "    /\\ hbDelayed",
+        "    /\\ hbDelayed' = FALSE",
+        "    /\\ suspected' = {}",
+        "    /\\ UNCHANGED <<role, serving, epoch, candidate, coordEpoch, leaseOwner, leaseActive>>",
+        "",
+        "\\* A standby detects missed heartbeats during a stall.",
+        "DetectTimeout(n) ==",
+        "    /\\ hbDelayed",
+        "    /\\ role[n] = \"Standby\"",
+        "    /\\ n \\notin suspected",
+        "    /\\ suspected' = suspected \\cup {n}",
+        "    /\\ UNCHANGED <<role, serving, epoch, hbDelayed, candidate, coordEpoch, leaseOwner, leaseActive>>",
+        "",
+        "\\* A standby that observed timeout enters candidacy for failover.",
+        "StartFailover(n) ==",
+        "    /\\ n \\in suspected",
+        "    /\\ role[n] = \"Standby\"",
+        "    /\\ n \\notin candidate",
+        "    /\\ candidate' = candidate \\cup {n}",
+        "    /\\ UNCHANGED <<role, serving, epoch, hbDelayed, suspected, coordEpoch, leaseOwner, leaseActive>>",
+        "",
+        "\\* Current lease expires or is revoked: old owner must stop serving and step down.",
+        "LeaseExpire ==",
+        "    /\\ leaseActive",
+        "    /\\ leaseOwner \\in Nodes",
+        "    /\\ leaseActive' = FALSE",
+        "    /\\ serving' = [serving EXCEPT ![leaseOwner] = FALSE]",
+        "    /\\ role' = [role EXCEPT ![leaseOwner] = \"Standby\"]",
+        "    /\\ leaseOwner' = \"none\"",
+        "    /\\ UNCHANGED <<epoch, hbDelayed, suspected, candidate, coordEpoch>>",
+        "",
+        "\\* Coordinator grants an exclusive new epoch lease to a candidate once old lease ended.",
+        "GrantEpochLease(n) ==",
+        "    /\\ ~leaseActive",
+        "    /\\ leaseOwner = \"none\"",
+        "    /\\ n \\in candidate",
+        "    /\\ coordEpoch < MaxEpoch",
+        "    /\\ coordEpoch' = coordEpoch + 1",
+        "    /\\ leaseOwner' = n",
+        "    /\\ leaseActive' = TRUE",
+        "    /\\ epoch' = [epoch EXCEPT ![n] = coordEpoch + 1]",
+        "    /\\ UNCHANGED <<role, serving, hbDelayed, suspected, candidate>>",
+        "",
+        "\\* Candidate promotes to Leader and begins serving primary writes.",
+        "\\* Guard (UseQuorumEpoch): must hold the active coordinator lease at coordEpoch.",
+        "PromoteLeader(n) ==",
+        "    /\\ n \\in candidate",
+        "    /\\ role[n] = \"Standby\"",
+        "    /\\ (UseQuorumEpoch =>",
+        "            /\\ leaseActive",
+        "            /\\ leaseOwner = n",
+        "            /\\ epoch[n] = coordEpoch)",
+        "    /\\ role' = [role EXCEPT ![n] = \"Leader\"]",
+        "    /\\ serving' = [serving EXCEPT ![n] = TRUE]",
+        "    /\\ candidate' = candidate \\ {n}",
+        "    /\\ suspected' = suspected \\ {n}",
+        "    /\\ UNCHANGED <<epoch, hbDelayed, coordEpoch, leaseOwner, leaseActive>>",
+        "",
+        "\\* Graceful demotion of an active leader (planned maintenance or drain).",
+        "VoluntaryStepDown(n) ==",
+        "    /\\ role[n] = \"Leader\"",
+        "    /\\ serving[n]",
+        "    /\\ role' = [role EXCEPT ![n] = \"Standby\"]",
+        "    /\\ serving' = [serving EXCEPT ![n] = FALSE]",
+        "    /\\ leaseActive' = IF leaseOwner = n THEN FALSE ELSE leaseActive",
+        "    /\\ leaseOwner' = IF leaseOwner = n THEN \"none\" ELSE leaseOwner",
+        "    /\\ UNCHANGED <<epoch, hbDelayed, suspected, candidate, coordEpoch>>",
+        "",
+        "Next ==",
+        "    \\/ HeartbeatStall",
+        "    \\/ HeartbeatRecover",
+        "    \\/ LeaseExpire",
+        "    \\/ \\E n \\in Nodes :",
+        "        \\/ DetectTimeout(n)",
+        "        \\/ StartFailover(n)",
+        "        \\/ GrantEpochLease(n)",
+        "        \\/ PromoteLeader(n)",
+        "        \\/ VoluntaryStepDown(n)",
+        "",
+        "Spec == Init /\\ [][Next]_vars",
+        "",
+        "\\* Safety invariant: at most one node actively serves primary traffic at any instant.",
+        "SingleLeaderSafety ==",
+        "    Cardinality({n \\in Nodes : serving[n]}) <= 1",
+        "",
+        "============================================================================="
+      ],
+      "spec_file": "SimpleFailover.tla",
+      "summary": "3 节点主备协议在心跳抖动下仅凭本地超时切换即成双主；验证协调器任期（UseQuorumEpoch）这一道仲裁守卫能同时挡住旧主续写与 Standby 抢先升主。",
+      "title": "主备切换：仲裁任期守卫防双主脑裂"
+    }
+  }
+}
