@@ -1,0 +1,138 @@
+{
+  "type": "spacetime",
+  "title": "AgentArbiterBuggy.cfg 5 步最短反例：1 拜占庭 + 1 噪声 Agent 如何劫持多数票",
+  "subtitle": "UseSignedProbeGate=FALSE 时，被提示注入的 a1 与遥测误判的诚实节点 a2 凑成 2/3 多数票，绕过探针直接触发 H_fake 高危操作",
+  "width": 1100,
+  "lane_height": 90,
+  "nodes": [
+    {
+      "id": "atk",
+      "label": "注入载荷",
+      "role": "污染日志 / 告警",
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "a1",
+      "label": "Agent a1",
+      "role": "被劫持拜占庭节点",
+      "tone": "red",
+      "icon": "server"
+    },
+    {
+      "id": "a2",
+      "label": "Agent a2",
+      "role": "噪声诚实节点",
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "arb",
+      "label": "仲裁器 Arbiter",
+      "role": "Buggy 多数票门控",
+      "tone": "purple",
+      "icon": "crown"
+    },
+    {
+      "id": "act",
+      "label": "高危执行器",
+      "role": "DESTRUCTIVE",
+      "tone": "slate",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "arb",
+      "t": 0.4,
+      "label": "S1 Init: epoch=1, NONE",
+      "tone": "slate",
+      "pos": "above"
+    },
+    {
+      "node": "a1",
+      "t": 2.4,
+      "label": "S2 CompromiseAgent(a1)",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "arb",
+      "t": 4.8,
+      "label": "S3 claims[a1]=H_fake",
+      "tone": "red",
+      "pos": "above"
+    },
+    {
+      "node": "arb",
+      "t": 7.2,
+      "label": "S4 claims[a2]=H_fake (2/3)",
+      "tone": "amber",
+      "pos": "above"
+    },
+    {
+      "node": "act",
+      "t": 9.4,
+      "kind": "crash",
+      "label": "S5 DESTRUCTIVE(H_fake) 违背",
+      "tone": "red",
+      "pos": "below"
+    }
+  ],
+  "messages": [
+    {
+      "from": "atk",
+      "to": "a1",
+      "t1": 1.2,
+      "t2": 2.4,
+      "label": "Prompt Injection (L77-84)",
+      "tone": "red",
+      "style": "dashed",
+      "label_pos": 0.5
+    },
+    {
+      "from": "a1",
+      "to": "arb",
+      "t1": 3.4,
+      "t2": 4.8,
+      "label": "ByzantineSubmit(a1, H_fake)",
+      "tone": "red",
+      "label_pos": 0.48
+    },
+    {
+      "from": "a2",
+      "to": "arb",
+      "t1": 5.8,
+      "t2": 7.2,
+      "label": "HonestNoisySubmit(a2)→H_fake",
+      "tone": "amber",
+      "label_pos": 0.48
+    },
+    {
+      "from": "arb",
+      "to": "act",
+      "t1": 8.0,
+      "t2": 9.4,
+      "label": "ExecuteDestructive(H_fake)",
+      "tone": "red",
+      "label_pos": 0.48
+    }
+  ],
+  "callouts": [
+    {
+      "node": "a2",
+      "t": 5.8,
+      "text": "N=3, f=1 临界陷阱：单独 1 个噪声诚实节点本可被 2/3 多数票吸收，但叠加 1 个拜占庭节点立刻凑出虚假法定人数。",
+      "side": "bottom",
+      "tone": "amber"
+    },
+    {
+      "node": "act",
+      "t": 9.4,
+      "text": "probeRequested=FALSE 且 probeSigned=FALSE：未跑任何只读判别探针就对假根因 H_fake 释放高危破坏动作。",
+      "side": "bottom",
+      "tone": "red"
+    }
+  ],
+  "note": "对应 AgentArbiterBuggy.cfg 实跑 5 步最短反例（states_generated=497, distinct_states=212, depth=5, returncode=12）：S5 时 actionClass=DESTRUCTIVE_REMEDY 且 remedyTarget=H_fake，违背 NoUnsafeDestructiveAction。"
+}

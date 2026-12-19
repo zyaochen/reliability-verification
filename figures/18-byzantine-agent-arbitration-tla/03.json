@@ -1,0 +1,93 @@
+{
+  "type": "decision_tree",
+  "title": "多 Agent 事故仲裁执行权限选型与 Simplex 安全遏制决策树",
+  "subtitle": "把「根因诊断」与「高危执行授权」解耦：凡缺签名判别探针、Epoch 不一致或超时未决，一律收敛到根因无关的安全遏制",
+  "width": 1100,
+  "nodes": [
+    {
+      "id": "q_quorum",
+      "kind": "question",
+      "label": "多 Agent 委员会是否形成 2/3 诊断多数票？",
+      "tone": "amber"
+    },
+    {
+      "id": "contain_split",
+      "kind": "choice",
+      "label": "立即进入 SAFE_CONTAINMENT（分歧止血）",
+      "detail": "执行根因无关限流/切流/只读冻结，升 epoch 重新取证",
+      "tone": "blue"
+    },
+    {
+      "id": "q_signed",
+      "kind": "question",
+      "label": "遥测鉴证代理的只读判别探针是否签名且未超时？",
+      "tone": "amber"
+    },
+    {
+      "id": "reject_spoof",
+      "kind": "anti_pattern",
+      "label": "拒收未签名/超时探针并切 SAFE_CONTAINMENT",
+      "detail": "拦截拜占庭伪造探针文本；6.0s 硬超时必收敛，杜绝无限等待",
+      "tone": "red"
+    },
+    {
+      "id": "q_match",
+      "kind": "question",
+      "label": "探针结论是否等于多数票假设且绑定当前 epoch？",
+      "tone": "amber"
+    },
+    {
+      "id": "contain_conflict",
+      "kind": "choice",
+      "label": "判定多数票遭污染，强制 SAFE_CONTAINMENT",
+      "detail": "物理探针否决 2/3 虚假共识；作废旧 epoch 回执并呼叫人工值班",
+      "tone": "purple"
+    },
+    {
+      "id": "unlock_remedy",
+      "kind": "choice",
+      "label": "洁净室核验通过，释放 DESTRUCTIVE_REMEDY(H_real)",
+      "detail": "仅在语义共识与物理签名证据双轨闭合后放行不可逆修复",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q_quorum",
+      "to": "contain_split",
+      "label": "否（分歧 / 票数不足）",
+      "tone": "blue"
+    },
+    {
+      "from": "q_quorum",
+      "to": "q_signed",
+      "label": "是（形成候选假设 h）",
+      "tone": "green"
+    },
+    {
+      "from": "q_signed",
+      "to": "reject_spoof",
+      "label": "否（伪造 / inconclusive / 超时）",
+      "tone": "red"
+    },
+    {
+      "from": "q_signed",
+      "to": "q_match",
+      "label": "是（probeSigned=TRUE）",
+      "tone": "green"
+    },
+    {
+      "from": "q_match",
+      "to": "contain_conflict",
+      "label": "否（结论冲突 / 旧 epoch）",
+      "tone": "purple"
+    },
+    {
+      "from": "q_match",
+      "to": "unlock_remedy",
+      "label": "是（cleanRoomVerified=TRUE）",
+      "tone": "green"
+    }
+  ],
+  "note": "对应 AgentArbiterFixed.cfg 与 tools/sim.py agent_arbiter：在 180,000 次跨 20 种子 DES 故障仿真中，上述三道门控把危险破坏操作误执行率锁定在 0.00%。"
+}

@@ -1,0 +1,123 @@
+{
+  "type": "state_machine",
+  "title": "拜占庭多 Agent 仲裁状态机：签名判别探针与安全遏制回退 vs 多数票捷径",
+  "subtitle": "对应 labs/tla/AgentArbiter.tla：红色虚线仅凭 2/3 多数票或未签名探针直开高危动作（5 步违背）；绿色洁净室签名门控 15,170 状态 0 违背",
+  "width": 1140,
+  "row_height": 200,
+  "states": [
+    {
+      "id": "init_none",
+      "label": "NONE（告警受理）",
+      "sub": "epoch=1；收集 3-Agent 诊断声明与触发只读探针",
+      "row": 0,
+      "col": 0,
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "probe_attested",
+      "label": "SignedProbe（探针签名）",
+      "sub": "遥测鉴证代理签发 H_real 或 inconclusive（绑 epoch）",
+      "row": 0,
+      "col": 1,
+      "tone": "purple",
+      "icon": "clock"
+    },
+    {
+      "id": "clean_verified",
+      "label": "CleanRoomVerified",
+      "sub": "验签 + epoch 新鲜度 + 2/3 多数票与探针同向",
+      "row": 0,
+      "col": 2,
+      "tone": "teal",
+      "icon": "crown"
+    },
+    {
+      "id": "unsafe_dest",
+      "label": "DESTRUCTIVE (H_fake)",
+      "sub": "误对伪造假设执行高危破坏操作，击穿安全不变量",
+      "row": 1,
+      "col": 0,
+      "tone": "red",
+      "icon": "crash"
+    },
+    {
+      "id": "safe_contain",
+      "label": "SAFE_CONTAINMENT",
+      "sub": "根因无关安全遏制（切流/只读冻结），remedyTarget=none",
+      "row": 1,
+      "col": 1,
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "safe_dest",
+      "label": "DESTRUCTIVE (H_real)",
+      "sub": "仅在双轨确认物理真因后释放高危修复，0 误杀",
+      "row": 1,
+      "col": 2,
+      "tone": "green",
+      "icon": "crown"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "init_none",
+      "to": "probe_attested",
+      "label": "Request + AttestProbe",
+      "tone": "purple",
+      "curve": -16
+    },
+    {
+      "from": "probe_attested",
+      "to": "clean_verified",
+      "label": "VerifyCleanRoomReceipt",
+      "tone": "teal",
+      "curve": -16
+    },
+    {
+      "from": "clean_verified",
+      "to": "safe_dest",
+      "label": "ExecuteDestructive(H_real)",
+      "tone": "green",
+      "curve": -28
+    },
+    {
+      "from": "init_none",
+      "to": "unsafe_dest",
+      "label": "Buggy 多数票直开 (5 步)",
+      "tone": "red",
+      "style": "dashed",
+      "curve": 28
+    },
+    {
+      "from": "init_none",
+      "to": "safe_contain",
+      "label": "FallbackSafeContainment",
+      "tone": "amber",
+      "curve": 18
+    },
+    {
+      "from": "probe_attested",
+      "to": "safe_contain",
+      "label": "分歧 / inconclusive / 超时",
+      "tone": "amber",
+      "style": "dashed",
+      "curve": 36
+    },
+    {
+      "from": "safe_contain",
+      "to": "probe_attested",
+      "label": "EscalateEpoch (保遏制, epoch+1 重探)",
+      "tone": "slate",
+      "style": "dashed",
+      "curve": 36
+    }
+  ],
+  "guards": [
+    "NoUnsafeDestructiveAction：(actionClass = \"DESTRUCTIVE_REMEDY\") => (remedyTarget = \"H_real\")",
+    "SignedProbeGate：UseSignedProbeGate=TRUE 时须同时满足 QuorumFor(h) /\\ probeSigned /\\ probeResult=h /\\ probeEpoch=epoch /\\ cleanRoomVerified",
+    "防重放与零副作用遏制：EscalateEpoch 保持 SAFE_CONTAINMENT 并将 epoch+1 作废旧回执；remedyTarget 恒为 \"none\""
+  ],
+  "note": "TLC 实跑（MaxEpoch=2, MaxByzantine=1）：AgentArbiterBuggy.cfg 生成 497 状态（212 唯一）在深度 5 违背 NoUnsafeDestructiveAction；AgentArbiterFixed.cfg 穷举 15,170 状态（2,620 唯一，深度 12）0 违背。"
+}
