@@ -2,7 +2,7 @@
 
 - 在线阅读：<https://zyaochen.github.io/reliability-verification/>
 - 目录入口：[`book/README.md`](./book/README.md)（`VER-00`）
-- 交互游乐场：<https://zyaochen.github.io/reliability-verification/playground/>，9 台真实 TLC 反例回放器（拖时间轴对照 Buggy 最短反例与 Fixed 全绿穷举，从 `labs/tla/` 18 份 `.cfg` 真机跑出）、1 台 DES 相变实验室（拖参看雪崩拐点）、1 条「形式化 vs 仿真」时间剧场，零后端纯浏览器运行（免装 OpenJDK、免跑 tla2tools.jar）
+- 交互游乐场：<https://zyaochen.github.io/reliability-verification/playground/>，10 台真实 TLC 反例回放器（拖时间轴对照 Buggy 最短反例与 Fixed 全绿穷举，从 `labs/tla/` 20 份 `.cfg` 真机跑出，含 `VER-18` 拜占庭多 Agent 仲裁）、1 台 DES 相变实验室（4 主题拖参看雪崩拐点）、1 条 18 章「形式化 vs 仿真」时间剧场，零后端纯浏览器运行（免装 OpenJDK、免跑 tla2tools.jar）
 
 一本把大规模基础设施可靠性推进到「机器可证明、单种子可重放」的个人工程笔记，也是五卷 SRE 编外体系的收官卷。全书包含三阶段共 **17 篇正文** 与 **1 篇全景总索引**（`VER-01` 至 `VER-18`，另加总览 `VER-00`，合计约 **58.9 万字符**），配套 **10 套** 双配置可运行 TLA+ 规约（20 个 Buggy/Fixed `.cfg`，合计 1,682 行 `.tla`）、**11 个** 纯 Python 标准库离散事件仿真器（`tools/sim.py`，2,711 行，全部内置相变断言）、**108 张** 零第三方依赖生成的 Excalidraw 手绘风矢量图、**330 条次** 权威技术文献引用，以及覆盖十二卷 SRE 正传与编外姊妹书的跨书回链。
 
@@ -72,7 +72,7 @@ mkdocs serve
 
 ## SRE 正传十二书与五卷编外体系
 
-本仓与另外三卷编外专著共同构成十二卷 SRE 正传之外的四卷深度编外体系：
+本仓与另外四卷编外专著共同构成十二卷 SRE 正传之外的五卷深度编外体系：
 
 - **SRE 正传十二书**：
   [SRE-RunBook](https://zyaochen.github.io/sre-runbook/) ·

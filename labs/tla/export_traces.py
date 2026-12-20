@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export real TLC counterexamples to playground/data/tla_traces.json.
 
-Runs all 9 dual-configuration TLA+ models (18 runs total) via run_tlc.py and
+Runs all 10 dual-configuration TLA+ models (20 runs total) via run_tlc.py and
 produces a deterministic, path-free, timestamp-free JSON bundle for the
 browser playground. The field layout mirrors the `tla` section of the
 distributed-algorithms playground bundle so the trace-player UI can be shared
@@ -207,6 +207,27 @@ TLA_MODEL_META: tuple[dict[str, Any], ...] = (
             {
                 "name": "EnforceSpecAndDSTGate",
                 "description": "发布前必须完成规约一致性比对与确定性仿真回归，热修路径不可旁路任一把锁",
+            },
+        ],
+    },
+    {
+        "id": "agent-arbiter",
+        "module": "AgentArbiter",
+        "chapter": "VER-18",
+        "title": "拜占庭多 Agent 告警仲裁：签名洁净室探针门控防误杀",
+        "summary": (
+            "3 个运维 Agent 投票诊断故障时，1 个遭提示词注入的拜占庭 Agent 叠加 1 个噪声误诊的诚实"
+            " Agent 即可凑齐 2/3 多数并解锁破坏性变更；验证签名判别探针与纪元绑定门控"
+            "（UseSignedProbeGate）可彻底阻断误杀并退回无根因依赖的安全遏制。"
+        ),
+        "spec": "AgentArbiter.tla",
+        "safe_cfg": "AgentArbiterFixed.cfg",
+        "buggy_cfg": "AgentArbiterBuggy.cfg",
+        "invariant": "NoUnsafeDestructiveAction",
+        "guards": [
+            {
+                "name": "UseSignedProbeGate",
+                "description": "破坏性修复必须同时满足 2/3 仲裁票与独立遥测代理签发的当期洁净室探针回执，争议场景一律降级为安全遏制",
             },
         ],
     },
