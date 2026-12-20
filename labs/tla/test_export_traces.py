@@ -153,8 +153,8 @@ class TestExportBundleAssembly(unittest.TestCase):
 
         self.assertEqual(bundle["schema_version"], "1.0")
         tla = bundle["tla"]
-        # 9 dual-config models, exactly one entry per spec.
-        self.assertEqual(len(tla), 9)
+        # 10 dual-config models, exactly one entry per spec.
+        self.assertEqual(len(tla), 10)
         self.assertEqual(
             {m["id"] for m in export_traces.TLA_MODEL_META}, set(tla.keys())
         )

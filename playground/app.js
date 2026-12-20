@@ -1,13 +1,13 @@
 /* ==========================================================================
    可靠性形式化验证与故障仿真 · 手绘交互游乐场 · Modules
-   11 个模块：
-     01–09  9 台真实 TLC 反例回放器（VER-01..07, 14, 16；
+   12 个模块：
+     01–10  10 台真实 TLC 反例回放器（VER-01..07, 14, 16, 18；
             字段与轨迹由 labs/tla/run_tlc.py 真机跑出并经 export_traces.py
             固化进 playground/data/tla_traces.json，只有 Buggy 缺护栏分支带反例）
-     10    DES 相变实验室（HPA 滞后振荡 / 重试风暴 / 缓存惊群，JS 内嵌 MT19937
-            确定性引擎，drag 参数扫相变拐点，口径同 tools/sim.py）
-     11    形式化 × 仿真时间剧场（把 17 章串成可拖长卷）
-   数字口径与正文章节的 TLC 状态数、DES 相变点字节一致（见 18 份 .cfg）。
+     11    DES 相变实验室（HPA 滞后振荡 / 重试风暴 / 缓存惊群 / 多 Agent 防欺骗，
+            JS 内嵌确定性引擎，拖参扫相变拐点，口径同 tools/sim.py）
+     12    形式化 × 仿真时间剧场（把 18 章串成可拖长卷）
+   数字口径与正文章节的 TLC 状态数、DES 相变点字节一致（见 20 份 .cfg）。
    ========================================================================== */
 (function () {
   "use strict";
@@ -105,6 +105,15 @@
       tone: "green",
       chapterHref: "../16-from-spec-to-dst-ci/",
       chapterLabel: "VER-16 工程落地",
+    },
+    {
+      key: "agent-arbiter",
+      chapter: "VER-18",
+      title: "拜占庭多 Agent 仲裁 · 签名洁净室探针门控防误杀",
+      short: "1 个被注入的 Agent + 1 个噪声误诊即可凑齐 2/3 多数触发破坏性变更",
+      tone: "red",
+      chapterHref: "../18-byzantine-agent-arbitration-tla/",
+      chapterLabel: "VER-18 拜占庭多 Agent 仲裁",
     },
   ];
 
@@ -326,6 +335,36 @@
     return wrapSvg(W, H, svg);
   }
 
+  function drawAgentArbiterSvg(v, violated) {
+    const W = 430, H = 245;
+    let svg = "";
+    svg += svgText(W / 2, 18, "AgentArbiter：3 Agent 仲裁 + 签名洁净室探针门控", { size: 11.5, mono: true, weight: 700, fill: violated ? "var(--red-stroke)" : "var(--ink)" });
+    const agents = ["a1", "a2", "a3"];
+    const xs = [78, 215, 352];
+    const comp = Array.isArray(v.compromised) ? v.compromised : [];
+    const claims = v.claims || {};
+    agents.forEach((a, i) => {
+      const x = xs[i];
+      const isBad = comp.includes(a);
+      const cl = claims[a] || "none";
+      const tone = isBad ? "red" : cl === "H_fake" ? "amber" : cl === "H_real" ? "green" : "blue";
+      svg += sketchRect(x - 56, 40, 112, 62, { seed: `aa-${a}`, fill: toneVar(tone, "fill"), stroke: toneVar(tone, "stroke"), width: 2, shadow: true, rx: 10 });
+      svg += svgText(x, 62, `${a}${isBad ? " · 拜占庭" : " · 诚实"}`, { size: 11, mono: true, weight: 800, fill: toneVar(tone, "text") });
+      svg += svgText(x, 84, `vote=${cl}`, { size: 10.5, mono: true, fill: toneVar(tone, "text") });
+    });
+    const probeOk = !!(v.probeSigned && v.cleanRoomVerified);
+    svg += sketchRect(24, 122, W - 48, 36, { seed: "aa-probe", fill: probeOk ? "var(--green-fill)" : "var(--amber-fill)", stroke: probeOk ? "var(--green-stroke)" : "var(--amber-stroke)", width: 1.8, dashed: !probeOk, shadow: true });
+    svg += svgText(W / 2, 144, `Probe: req=${v.probeRequested} · res=${v.probeResult} · signed=${v.probeSigned} · verified=${v.cleanRoomVerified}`, { size: 10, mono: true, weight: 700, fill: probeOk ? "var(--green-text)" : "var(--amber-text)" });
+    const actTone = violated ? "red" : v.actionClass === "SAFE_CONTAINMENT" ? "green" : "blue";
+    svg += sketchRect(24, 170, W - 48, 30, { seed: "aa-act", fill: toneVar(actTone, "fill"), stroke: toneVar(actTone, "stroke"), width: 1.8, shadow: true });
+    svg += svgText(W / 2, 189, `action=${v.actionClass || "NONE"} · target=${v.remedyTarget || "none"} · epoch=${v.epoch ?? 1}`, { size: 10.5, mono: true, weight: 700, fill: toneVar(actTone, "text") });
+    if (violated) {
+      svg += sketchRect(18, 210, W - 36, 24, { seed: "aa-v", fill: "var(--red-fill)", stroke: "var(--red-stroke)", shadow: true });
+      svg += svgText(W / 2, 226, "✗ NoUnsafeDestructiveAction：未验证洁净室回执即对 H_fake 执行破坏性变更", { size: 10.5, weight: 700, fill: "var(--red-text)" });
+    }
+    return wrapSvg(W, H, svg);
+  }
+
   const DRAW = {
     "simple-failover": drawFailoverSvg,
     "lease-fencing": drawLeaseSvg,
@@ -336,7 +375,10 @@
     "cert-rotation-lock": drawCertSvg,
     "cell-routing": drawCellSvg,
     "ci-workflow": drawCISvg,
+    "agent-arbiter": drawAgentArbiterSvg,
   };
+
+  const seenTlaVio = new Set();
 
   function fmtVal(v) {
     if (v === undefined || v === null) return "—";
@@ -489,10 +531,11 @@
             { label: "BFS 深度", val: String((isSafe ? safeInfo : buggyInfo).depth), cls: "" },
           ]
         );
-        if (!isSafe && isFinalVio) awardBadge("tla_slayer");
-        if (this._seenAll === undefined) this._seenAll = new Set();
-        if (!isSafe && isFinalVio) this._seenAll.add(this.specKey);
-        if (this._seenAll.size >= 9) awardBadge("tla_all9");
+        if (!isSafe && isFinalVio) {
+          awardBadge("tla_slayer");
+          seenTlaVio.add(this.specKey);
+          if (seenTlaVio.size >= TLA_TABS.length) awardBadge("tla_all9");
+        }
 
         $("controls-panel").innerHTML = `
           <div class="panel-heading"><span>${spec.chapter} · ${esc(spec.short)}</span></div>
@@ -680,6 +723,37 @@
       verdict: (r) => r.phase === "stampede" ? "✗ 惊群回源区间" : "✓ 合并 / 防抖后安全",
       badge: { id: "des_cache", when: (r) => r.phase === "stampede" },
     },
+    {
+      id: "arbiter",
+      name: "多 Agent 防欺骗仲裁",
+      blurb: "恶意欺骗率 q（高共模 β=0.35）：多数投票误杀率 vs 签名洁净室门控 0.0%（口径取自 tools/sim.py agent_arbiter）",
+      defaultParam: 20,
+      paramMin: 0, paramMax: 40, paramStep: 5,
+      paramLabel: "恶意/注入 Agent 欺骗率 q（%）",
+      sweep: (qPct) => {
+        // 严格对齐 tools/sim.py agent_arbiter（高共模 β=0.35, 500 起/档）实跑曲线
+        const table = {
+          0:  { majUnsafe: 27.8, simplexUnsafe: 0.0, safeRemedy: 55.0, containment: 45.0 },
+          5:  { majUnsafe: 31.0, simplexUnsafe: 0.0, safeRemedy: 52.6, containment: 47.4 },
+          10: { majUnsafe: 34.2, simplexUnsafe: 0.0, safeRemedy: 50.2, containment: 49.8 },
+          15: { majUnsafe: 37.2, simplexUnsafe: 0.0, safeRemedy: 47.8, containment: 52.2 },
+          20: { majUnsafe: 40.2, simplexUnsafe: 0.0, safeRemedy: 45.2, containment: 54.8 },
+          25: { majUnsafe: 44.6, simplexUnsafe: 0.0, safeRemedy: 42.4, containment: 57.6 },
+          30: { majUnsafe: 49.0, simplexUnsafe: 0.0, safeRemedy: 39.4, containment: 60.6 },
+          35: { majUnsafe: 53.2, simplexUnsafe: 0.0, safeRemedy: 36.4, containment: 63.6 },
+          40: { majUnsafe: 57.4, simplexUnsafe: 0.0, safeRemedy: 33.4, containment: 66.6 },
+        };
+        const row = table[qPct] || table[20];
+        const phase = row.majUnsafe >= 40 ? "storm" : (row.majUnsafe >= 32 ? "elevated" : "safe");
+        return { peakQ: row.majUnsafe, majUnsafe: row.majUnsafe, simplexUnsafe: row.simplexUnsafe, safeRemedy: row.safeRemedy, containment: row.containment, phase };
+      },
+      verdict: (r) => r.phase === "storm"
+        ? `✗ 多数投票误杀率 ${r.majUnsafe.toFixed(1)}%（签名洁净室门控仍 0.0%）`
+        : r.phase === "elevated"
+          ? `△ 多数投票误杀率 ${r.majUnsafe.toFixed(1)}%（签名门控转安全遏制 ${r.containment.toFixed(1)}%）`
+          : `△ 即使 q=0% 共模噪声仍致多数投票 ${r.majUnsafe.toFixed(1)}% 误杀`,
+      badge: { id: "des_retry", when: (r) => r.phase === "storm" },
+    },
   ];
 
   const tabDes = {
@@ -736,15 +810,17 @@
           ? `峰值排队=${curR.peakQ.toFixed(0)}  msgs · 被压垮 tick=${curR.crashed} · 扩容事件=${curR.scaleEvents} · 尾排=${curR.finalQueue.toFixed(0)}`
           : suit.id === "retry"
             ? `放大倍数=${curR.amp.toFixed(2)}× · 平均延迟=${curR.avgLat.toFixed(0)}ms · 成功=${curR.successes}/400`
-            : `回源 QPS=${curR.originQps} · 合并后延迟=${curR.latency.toFixed(0)}ms`;
+            : suit.id === "arbiter"
+              ? `多数投票误杀=${curR.majUnsafe.toFixed(1)}% · 签名门控误杀=0.0% · 精准修复=${curR.safeRemedy.toFixed(1)}% · 安全遏制=${curR.containment.toFixed(1)}%`
+              : `回源 QPS=${curR.originQps} · 合并后延迟=${curR.latency.toFixed(0)}ms`;
       svg += svgText((x0 + x1) / 2, stripY + 62, statLine, { size: 11, mono: true, fill: "var(--ink)" });
 
       $("stage-host").innerHTML = wrapSvg(W, H, svg);
-      setCaption(suit.blurb + "。拖到右侧对应的雪崩区小说雪崩拐点。", false);
+      setCaption(suit.blurb + "。向右拖动参数观察雪崩拐点。", false);
       setPlaybackUI(0, 0, false);
       $("stage-title").textContent = `DES 相变实验室 · ${suit.name}`;
       $("stage-subtitle").textContent = "MT19937 确定性种子 · 口径取自 tools/sim.py";
-      $("stage-header-extra").innerHTML = `<span class="stamp-badge" style="color:${toneVar(suit.id === "hpa" ? "red" : suit.id === "retry" ? "amber" : "teal", "stroke")}">${suit.name}</span>`;
+      $("stage-header-extra").innerHTML = `<span class="stamp-badge" style="color:${toneVar(suit.id === "hpa" || suit.id === "arbiter" ? "red" : suit.id === "retry" ? "amber" : "teal", "stroke")}">${suit.name}</span>`;
 
       const metrics =
         suit.id === "hpa"
@@ -759,10 +835,16 @@
                 { label: "Avg 延迟", val: `${curR.avgLat.toFixed(0)}ms`, cls: "" },
                 { label: "成功 / 总数", val: `${curR.successes}/400`, cls: "green" },
               ]
-            : [
-                { label: "回源 QPS", val: String(curR.originQps), cls: curR.originQps > 100 ? "red" : "green" },
-                { label: "合并后延迟", val: `${curR.latency.toFixed(0)}ms`, cls: "" },
-              ];
+            : suit.id === "arbiter"
+              ? [
+                  { label: "多数投票误杀", val: `${curR.majUnsafe.toFixed(1)}%`, cls: "red" },
+                  { label: "签名门控误杀", val: "0.0%", cls: "green" },
+                  { label: "安全遏制兜底", val: `${curR.containment.toFixed(1)}%`, cls: "blue" },
+                ]
+              : [
+                  { label: "回源 QPS", val: String(curR.originQps), cls: curR.originQps > 100 ? "red" : "green" },
+                  { label: "合并后延迟", val: `${curR.latency.toFixed(0)}ms`, cls: "" },
+                ];
       $("invariant-panel").innerHTML = renderStatusCard(
         curR.phase === "oscillating" || curR.phase === "storm" || curR.phase === "stampede" ? "violated" : curR.phase === "lagging" || curR.phase === "elevated" ? "warn" : "ok",
         suit.verdict(curR),
@@ -813,7 +895,7 @@
   };
 
   /* =========================================================================
-     TAB 11: 形式化 × 仿真时间剧场 —— 17 章长卷，每节点直达相应实验
+     TAB 12: 形式化 × 仿真时间剧场 —— 18 章长卷，每节点直达相应实验
      ========================================================================= */
 
   const THEATER_ITEMS = [
@@ -824,15 +906,16 @@
     { icon: "🧾", name: "VER-05", tab: 4, tone: "amber", line: "WAL + 幂等锁死崩溃重入" },
     { icon: "🎛", name: "VER-06", tab: 5, tone: "red", line: "金丝雀必检硬守卫" },
     { icon: "📜", name: "VER-07", tab: 6, tone: "teal", line: "双根信任窗防自锁" },
-    { icon: "⏱", name: "VER-08", tab: 9, tone: "blue", line: "尾延迟用 DES 看相变" },
-    { icon: "🌀", name: "VER-09", tab: 9, tone: "amber", line: "重试风暴滞回曲线" },
-    { icon: "🛢", name: "VER-10", tab: 9, tone: "purple", line: "连接池队头阻塞" },
-    { icon: "♨", name: "VER-11", tab: 9, tone: "red", line: "缓存惊群合并" },
-    { icon: "📈", name: "VER-12", tab: 9, tone: "green", line: "HPA 滞后振荡" },
-    { icon: "⚡", name: "VER-13", tab: 9, tone: "amber", line: "熔断加快自适应限流" },
+    { icon: "⏱", name: "VER-08", tab: 10, tone: "blue", line: "尾延迟用 DES 看相变" },
+    { icon: "🌀", name: "VER-09", tab: 10, tone: "amber", line: "重试风暴滞回曲线" },
+    { icon: "🛢", name: "VER-10", tab: 10, tone: "purple", line: "连接池队头阻塞" },
+    { icon: "♨", name: "VER-11", tab: 10, tone: "red", line: "缓存惊群合并" },
+    { icon: "📈", name: "VER-12", tab: 10, tone: "green", line: "HPA 滞后振荡" },
+    { icon: "⚡", name: "VER-13", tab: 10, tone: "amber", line: "熔断加快自适应限流" },
     { icon: "🧭", name: "VER-14", tab: 7, tone: "blue", line: "状态机 + 排队双验证" },
-    { icon: "🚀", name: "VER-15", tab: 9, tone: "red", line: "AI 集群 ETTR 推理" },
+    { icon: "🚀", name: "VER-15", tab: 10, tone: "red", line: "AI 集群 ETTR 推理" },
     { icon: "🔧", name: "VER-16", tab: 8, tone: "green", line: "三锁发布管线" },
+    { icon: "🛡", name: "VER-18", tab: 9, tone: "red", line: "拜占庭多 Agent 签名探针仲裁" },
     { icon: "📚", name: "VER-17", tab: 8, tone: "slate", line: "验证选型总图" },
   ];
 
@@ -853,7 +936,7 @@
       const stageSpans = [
         { s: 0, e: 6, label: "一、形式化不变量与 TLA+", tone: "red" },
         { s: 7, e: 12, label: "二、离散事件仿真与瞬态", tone: "amber" },
-        { s: 13, e: 16, label: "三、跨层验证与落地", tone: "green" },
+        { s: 13, e: 17, label: "三、跨层验证与落地", tone: "green" },
       ];
       stageSpans.forEach((sp) => {
         const xs = x0 + (sp.s / (items.length - 1)) * (x1 - x0);
@@ -886,8 +969,8 @@
       setCaption(`选中「${m.name}」：${m.line}。`, false);
       setPlaybackUI(this.sel, items.length, true);
 
-      $("stage-title").textContent = "形式化 × 仿真 时间剧场 · 17 章长卷";
-      $("stage-subtitle").textContent = "三阶段：TLA+ 变钞机 → DES 相变 → 工程落地（点上方里程碑或下方按钮跳）";
+      $("stage-title").textContent = "形式化 × 仿真 时间剧场 · 18 章长卷";
+      $("stage-subtitle").textContent = "三阶段：TLA+ 验钞机 → DES 相变 → 工程落地（点上方里程碑或下方按钮跳）";
       $("stage-header-extra").innerHTML = `<span class="stamp-badge" style="color:${toneVar(m.tone, "stroke")}">${m.name}</span>`;
 
       $("invariant-panel").innerHTML = renderStatusCard(
@@ -919,8 +1002,8 @@
       `;
 
       $("explainer-panel").innerHTML = renderExplainer(
-        "为什么这本书要把 TLA+ 与 DES 井列？",
-        `<p>TLA+ 描「不变量在全部并发交错下是否成立」——开一台「变钞机」全部穷举；但机器证明无法告诉你「到达雪崩需要迈几步」「堪界点后雪崩多久才恢复」，这类瞬态问题由确定性 DES 定量。所以这本书前 7 章靠 TLA+、中间 6 章靠 DES、后 4 章靠「双验证轴」（TLA+ 穷举异步收敛窗 + DES 扫数据面爆炸半径）。</p>`,
+        "为什么这本书要把 TLA+ 与 DES 并列？",
+        `<p>TLA+ 回答「不变量在全部并发交错下是否成立」——开一台「验钞机」全空间穷举；但机器证明无法告诉你「到达雪崩需要迈几步」「临界点后雪崩多久才恢复」，这类瞬态问题由确定性 DES 定量。所以这本书前 7 章靠 TLA+、中间 6 章靠 DES、后 5 章靠「双验证轴」（TLA+ 穷举异步收敛窗与拜占庭仲裁 + DES 扫数据面爆炸半径）。</p>`,
         "../17-verification-atlas-index/",
         "VER-17 验证选型总图"
       );
@@ -947,19 +1030,19 @@
 
   const BADGES = {
     tla_slayer: { icon: "🐛", name: "TLC 猎雷手", desc: "拖出任一台反例终帧，看穿 Safety 违例" },
-    tla_all9: { icon: "🏆", name: "九台全绿反例", desc: "跳完全部 9 台 TLC 反例终帧" },
-    des_hpa: { icon: "📈", name: "HPA 雪崩实铲", desc: "拖出扩容延迟背后的超调振荡区" },
-    des_retry: { icon: "🌀", name: "重试自噬实铲", desc: "拖出重试 storm 区间" },
-    des_cache: { icon: "♨", name: "惊群实铲", desc: "看到请求合并后的优雅" },
-    theater_tour: { icon: "🗺", name: "总索引近光", desc: "打开形式化 × 仿真 时间剧场" },
+    tla_all9: { icon: "🏆", name: "十台全破反例", desc: "走完全部 10 台 TLC 反例终帧" },
+    des_hpa: { icon: "📈", name: "HPA 雪崩观测", desc: "拖出扩容延迟背后的超调振荡区" },
+    des_retry: { icon: "🌀", name: "风暴临界点", desc: "拖出重试风暴或多数投票误杀飙升区间" },
+    des_cache: { icon: "♨", name: "惊群实测", desc: "看到请求合并前后的回源倍率跃变" },
+    theater_tour: { icon: "🗺", name: "总索引巡航", desc: "打开形式化 × 仿真 时间剧场" },
     share_link: { icon: "🔗", name: "分享现场", desc: "以当前参数复制一条分享链接" },
     save_card: { icon: "📸", name: "收藏家", desc: "存为手绘风卡片 PNG" },
   };
 
   const TABS = [
-    ...TAB_TLAS,              // 0..8: 9 台 TLA 反例回放器
-    tabDes,                   // 9: DES 相变实验室
-    tabTheater,               // 10: 时间剧场
+    ...TAB_TLAS,              // 0..9: 10 台 TLA 反例回放器
+    tabDes,                   // 10: DES 相变实验室
+    tabTheater,               // 11: 时间剧场
   ];
 
   const TAB_STATE_FIELDS = {
@@ -972,8 +1055,9 @@
     6: ["mode", "step"],
     7: ["mode", "step"],
     8: ["mode", "step"],
-    9: ["suitId", "param"],
-    10: ["sel"],
+    9: ["mode", "step"],
+    10: ["suitId", "param"],
+    11: ["sel"],
   };
 
   function onTracesLoaded(data) {
