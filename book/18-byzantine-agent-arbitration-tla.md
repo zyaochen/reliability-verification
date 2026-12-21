@@ -4,7 +4,7 @@
 
 ## 核心结论
 
-- **多 Agent 告警仲裁必须把「语义共识」与「高危执行授权」彻底解耦，单靠多数投票在 $`N = 3, f = 1`$ 下必然失守**：古典拜占庭容错理论早已证明，异步无签名条件下容忍 $`f`$ 个拜占庭节点至少需要 $`3f + 1`$ 个节点[[1]](https://lamport.azurewebsites.net/pubs/byz.pdf)[[2]](https://lamport.azurewebsites.net/pubs/reaching.pdf)。在工程上常见的 3-Agent 仲裁委员会里，只要 1 个节点被日志中的间接提示注入劫持、另 1 个诚实节点受共享遥测噪声误导，2/3 多数票就会立刻把伪造根因 `H_fake` 推上高危执行器[[6]](https://arxiv.org/abs/2302.12173)[[9]](https://genai.owasp.org/llm-top-10/)。
+- **多 Agent 告警仲裁必须把「语义共识」与「高危执行授权」彻底解耦，单靠多数投票在 $`N = 3, f = 1`$ 下必然失守**：古典拜占庭容错理论早已证明，异步无签名条件下容忍 $`f`$ 个拜占庭节点至少需要 $`3f + 1`$ 个节点[[1]](https://lamport.azurewebsites.net/pubs/byz.pdf)[[2]](https://lamport.azurewebsites.net/pubs/reaching.pdf)。在工程上常见的 3-Agent 仲裁委员会里，只要 1 个节点被日志中的间接提示注入劫持、另 1 个诚实节点受共享遥测噪声误导，2/3 多数票就会立刻把伪造根因 `H_fake` 推上高危执行器[[3]](https://arxiv.org/abs/2302.12173)[[4]](https://genai.owasp.org/llm-top-10/)。
 - **关闭签名判别探针门控时，TLC 仅需 5 步即构造出确定性误杀反例**：运行 `labs/tla/AgentArbiter.tla` 与 `AgentArbiterBuggy.cfg`（`UseSignedProbeGate = FALSE`，`MaxEpoch = 2`，`MaxByzantine = 1`），TLC 仅生成 497 个状态、遍历 212 个唯一状态即在深度 5 捕获 `NoUnsafeDestructiveAction` 违背（退出码 12）。被注入劫持的 `a1` 伪报 `H_fake`，受遥测噪声影响的诚实节点 `a2` 随后投票 `H_fake`，仲裁器未发起任何只读判别探针便对假根因释放 `DESTRUCTIVE_REMEDY`。
 - **签名只读判别探针 + Epoch 绑定 + Simplex 安全遏制在全状态空间闭合了三类对抗路径**：开启 `UseSignedProbeGate = TRUE`（`AgentArbiterFixed.cfg`），强制 `DESTRUCTIVE_REMEDY` 同时满足 2/3 多数票、独立遥测鉴证代理签发签名回执、绑定当前 `epoch` 防重放以及洁净室核验四道条件，任何分歧、未签名伪造或 `inconclusive` 均回退至根因无关的 `SAFE_CONTAINMENT`。TLC 在参考环境约 0.42 s 内穷举全部 15,170 个生成状态与 2,620 个唯一状态（最大深度 12，状态数为硬件无关确定值），`TypeOK`、`NoUnsafeDestructiveAction`、`SafeContainmentAlwaysClean`、`VerifiedReceiptIntegrity` 与 `ByzantineFaultBound` 五条不变量全程 0 违背（退出码 0），其中 `VerifiedReceiptIntegrity` 严格守住跨 Epoch 新鲜度、`NoUnsafeDestructiveAction` 守住目标安全，且 `FallbackSafeContainment`（3 步）与 `ExecuteDestructive("H_real")`（`epoch = 1` 深度 7、`EscalateEpoch` 后 `epoch = 2` 深度 10）均真实可达。
 - **离散事件仿真揭示共模相关性 $`\beta`$ 与欺骗率 $`q`$ 的双乘放大效应，Simplex 门控将危险误杀率锁死在 0.0%**：在 `tools/sim.py agent_arbiter`（`seed = 42`，每档 500 起确定性故障）中，高共模（$`\beta = 0.35`$）下同质 3-Agent 多数投票即便在无欺骗（$`q = 0\%`$）时误杀率就高达 27.8%，当 $`q`$ 升至 40% 时飙升至 57.4%（低共模 $`\beta = 0.05`$ 亦从 6.0% 爬升至 45.6%）；引入签名判别探针与 6.0 s 硬超时 `SAFE_CONTAINMENT` 后，全档位危险破坏操作误执行率恒为 0.0%，累计拦截 5,411 次无签名探针伪造，P99 决策延迟被严格封顶在 6.50 s 以内（对比多数投票无封顶长尾最高达 8.99 s）。
@@ -29,7 +29,7 @@
 
 把大语言模型接入生产运维与事故响应后，工程师最自然的直觉反应是复制传统分布式系统的冗余套路：既然单个值班 Agent 可能产生幻觉、误读日志或被恶意文本带偏，那就同时起 3 个 Agent 独立看同一批监控指标和报错堆栈，再按「少数服从多数（2/3 Majority Vote）」做仲裁，票数过半就自动触发止损脚本。这个方案在离线基准集和内部演练里常常表现亮眼——单次抽样准确率从 85% 抬到 94%，看似足以交出高危执行权限。
 
-然而真实生产事故的对抗环境与静态评测集存在本质差异。在《SRE 实战手册》（[https://zyaochen.github.io/sre-runbook/](https://zyaochen.github.io/sre-runbook/)）的事故指挥体系、《SRE 安全工程》（[https://zyaochen.github.io/sre-security/](https://zyaochen.github.io/sre-security/)）的零信任身份与防欺骗纵深、以及《SRE 控制工程》（[https://zyaochen.github.io/sre-control/](https://zyaochen.github.io/sre-control/)）的 Simplex 双环安全控制框架中，我们从运维组织、零信任密码学与控制论三条独立视角反复碰到了同一个核心命题：一旦自动化决策系统需要处理不可信的外部输入（原始报错日志、HTTP 头部、租户请求载荷、工单备注），并且下游挂着具备不可逆副作用的高危执行器（数据库强切主、全局 BGP 摘流、密钥吊销或批量删队列），同质多 Agent 多数投票就会在控制面安全与数据面概率两条战线上同时失效[[9]](https://genai.owasp.org/llm-top-10/)[[10]](https://csrc.nist.gov/pubs/ai/100/2/e2025/final)。
+然而真实生产事故的对抗环境与静态评测集存在本质差异。在《SRE 实战手册》（[https://zyaochen.github.io/sre-runbook/](https://zyaochen.github.io/sre-runbook/)）的事故指挥体系、《SRE 安全工程》（[https://zyaochen.github.io/sre-security/](https://zyaochen.github.io/sre-security/)）的零信任身份与防欺骗纵深、以及《SRE 控制工程》（[https://zyaochen.github.io/sre-control/](https://zyaochen.github.io/sre-control/)）的 Simplex 双环安全控制框架中，我们从运维组织、零信任密码学与控制论三条独立视角反复碰到了同一个核心命题：一旦自动化决策系统需要处理不可信的外部输入（原始报错日志、HTTP 头部、租户请求载荷、工单备注），并且下游挂着具备不可逆副作用的高危执行器（数据库强切主、全局 BGP 摘流、密钥吊销或批量删队列），同质多 Agent 多数投票就会在控制面安全与数据面概率两条战线上同时失效[[4]](https://genai.owasp.org/llm-top-10/)[[5]](https://csrc.nist.gov/pubs/ai/100/2/e2025/final)。
 
 ### 1.1 控制面盲区：$`N = 3, f = 1`$ 拜占庭临界陷阱与虚假法定人数
 
@@ -37,9 +37,9 @@
 
 面向生产事故的 LLM Agent 委员会面临的恰恰是典型的拜占庭威胁面，而非温和的崩溃故障：
 
-- **间接提示注入（Indirect Prompt Injection）让故障节点变成主动对抗者**：攻击者或异常外部载荷无需攻破模型权重，只需在应用报错日志、慢查询 SQL 注释、HTTP User-Agent 或第三方告警 Webhook 正文里嵌入诱导指令，就能劫持读取了该段原始文本的诊断 Agent[[6]](https://arxiv.org/abs/2302.12173)[[9]](https://genai.owasp.org/llm-top-10/)。被劫持的 Agent 不会静默宕机，反而会以极低延迟输出格式规范、置信度拉满的伪造根因诊断（例如把一次外部爬虫流量伪装成「核心主库磁盘损坏，须立即强制主备切换」）。
+- **间接提示注入（Indirect Prompt Injection）让故障节点变成主动对抗者**：攻击者或异常外部载荷无需攻破模型权重，只需在应用报错日志、慢查询 SQL 注释、HTTP User-Agent 或第三方告警 Webhook 正文里嵌入诱导指令，就能劫持读取了该段原始文本的诊断 Agent[[3]](https://arxiv.org/abs/2302.12173)[[4]](https://genai.owasp.org/llm-top-10/)。被劫持的 Agent 不会静默宕机，反而会以极低延迟输出格式规范、置信度拉满的伪造根因诊断（例如把一次外部爬虫流量伪装成「核心主库磁盘损坏，须立即强制主备切换」）。
 - **1 个拜占庭节点 + 1 个偶发噪声诚实节点即刻凑齐 2/3 多数票**：在 3-Agent 委员会中，如果所有节点都是诚实的，单个诚实节点因指标缺失或采样抖动误判假根因 `H_fake`，其余 2 个诚实节点仍能以 2:1 将其压住。但只要其中 1 个节点被提示注入策反为拜占庭节点，整个防线的容错余量立刻归零——任何 1 个诚实节点的偶发误判都会与拜占庭节点形成 2/3 虚假法定人数，把假根因直接送进高危执行器。
-- **文本通道与证据通道混用制造二次伪造面**：许多工程团队意识到纯投票不稳，于是让 Agent 自己调用 CLI 或监控工具「补充验证证据」，再把工具输出以纯文本拼接进上下文由仲裁 Agent 复核。但只要验证结果以无签名文本形式穿过同一条可能受污染的消息总线，被劫持的 Agent 就能直接伪造一段「探针已确认主库只读故障」的 JSON 文本欺骗仲裁器[[7]](https://arxiv.org/abs/2503.18813)[[8]](https://simonwillison.net/2023/Apr/25/dual-llm-pattern/)。
+- **文本通道与证据通道混用制造二次伪造面**：许多工程团队意识到纯投票不稳，于是让 Agent 自己调用 CLI 或监控工具「补充验证证据」，再把工具输出以纯文本拼接进上下文由仲裁 Agent 复核。但只要验证结果以无签名文本形式穿过同一条可能受污染的消息总线，被劫持的 Agent 就能直接伪造一段「探针已确认主库只读故障」的 JSON 文本欺骗仲裁器[[6]](https://arxiv.org/abs/2503.18813)[[7]](https://simonwillison.net/2023/Apr/25/dual-llm-pattern/)。
 
 ### 1.2 数据面盲区：共模相关性 $`\beta`$ 如何撕毁独立投票假设
 
@@ -67,7 +67,7 @@ $$P_{\text{unsafe}}^{\text{maj}}(q, \beta) = (1 - \beta)\bigl(3 r_0(q)^2 - 2 r_0
 针对多 Agent 自动自愈系统的安全评审，常规手段只能覆盖冰山一角：单元测试只覆盖程序员想得到的正常分支；红队 Prompt 评测只能证明「某几十条已知注入样本被拦住了」，无法证明协议状态机里不存在绕过门控的隐蔽路径；而静态数学期望公式则看不到异步抢答、探针超时与安全遏制切换之间的时间竞态（关于线上故障的复现实验方法，可参阅《生产故障现场取证与排障实录》[https://zyaochen.github.io/sre-debugging-labs/](https://zyaochen.github.io/sre-debugging-labs/)）。
 
 因此，验证拜占庭多 Agent 告警仲裁必须采用正交的双验证轴：
-- **控制面协议安全性交给 TLA+ / TLC 全状态空间穷举**：无论拜占庭 Agent 在哪一步被劫持、按何种顺序抢答、是否尝试伪造未签名探针、或者试图把上一轮 Epoch 的合法签名回执重放到新一轮仲裁，TLC 都会用广度优先搜索（BFS）穷举全部可达状态，要么在几秒内打出最短反例轨迹，要么给出有限模型下全路径零违背的机器证明[[3]](https://lamport.azurewebsites.net/tla/book.html)[[4]](https://lamport.azurewebsites.net/tla/tools.html)[[5]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
+- **控制面协议安全性交给 TLA+ / TLC 全状态空间穷举**：无论拜占庭 Agent 在哪一步被劫持、按何种顺序抢答、是否尝试伪造未签名探针、或者试图把上一轮 Epoch 的合法签名回执重放到新一轮仲裁，TLC 都会用广度优先搜索（BFS）穷举全部可达状态，要么在几秒内打出最短反例轨迹，要么给出有限模型下全路径零违背的机器证明[[8]](https://lamport.azurewebsites.net/tla/book.html)[[9]](https://lamport.azurewebsites.net/tla/tools.html)[[10]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
 - **数据面共模相变与延迟边界交给纯标准库 DES 仿真**：把每个 Agent 的异步响应延迟、共模冲击分布、只读判别探针的指数排队延迟、无签名伪造包抵达时序以及 Simplex 6.0 s 硬超时截止线放进确定性优先队列引擎，批量扫参量化「误杀率—遏制占比—尾延迟」三维权衡曲面，确保安全门控不仅数学上零误杀，而且在生产高压下具备有界止血时间与可预测的优雅降级曲线。
 
 ---
@@ -107,7 +107,7 @@ QuorumFor(h) ==
     Cardinality({a \in Agents : claims[a] = h}) >= 2
 ```
 
-这套状态变量设计刻意在协议层显式分离了三个信任域，直接对应零信任架构中的「控制面—数据面—鉴证面」隔离原则[[11]](https://csrc.nist.gov/pubs/sp/800/207/final)[[7]](https://arxiv.org/abs/2503.18813)：
+这套状态变量设计刻意在协议层显式分离了三个信任域，直接对应零信任架构中的「控制面—数据面—鉴证面」隔离原则[[11]](https://csrc.nist.gov/pubs/sp/800/207/final)[[6]](https://arxiv.org/abs/2503.18813)：
 
 1. **不可信推理域（`compromised`, `claims`）**：任意时刻至多有 `MaxByzantine = 1` 个 Agent 可能因读取污染日志或异常告警载荷进入 `compromised` 集合（`CompromiseAgent(a)`，第 76–84 行）。进入拜占庭态的 Agent 可经 `ByzantineSubmit(a, h)`（第 87–96 行）反复改写或提交任意伪造假设；诚实 Agent 既可通过 `HonestRealSubmit(a)`（第 99–107 行）准确命中 `H_real`，也可能因局部遥测失真通过 `HonestNoisySubmit(a)`（第 110–119 行）误投 `H_fake`。其中 `HonestNoisySubmit` 限制「最多 1 个未被劫持的诚实节点发生独立遥测误判」，恰好把经典 2/3 多数投票的临界容错线画了出来：没有拜占庭节点时 1 个噪声诚实节点不足以凑出法定人数，但只要叠加 1 个拜占庭节点就会瞬间翻盘。
 2. **独立只读鉴证域（`probeRequested`, `probeResult`, `probeSigned`, `probeEpoch`, `cleanRoomVerified`）**：仲裁器经 `RequestProbe`（第 122–129 行）发起带外只读判别探针（例如直接向存储节点或内核网络栈执行预定义的无副作用健康探活，而不是让 LLM 自由拼装 Shell 命令）。在协议里我们同时建模了攻防两股力量：
@@ -153,12 +153,12 @@ ExecuteDestructive(h) ==
 
 ### 2.2 权限分层与决策逻辑：把「语义归因」与「高危执行授权」彻底解耦
 
-把图 1 的状态机翻译成线上仲裁服务的运行决策树，就能看清整个零信任防欺骗架构最关键的工程原则：大语言模型 Agent 只负责「提出候选假设并收窄排障空间」，它永远不直接拥有高危执行器的私钥或授权票据[[7]](https://arxiv.org/abs/2503.18813)[[8]](https://simonwillison.net/2023/Apr/25/dual-llm-pattern/)。
+把图 1 的状态机翻译成线上仲裁服务的运行决策树，就能看清整个零信任防欺骗架构最关键的工程原则：大语言模型 Agent 只负责「提出候选假设并收窄排障空间」，它永远不直接拥有高危执行器的私钥或授权票据[[6]](https://arxiv.org/abs/2503.18813)[[7]](https://simonwillison.net/2023/Apr/25/dual-llm-pattern/)。
 
 ![多 Agent 事故仲裁执行权限选型与 Simplex 安全遏制决策树](assets/18-byzantine-agent-arbitration-tla/fig-03.svg)
 
 对照图 3，整个运行时裁决在三道硬闸门上收口：
-1. **第一道闸门（语义多数票仅作候选过滤）**：若 3 个 Agent 未形成 2/3 多数票，说明语义层已经出现显著分歧，无需继续烧 Token 辩论，立即切入根因无关的 `SAFE_CONTAINMENT`（如入口限流、只读降级或流量切离故障可用区），迅速止血并升级 `epoch` 重新取证[[16]](https://sre.google/sre-book/managing-incidents/)。
+1. **第一道闸门（语义多数票仅作候选过滤）**：若 3 个 Agent 未形成 2/3 多数票，说明语义层已经出现显著分歧，无需继续烧 Token 辩论，立即切入根因无关的 `SAFE_CONTAINMENT`（如入口限流、只读降级或流量切离故障可用区），迅速止血并升级 `epoch` 重新取证[[14]](https://sre.google/sre-book/managing-incidents/)。
 2. **第二道闸门（独立遥测鉴证代理验签与硬超时）**：一旦形成候选假设 `h`，仲裁器并发等待带外只读判别探针回执，并挂上不可延期的 6.0 s 硬超时计时器。凡是缺少有效签名（如拜占庭 Agent 伪造的探针输出）、返回 `inconclusive` 或触达 6.0 s 超时，全部直接拦截并转入 `SAFE_CONTAINMENT`。
 3. **第三道闸门（同向比对与 Epoch 新鲜度核验）**：哪怕探针签名完全合法，只要其物理结论与 2/3 多数票假设不一致（意味着多数票已被「拜占庭 + 噪声」或共模幻觉污染），或者 `probeEpoch` 不等于当前 `epoch`，洁净室核验器一律判定授权失败，强制降级至安全遏制并通知值班工程师介入。
 
@@ -218,7 +218,7 @@ TLC 实跑统计对照如下：
 
 上表中状态数与图深度（`497 / 212 / 5` 与 `15,170 / 2,620 / 12`）均为与 CPU 无关的确定性精确值，挂钟耗时仅作本机参考环境量级说明。
 
-在 `AgentArbiterBuggy.cfg` 下，TLC 仅遍历 212 个唯一状态就借助广度优先搜索打印出如下 5 步最短反例 Trace[[4]](https://lamport.azurewebsites.net/tla/tools.html)：
+在 `AgentArbiterBuggy.cfg` 下，TLC 仅遍历 212 个唯一状态就借助广度优先搜索打印出如下 5 步最短反例 Trace[[9]](https://lamport.azurewebsites.net/tla/tools.html)：
 
 | 状态步 | 动作与规约行号 | `compromised` | `claims` (`a1`, `a2`, `a3`) | `probeRequested` / `probeSigned` | `actionClass` / `remedyTarget` | 关键状态跃迁 |
 |---|---|---|---|---|---|---|
@@ -304,17 +304,17 @@ python3 tools/sim.py agent_arbiter --seed 42 --export-plot figures/18-byzantine-
 
 1. **假设遥测鉴证代理的签名私钥与只读通道绝对独立**：规约中 `AttestSignedProbe` 只能签发 `"H_real"` 或 `"inconclusive"`，而 `SpoofUnsignedProbe` 无法伪造 `probeSigned = TRUE`。如果生产环境把遥测鉴证代理与 LLM Agent 部署在同一台容器宿主机、共享服务账号令牌或直接让 LLM 动态生成探针脚本，提示注入就会沿着特权通道直接污染签名源。生产必须遵循零信任工作负载鉴证与短周期凭证体系（参阅《SRE 安全工程》[https://zyaochen.github.io/sre-security/](https://zyaochen.github.io/sre-security/)）：遥测鉴证代理运行在独立隔离命名空间，持有基于 SPIFFE/SPIRE 签发的短周期 SVID 工作负载身份与硬件 KMS/Sigstore 签名私钥[[12]](https://spiffe.io/docs/latest/spiffe-about/overview/)[[13]](https://docs.sigstore.dev/about/overview/)，只接受白名单静态探针 ID（不可传入自由 SQL、Shell 或任意 URL），且网络策略强制单向只读出站。
 2. **假设判别探针具备 100% 物理特异性（零假阳性）**：模型里探针要么命中真因 `H_real`，要么诚实返回 `inconclusive`。但在真实基础设施里，一个设计粗糙的探针（例如仅凭单点 ICMP Ping 不通就断定「整机房断电」）会把局部交换机拥塞误报成整区灾难，此时即便签名完美合法，也会把错误结论送过洁净室门控。工程上每类 `DESTRUCTIVE_REMEDY` 必须绑定「多观测点交叉判别探针」（例如跨至少 2 个独立控制面视角同时验证主库复制位点、内核 TCP 状态与仲裁心跳），并在离线混沌演练里验证其假阳性率趋近于零，宁可多返回 `inconclusive` 触发安全遏制，绝不放宽判定阈值。
-3. **假设 `MaxEpoch = 2` 足以刻画跨轮升级，未建模长周期人工接管与状态过期**：生产中若连续 2–3 轮 Epoch 均因拜占庭干扰或探针超时停留在 `SAFE_CONTAINMENT`，继续无限自旋重试只会消耗探测配额并拖延恢复。生产必须设置硬性的最大自动升代次数（如 `MaxAutoEpoch = 2`），触顶后锁定自动破坏权限、冻结在 `SAFE_CONTAINMENT` 稳态并携带全部已验签证据包升级至人工事故指挥官（IC）[[16]](https://sre.google/sre-book/managing-incidents/)；同时在每份探针回执中除 `epoch` 外一并签入 `incident_id`、随机 `nonce` 与短周期绝对过期时间（TTL 30–60 s），彻底杜绝跨事故重放。
+3. **假设 `MaxEpoch = 2` 足以刻画跨轮升级，未建模长周期人工接管与状态过期**：生产中若连续 2–3 轮 Epoch 均因拜占庭干扰或探针超时停留在 `SAFE_CONTAINMENT`，继续无限自旋重试只会消耗探测配额并拖延恢复。生产必须设置硬性的最大自动升代次数（如 `MaxAutoEpoch = 2`），触顶后锁定自动破坏权限、冻结在 `SAFE_CONTAINMENT` 稳态并携带全部已验签证据包升级至人工事故指挥官（IC）[[14]](https://sre.google/sre-book/managing-incidents/)；同时在每份探针回执中除 `epoch` 外一并签入 `incident_id`、随机 `nonce` 与短周期绝对过期时间（TTL 30–60 s），彻底杜绝跨事故重放。
 4. **未建模多并发故障交织时的执行器互斥锁**：`AgentArbiter.tla` 刻画的是单起事故的仲裁状态机。真实大规模故障往往同时触发网络、存储、网关三套告警流，若三组独立仲裁实例各自拿到合法签名回执并并发操作同一共享资源池，依然可能引发控制环互搏（参见《SRE 控制工程》[https://zyaochen.github.io/sre-control/](https://zyaochen.github.io/sre-control/) 与本书 `VER-02`、`VER-03`）。生产必须在高危执行器入口叠加全局单调 Fencing 租约与变更爆炸半径配额，同一故障域同一时间窗口只允许单笔高危修复持锁执行。
 
 ### 4.2 数据面 DES 模型省略了什么，如何封堵共模崩塌与安全遏制副作用
 
 对照 `tools/sim.py agent_arbiter`，数据面工程落地还须补齐四道边界：
 
-1. **用「异质底座 + 异构数据视图」主动压低共模相关性 $`\beta`$**：仿真清晰证明，共模 $`\beta`$ 从 0.35 降到 0.05 能把 Simplex 门控的精确自愈率拉高 13 个百分点以上。生产组建 3-Agent 仲裁委员会时，应避免复制 3 个一模一样的 Prompt 和同一底座模型，而应让 3 个 Agent 分别立足正交的遥测数据源（例如指标时序、结构化审计事件、内核/链路追踪摘要）并采用异构模型家族与结构化受限输入，把原始不可信日志文本严格隔离在低权限摘要沙箱中，落实双 LLM 隔离模式[[8]](https://simonwillison.net/2023/Apr/25/dual-llm-pattern/)[[7]](https://arxiv.org/abs/2503.18813)。
-2. **严防 `SAFE_CONTAINMENT` 自身退化成高危回退放大器**：模型假设 `SAFE_CONTAINMENT` 永远安全无害，但 AWS Builders' Library 在回退设计实践中反复警示，未经持续演练的回退路径往往在真正触发时引发次生雪崩[[15]](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)。因此 `SAFE_CONTAINMENT` 集合里的每一个动作（例如本地限流保底、切静态降级缓存、单可用区摘流、开启只读保护锁）都必须满足静态稳定性与恒定工作量原则[[14]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)——不依赖故障控制面、不触发跨区流量翻倍雪崩、100% 幂等且可在一键内无损回滚，并在常态下定期小流量演练验证[[17]](https://sre.google/sre-book/addressing-cascading-failures/)。
+1. **用「异质底座 + 异构数据视图」主动压低共模相关性 $`\beta`$**：仿真清晰证明，共模 $`\beta`$ 从 0.35 降到 0.05 能把 Simplex 门控的精确自愈率拉高 13 个百分点以上。生产组建 3-Agent 仲裁委员会时，应避免复制 3 个一模一样的 Prompt 和同一底座模型，而应让 3 个 Agent 分别立足正交的遥测数据源（例如指标时序、结构化审计事件、内核/链路追踪摘要）并采用异构模型家族与结构化受限输入，把原始不可信日志文本严格隔离在低权限摘要沙箱中，落实双 LLM 隔离模式[[7]](https://simonwillison.net/2023/Apr/25/dual-llm-pattern/)[[6]](https://arxiv.org/abs/2503.18813)。
+2. **严防 `SAFE_CONTAINMENT` 自身退化成高危回退放大器**：模型假设 `SAFE_CONTAINMENT` 永远安全无害，但 AWS Builders' Library 在回退设计实践中反复警示，未经持续演练的回退路径往往在真正触发时引发次生雪崩[[15]](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)。因此 `SAFE_CONTAINMENT` 集合里的每一个动作（例如本地限流保底、切静态降级缓存、单可用区摘流、开启只读保护锁）都必须满足静态稳定性与恒定工作量原则[[16]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)——不依赖故障控制面、不触发跨区流量翻倍雪崩、100% 幂等且可在一键内无损回滚，并在常态下定期小流量演练验证[[17]](https://sre.google/sre-book/addressing-cascading-failures/)。
 3. **探测链路自身必须做限流与背压隔离**：当大型级联故障引发上百条告警同时涌入仲裁器，如果每条告警都无节制地向遥测鉴证代理并发下发判别探针，探针流量本身就会把本就脆弱的监控或业务存储压垮。生产必须在鉴证代理前配置按故障域聚合去重（Singleflight 合并同类探针请求，参见 `VER-11`）与独立并发限额；当探测队列过载时直接快速返回签名 `inconclusive` 令仲裁器走 6.0 s 内安全遏制，绝不拖垮生产数据面。
-4. **把动态对抗注入纳入持续 AI 风险治理框架**：真实攻击者会随防御演化构造新型多轮间接注入、工具返回投毒与上下文溢流攻击[[10]](https://csrc.nist.gov/pubs/ai/100/2/e2025/final)[[18]](https://www.nist.gov/itl/ai-risk-management-framework)。生产系统必须对每次被洁净室拒收的未签名探针（对应仿真中拦截的 5,411 次伪造事件）与「多数票和物理探针冲突」事件产生最高等级安全审计告警，既用于实时阻断污染源，也持续反哺对抗回归测试集。
+4. **把动态对抗注入纳入持续 AI 风险治理框架**：真实攻击者会随防御演化构造新型多轮间接注入、工具返回投毒与上下文溢流攻击[[5]](https://csrc.nist.gov/pubs/ai/100/2/e2025/final)[[18]](https://www.nist.gov/itl/ai-risk-management-framework)。生产系统必须对每次被洁净室拒收的未签名探针（对应仿真中拦截的 5,411 次伪造事件）与「多数票和物理探针冲突」事件产生最高等级安全审计告警，既用于实时阻断污染源，也持续反哺对抗回归测试集。
 
 ### 4.3 跨层防欺骗仲裁架构总对照
 
@@ -337,24 +337,41 @@ python3 tools/sim.py agent_arbiter --seed 42 --export-plot figures/18-byzantine-
 
 ## 参考文献
 
-[1] Leslie Lamport, Robert Shostak, Marshall Pease (1982). *The Byzantine Generals Problem* (https://lamport.azurewebsites.net/pubs/byz.pdf)
-[2] Marshall Pease, Robert Shostak, Leslie Lamport (1980). *Reaching Agreement in the Presence of Faults* (https://lamport.azurewebsites.net/pubs/reaching.pdf)
-[3] Leslie Lamport (2002). *Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers* (https://lamport.azurewebsites.net/tla/book.html)
-[4] Leslie Lamport, Yuan Yu. *The TLC Model Checker* (https://lamport.azurewebsites.net/tla/tools.html)
-[5] Chris Newcombe et al., Communications of the ACM (2015). *How Amazon Web Services Uses Formal Methods* (https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
-[6] Kai Greshake et al. (2023). *Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection* (https://arxiv.org/abs/2302.12173)
-[7] Edoardo Debenedetti et al. (2025). *Defeating Prompt Injections by Design* (https://arxiv.org/abs/2503.18813)
-[8] Simon Willison (2023). *The Dual LLM Pattern for Building AI Assistants That Can Resist Prompt Injection* (https://simonwillison.net/2023/Apr/25/dual-llm-pattern/)
-[9] OWASP GenAI Security Project. *OWASP Top 10 for Large Language Model Applications* (https://genai.owasp.org/llm-top-10/)
-[10] NIST AI 100-2 E2025. *Adversarial Machine Learning: A Taxonomy and Terminology of Attacks and Mitigations* (https://csrc.nist.gov/pubs/ai/100/2/e2025/final)
-[11] NIST SP 800-207 (2020). *Zero Trust Architecture* (https://csrc.nist.gov/pubs/sp/800/207/final)
-[12] SPIFFE Project Documentation. *SPIFFE Overview: Workload Identity and Attestation* (https://spiffe.io/docs/latest/spiffe-about/overview/)
-[13] Sigstore Documentation. *Sigstore Overview: Cryptographic Signing and Verification* (https://docs.sigstore.dev/about/overview/)
-[14] Becky Weiss, Mike Furr, AWS Builders' Library. *Static stability using Availability Zones* (https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)
-[15] Jacob Gabrielson, AWS Builders' Library. *Avoiding fallback in distributed systems* (https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)
-[16] Betsy Beyer et al., Google SRE Book. *Managing Incidents* (https://sre.google/sre-book/managing-incidents/)
-[17] Betsy Beyer et al., Google SRE Book. *Addressing Cascading Failures* (https://sre.google/sre-book/addressing-cascading-failures/)
-[18] NIST. *Artificial Intelligence Risk Management Framework (AI RMF 1.0)* (https://www.nist.gov/itl/ai-risk-management-framework)
+[1] Leslie Lamport, Robert Shostak, Marshall Pease (1982). *The Byzantine Generals Problem* [https://lamport.azurewebsites.net/pubs/byz.pdf](https://lamport.azurewebsites.net/pubs/byz.pdf)
+
+[2] Marshall Pease, Robert Shostak, Leslie Lamport (1980). *Reaching Agreement in the Presence of Faults* [https://lamport.azurewebsites.net/pubs/reaching.pdf](https://lamport.azurewebsites.net/pubs/reaching.pdf)
+
+[3] Kai Greshake et al. (2023). *Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection* [https://arxiv.org/abs/2302.12173](https://arxiv.org/abs/2302.12173)
+
+[4] OWASP GenAI Security Project. *OWASP Top 10 for Large Language Model Applications* [https://genai.owasp.org/llm-top-10/](https://genai.owasp.org/llm-top-10/)
+
+[5] NIST AI 100-2 E2025. *Adversarial Machine Learning: A Taxonomy and Terminology of Attacks and Mitigations* [https://csrc.nist.gov/pubs/ai/100/2/e2025/final](https://csrc.nist.gov/pubs/ai/100/2/e2025/final)
+
+[6] Edoardo Debenedetti et al. (2025). *Defeating Prompt Injections by Design* [https://arxiv.org/abs/2503.18813](https://arxiv.org/abs/2503.18813)
+
+[7] Simon Willison (2023). *The Dual LLM Pattern for Building AI Assistants That Can Resist Prompt Injection* [https://simonwillison.net/2023/Apr/25/dual-llm-pattern/](https://simonwillison.net/2023/Apr/25/dual-llm-pattern/)
+
+[8] Leslie Lamport (2002). *Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers* [https://lamport.azurewebsites.net/tla/book.html](https://lamport.azurewebsites.net/tla/book.html)
+
+[9] Leslie Lamport, Yuan Yu. *The TLC Model Checker* [https://lamport.azurewebsites.net/tla/tools.html](https://lamport.azurewebsites.net/tla/tools.html)
+
+[10] Chris Newcombe et al., Communications of the ACM (2015). *How Amazon Web Services Uses Formal Methods* [https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
+
+[11] NIST SP 800-207 (2020). *Zero Trust Architecture* [https://csrc.nist.gov/pubs/sp/800/207/final](https://csrc.nist.gov/pubs/sp/800/207/final)
+
+[12] SPIFFE Project Documentation. *SPIFFE Overview: Workload Identity and Attestation* [https://spiffe.io/docs/latest/spiffe-about/overview/](https://spiffe.io/docs/latest/spiffe-about/overview/)
+
+[13] Sigstore Documentation. *Sigstore Overview: Cryptographic Signing and Verification* [https://docs.sigstore.dev/about/overview/](https://docs.sigstore.dev/about/overview/)
+
+[14] Betsy Beyer et al., Google SRE Book. *Managing Incidents* [https://sre.google/sre-book/managing-incidents/](https://sre.google/sre-book/managing-incidents/)
+
+[15] Jacob Gabrielson, AWS Builders' Library. *Avoiding fallback in distributed systems* [https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)
+
+[16] Becky Weiss, Mike Furr, AWS Builders' Library. *Static stability using Availability Zones* [https://aws.amazon.com/builders-library/static-stability-using-availability-zones/](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)
+
+[17] Betsy Beyer et al., Google SRE Book. *Addressing Cascading Failures* [https://sre.google/sre-book/addressing-cascading-failures/](https://sre.google/sre-book/addressing-cascading-failures/)
+
+[18] NIST. *Artificial Intelligence Risk Management Framework (AI RMF 1.0)* [https://www.nist.gov/itl/ai-risk-management-framework](https://www.nist.gov/itl/ai-risk-management-framework)
 
 ---
 

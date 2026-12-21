@@ -4,11 +4,11 @@
 
 ## 核心结论
 
-- **双区域直连架构在物理上无解于分区对称性**：由 FLP 不可能定理与 CAP 形式化证明可知，异步广域网中「对端崩溃」与「跨区链路中断」在局部视角下完全不可区分[[2]](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)[[3]](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)。仅靠双区互探心跳执行自动切主，必然在跨区断链瞬间击穿单主互斥不变量。
+- **双区域直连架构在物理上无解于分区对称性**：由 FLP 不可能定理与 CAP 形式化证明可知，异步广域网中「对端崩溃」与「跨区链路中断」在局部视角下完全不可区分[[1]](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)[[2]](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)。仅靠双区互探心跳执行自动切主，必然在跨区断链瞬间击穿单主互斥不变量。
 - **绕过 Witness 仲裁时，TLC 仅需 5 步即确定性构造出双主脑裂反例**：运行 `labs/tla/RegionFailover.tla` 与 `RegionFailoverBuggy.cfg`（`UseWitnessQuorum = FALSE`，`MaxEpoch = 2`），TLC 仅生成 59 个状态、遍历 26 个唯一状态即在深度 5 捕获 `SingleActiveRegion`（$`|\{r \in \text{Regions} : \text{regState}[r] = \text{"Active"}\}| \le 1`$）违背（退出码 12）；更反直觉的是，整条 5 步反例中双区到 Witness 的链路全程保持畅通（`witReach` 全 `TRUE`），旧主 `us_east` 从未失活，仅因跨区专线 `regLinkUp` 断开便触发 `us_west` 盲目升主。
 - **开启第三方仲裁、自隔离与单调任期守卫后，全状态空间实现零脑裂**：将配置切换为 `UseWitnessQuorum = TRUE`（`RegionFailoverFixed.cfg`），强制旧主失联 Witness 时先执行 `SelfFence`、Witness 吊销旧租约后签发递增 `witnessEpoch`、备区校验三元守卫后再晋升，TLC 穷举全部 4,509 个生成状态、968 个唯一状态（深度 23），`TypeOK` 与 `SingleActiveRegion` 全程 0 违背（退出码 0）。
-- **防脑裂的三段式铁律缺一不可，且须闭合控制面与数据面**：独立第三方 Witness 打破偶数票僵局，旧主硬隔离（`SelfFence` / Watchdog / STONITH）确保旧任期物理停写，单调递增 `witnessEpoch` 与存储端水位栅栏拦截在途僵尸请求；缺任意一环都会重新撕开脑裂缺口[[10]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)[[18]](https://clusterlabs.org/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)。
-- **缺少独立第三故障域时，退守「自动告警 + 人工核验切换」优于无仲裁自动切主**：在仅有两个区域或无法证明旧主能在租期满前完成硬停写的系统中，强行上线全自动切主会把短时骨干网抖动放大成数十小时的数据手工调和灾难[[1]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)[[15]](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)。
+- **防脑裂的三段式铁律缺一不可，且须闭合控制面与数据面**：独立第三方 Witness 打破偶数票僵局，旧主硬隔离（`SelfFence` / Watchdog / STONITH）确保旧任期物理停写，单调递增 `witnessEpoch` 与存储端水位栅栏拦截在途僵尸请求；缺任意一环都会重新撕开脑裂缺口[[3]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)[[4]](https://clusterlabs.org/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)。
+- **缺少独立第三故障域时，退守「自动告警 + 人工核验切换」优于无仲裁自动切主**：在仅有两个区域或无法证明旧主能在租期满前完成硬停写的系统中，强行上线全自动切主会把短时骨干网抖动放大成数十小时的数据手工调和灾难[[5]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)[[6]](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)。
 
 ### 本章验证档案卡
 
@@ -33,9 +33,9 @@
 
 ### 1.1 双区域直连心跳的对称性死结：崩溃与分区的不可区分性
 
-站到备区 `us_west` 探测器的局部视角看，当跨区心跳连续 10 秒无回应时，真实物理世界里至少存在三种截然不同的情形：其一是主区 `us_east` 彻底断电或全部崩溃；其二是跨区骨干专线被挖断或 BGP 路由错误，而 `us_east` 机房与公网入口运转如常、仍在全速接收用户写流量；其三是单向链路出现高丢包拥塞或灰故障，仅心跳探针超时而业务平面正常[[11]](https://aws.amazon.com/builders-library/implementing-health-checks/)。
+站到备区 `us_west` 探测器的局部视角看，当跨区心跳连续 10 秒无回应时，真实物理世界里至少存在三种截然不同的情形：其一是主区 `us_east` 彻底断电或全部崩溃；其二是跨区骨干专线被挖断或 BGP 路由错误，而 `us_east` 机房与公网入口运转如常、仍在全速接收用户写流量；其三是单向链路出现高丢包拥塞或灰故障，仅心跳探针超时而业务平面正常[[9]](https://aws.amazon.com/builders-library/implementing-health-checks/)。
 
-Fischer、Lynch 与 Paterson 在 1985 年的 FLP 不可能定理中证明：在存在任意消息延迟的异步系统里，任何确定性算法都无法仅凭有限时间内的静默，区分「远端节点已经崩溃」与「远端节点存活但链路挂起」[[3]](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)。Gilbert 与 Lynch 在 2002 年进一步将 CAP 定理形式化：当跨区域分区把全局切割为互不连通的 $`G_1 = \{\text{us\_east}\}`$ 与 $`G_2 = \{\text{us\_west}\}`$ 时，若 $`G_1`$ 继续接受写入 $`W_1`$ 且 $`G_2`$ 自动升主接受写入 $`W_2`$，两条隔离演化的写历史立刻打破全局线性一致性[[2]](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)，完整理论推导参见 [DIST-03｜不可能三角与现实边界：FLP、CAP、PACELC 与故障模型](https://zyaochen.github.io/distributed-algorithms/03-flp-cap-pacelc/)。
+Fischer、Lynch 与 Paterson 在 1985 年的 FLP 不可能定理中证明：在存在任意消息延迟的异步系统里，任何确定性算法都无法仅凭有限时间内的静默，区分「远端节点已经崩溃」与「远端节点存活但链路挂起」[[2]](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)。Gilbert 与 Lynch 在 2002 年进一步将 CAP 定理形式化：当跨区域分区把全局切割为互不连通的 $`G_1 = \{\text{us\_east}\}`$ 与 $`G_2 = \{\text{us\_west}\}`$ 时，若 $`G_1`$ 继续接受写入 $`W_1`$ 且 $`G_2`$ 自动升主接受写入 $`W_2`$，两条隔离演化的写历史立刻打破全局线性一致性[[1]](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)，完整理论推导参见 [DIST-03｜不可能三角与现实边界：FLP、CAP、PACELC 与故障模型](https://zyaochen.github.io/distributed-algorithms/03-flp-cap-pacelc/)。
 
 对于仅有两座机房的双区域拓扑，总票数 $`N = 2`$，多数派法定人数门槛为：
 
@@ -47,7 +47,7 @@ $$
 
 ### 1.2 从 GitHub 2018 43 秒闪断看盲目自动切主的真实代价
 
-2018 年 10 月 21 日，GitHub 美国东海岸网络枢纽与美东主数据中心之间的光链路发生了一次仅持续 43 秒的中断[[1]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。若系统按兵不动，用户最多承受不到一分钟的抖动；但彼时运行的自动化 MySQL 高可用组件（Orchestrator）在东西海岸跨区心跳中断后迅速将美西备库集群提升为新主。几乎同一时刻，美东原主数据中心并未宕机，残留写入仍在落盘，短短数十秒内东西海岸两侧数据库产生了彼此冲突的已提交写入。
+2018 年 10 月 21 日，GitHub 美国东海岸网络枢纽与美东主数据中心之间的光链路发生了一次仅持续 43 秒的中断[[5]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。若系统按兵不动，用户最多承受不到一分钟的抖动；但彼时运行的自动化 MySQL 高可用组件（Orchestrator）在东西海岸跨区心跳中断后迅速将美西备库集群提升为新主。几乎同一时刻，美东原主数据中心并未宕机，残留写入仍在落盘，短短数十秒内东西海岸两侧数据库产生了彼此冲突的已提交写入。
 
 43 秒后跨区网络恢复，SRE 团队面对的不再是一次短时闪断，而是长达 24 小时 11 分钟的全站降级与手工数据修复——被迫锁死写入、停用自动恢复，逐库从备份与二进制日志比对并重建拓扑，完整复盘见 [PM-11｜GitHub 2018 43 秒闪断：美东光链路中断如何演变为 24 小时 MySQL 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/)。这起事故清晰划出一条工程底线：在不满足多数派仲裁与旧主硬隔离的前提下，把自动切主做得越快，越容易在骨干网抖动时将分钟级故障放大上千倍。
 
@@ -59,7 +59,7 @@ $$
 \forall Q_1, Q_2 \subseteq \{\text{us\_east}, \text{us\_west}, \text{Witness}\}, \quad |Q_1| \ge 2 \land |Q_2| \ge 2 \implies Q_1 \cap Q_2 \neq \emptyset
 $$
 
-Leslie Lamport 在 Paxos 中阐明了单调递增提案号与多数派交集如何共同保证互斥选主[[4]](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)；Heidi Howard 等人在 Flexible Paxos 中进一步证明，选主任期变更法定集与业务数据复制法定集无需对称同构，只要跨任期法定集合相交即可维护安全[[6]](https://arxiv.org/abs/1608.06696)。工业界由此确立了高性价比标准架构——两数据区加第三独立站点轻量 Witness（仲裁站）[[16]](https://cloud.google.com/spanner/docs/replication)。Witness 不存业务数据，也不接业务流量，仅在电力、光缆与 BGP 均独立于双业务区的第三站点维护主区归属与单调递增任期号。
+Leslie Lamport 在 Paxos 中阐明了单调递增提案号与多数派交集如何共同保证互斥选主[[10]](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)；Heidi Howard 等人在 Flexible Paxos 中进一步证明，选主任期变更法定集与业务数据复制法定集无需对称同构，只要跨任期法定集合相交即可维护安全[[11]](https://arxiv.org/abs/1608.06696)。工业界由此确立了高性价比标准架构——两数据区加第三独立站点轻量 Witness（仲裁站）[[12]](https://cloud.google.com/spanner/docs/replication)。Witness 不存业务数据，也不接业务流量，仅在电力、光缆与 BGP 均独立于双业务区的第三站点维护主区归属与单调递增任期号。
 
 ![双区直连心跳 vs 三站点不对称仲裁：为什么 2 节点永远解不开分区对称性](assets/03-region-failover-split-brain/fig-01.svg)
 
@@ -69,7 +69,7 @@ Leslie Lamport 在 Paxos 中阐明了单调递增提案号与多数派交集如�
 
 ### 1.4 为什么演练脚本与常规测试测不出真实脑裂交错
 
-许多部署了三地架构的团队仍在线上遭遇脑裂，根源在于传统演练存在四重盲区：第一，容灾演练往往直接关停主区进程或整区断网（干净停机），即便切换脚本漏掉了 Witness 守卫也会绿灯通过；第二，跨区专线闪断、单区 Witness 链路抖动、旧切主请求滞留与原主恢复回流之间存在近千种并发交错，手工用例远不足以覆盖；第三，局部健康检查在低延迟测试网几乎不触发灰故障与非对称丢包[[11]](https://aws.amazon.com/builders-library/implementing-health-checks/)；第四，纯专线分区引发双主时两侧监控均报告本地写入 100% 成功，无 5xx 告警，直到链路愈合复制冲突才暴露。因此，必须把跨区切换协议翻译为形式化状态机，交给 TLC 穷举全部可达状态[[9]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
+许多部署了三地架构的团队仍在线上遭遇脑裂，根源在于传统演练存在四重盲区：第一，容灾演练往往直接关停主区进程或整区断网（干净停机），即便切换脚本漏掉了 Witness 守卫也会绿灯通过；第二，跨区专线闪断、单区 Witness 链路抖动、旧切主请求滞留与原主恢复回流之间存在近千种并发交错，手工用例远不足以覆盖；第三，局部健康检查在低延迟测试网几乎不触发灰故障与非对称丢包[[9]](https://aws.amazon.com/builders-library/implementing-health-checks/)；第四，纯专线分区引发双主时两侧监控均报告本地写入 100% 成功，无 5xx 告警，直到链路愈合复制冲突才暴露。因此，必须把跨区切换协议翻译为形式化状态机，交给 TLC 穷举全部可达状态[[13]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
 
 ---
 
@@ -179,7 +179,7 @@ RejoinAsStandby(r) ==
                    witnessEpoch, witnessOwner, leaseExpired>>
 ```
 
-这 5 个动作联手建立了一条不可逆的任期接力链：原主只要丢掉 Witness 连通就必须经 `SelfFence` 主动停写；Witness 仅在确认原主已非 `"Active"` 后执行 `WitnessRevoke` 回收权杖；`WitnessGrant` 以类似 Paxos 提案号[[4]](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf) 与 Raft Term[[5]](https://raft.github.io/raft.pdf) 的方式严格递增 `witnessEpoch` 并排他授租；被隔离的旧主即便网络痊愈，也只能经 `RejoinAsStandby` 降级为备区追赶日志，彻底封死旧主复辟之路。
+这 5 个动作联手建立了一条不可逆的任期接力链：原主只要丢掉 Witness 连通就必须经 `SelfFence` 主动停写；Witness 仅在确认原主已非 `"Active"` 后执行 `WitnessRevoke` 回收权杖；`WitnessGrant` 以类似 Paxos 提案号[[10]](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf) 与 Raft Term[[14]](https://raft.github.io/raft.pdf) 的方式严格递增 `witnessEpoch` 并排他授租；被隔离的旧主即便网络痊愈，也只能经 `RejoinAsStandby` 降级为备区追赶日志，彻底封死旧主复辟之路。
 
 ### 2.3 `PromoteRegion` 的三元守卫、安全不变量与双配置对照
 
@@ -309,8 +309,8 @@ TLC 返回 PASS 证明的是「在模型刻画的抽象前提下零脑裂」；�
 
 ### 4.1 诚实拆解 `RegionFailover.tla` 的五道抽象边界
 
-1. **`SelfFence` 原子性与真实停写窗口缝隙**：规约中 `WitnessRevoke` 直接读取跨节点状态 `regState[witnessOwner] # "Active"`，而真实广域网中 Witness 只能靠租约超时 $`T_{\text{wit\_lease}}`$ 推断旧主已停写[[10]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)。若旧主遭遇内核阻塞、Full GC 或 NTP 时钟跳变导致停写耗时 $`\Delta_{\text{fence}} > T_{\text{wit\_lease}}`$，在 $`[T_{\text{wit\_lease}}, \Delta_{\text{fence}}]`$ 窗口内仍会发生双主重叠。生产必须双保险闭合：旧主侧配置硬倒计时看门狗（如 Linux `softdog` 或硬件 IPMI Watchdog）满足 $`T_{\text{watchdog}} + \epsilon_{\text{clock}} < T_{\text{wit\_lease}}`$；数据面侧把 `witnessEpoch` 作为单调 Fencing Token 压入存储条件写，拦截一切迟到写报文，详见 [VER-02](./02-lease-gc-fencing-tokens.md)。
-2. **Witness 自身的单点与隐蔽故障域共因**：规约假定 Witness 永不宕机且双区外联彼此独立。真实生产中 Witness 必须部署为跨多可用区的奇数节点 Raft/Paxos 共识集群（3 或 5 节点）[[5]](https://raft.github.io/raft.pdf)[[13]](https://sre.google/sre-book/managing-critical-state/)，且其电力、骨干光缆出口、BGP ASN、云账户控制面与权威 DNS 必须与双业务区彻底解耦；跨地域物理网络与静态稳定性边界参见 [NET-12｜多活与跨地域网络：光速时延下限、同城双活、异地单元化与流量逃逸](https://zyaochen.github.io/sre-network/12-multi-dc-ha/) 与 AWS 静态稳定性指南[[12]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)。
+1. **`SelfFence` 原子性与真实停写窗口缝隙**：规约中 `WitnessRevoke` 直接读取跨节点状态 `regState[witnessOwner] # "Active"`，而真实广域网中 Witness 只能靠租约超时 $`T_{\text{wit\_lease}}`$ 推断旧主已停写[[3]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)。若旧主遭遇内核阻塞、Full GC 或 NTP 时钟跳变导致停写耗时 $`\Delta_{\text{fence}} > T_{\text{wit\_lease}}`$，在 $`[T_{\text{wit\_lease}}, \Delta_{\text{fence}}]`$ 窗口内仍会发生双主重叠。生产必须双保险闭合：旧主侧配置硬倒计时看门狗（如 Linux `softdog` 或硬件 IPMI Watchdog）满足 $`T_{\text{watchdog}} + \epsilon_{\text{clock}} < T_{\text{wit\_lease}}`$；数据面侧把 `witnessEpoch` 作为单调 Fencing Token 压入存储条件写，拦截一切迟到写报文，详见 [VER-02](./02-lease-gc-fencing-tokens.md)。
+2. **Witness 自身的单点与隐蔽故障域共因**：规约假定 Witness 永不宕机且双区外联彼此独立。真实生产中 Witness 必须部署为跨多可用区的奇数节点 Raft/Paxos 共识集群（3 或 5 节点）[[14]](https://raft.github.io/raft.pdf)[[15]](https://sre.google/sre-book/managing-critical-state/)，且其电力、骨干光缆出口、BGP ASN、云账户控制面与权威 DNS 必须与双业务区彻底解耦；跨地域物理网络与静态稳定性边界参见 [NET-12｜多活与跨地域网络：光速时延下限、同城双活、异地单元化与流量逃逸](https://zyaochen.github.io/sre-network/12-multi-dc-ha/) 与 AWS 静态稳定性指南[[16]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)。
 3. **跨区域复制延迟与 RPO 权衡**：规约仅验证控制面单主互斥，未建模异步数据复制丢数。跨大陆 30–150 ms 的光速 RTT 迫使架构师在两条路径中做显式选择：采用跨区同步多数派提交（如跨区 Raft/Paxos）可实现 $`\text{RPO} = 0`$ 且新主必含全部已提交日志（参见 [DIST-06｜Raft 的可理解性革命：任期、日志匹配与教科书里的四个暗礁](https://zyaochen.github.io/distributed-algorithms/06-raft-design/)），代价是每笔写入承受跨区 RTT；采用异步复制（如 MySQL 半同步退化或 Aurora Global DB）虽换取本地低写延迟，但非计划切换存在 $`\text{RPO} > 0`$，旧主降级回流时必须截断或旁路归档未同步日志，详见 [DATA-10｜主从复制与高可用切换](https://zyaochen.github.io/sre-data/10-mysql-pg-replication-ha/)。
 4. **入口流量收敛滞后（DNS TTL 与长连接残留）**：即便数据库控制面已严格单主，下游运营商递归 DNS 缓存与既有 HTTP/2、gRPC 长连接仍会在降级后持续数分钟向旧主区灌流。旧主数据面接入层必须直接订阅 `Fenced` 状态并主动断开连接拒写，全局切流动力学与迟滞控制参见 [CTL-20｜全局切流作为控制器：切流速率、缓存冷启动、惊群与切回的迟滞](https://zyaochen.github.io/sre-control/20-global-traffic-shift-control/)。
 5. **向多活单元化演进时的分片级约束**：超大规模业务往往按租户拆分为多个单元（Cell），实现「全局多活、单分片单主」，每个分片单元内部的跨区切主依然服从本章的 Witness 任期与自隔离定理，相关验证与双向对账可延伸至 [VER-14](./14-cell-failover-shuffle-sharding.md) 与 [DATA-13｜异地多活数据面：单元化分片路由、CRDT/LWW 双向同步冲突、CDC 延迟保护机制与跨地域对账](https://zyaochen.github.io/sre-data/13-multi-region-data-reconcile/)。
@@ -323,11 +323,11 @@ TLC 返回 PASS 证明的是「在模型刻画的抽象前提下零脑裂」；�
 
 五类成熟工业体系的关键设计取舍如下：
 
-- **Google Cloud Spanner（多区域 Witness 副本标杆）**：官方原生提供只投票不存完整数据的 Witness 副本（如两读写区各 2 副本加第三独立区 1 Witness 构成 5 节点 Paxos 组）[[16]](https://cloud.google.com/spanner/docs/replication)。单数据区整区失联时剩余 3 节点仍满足多数派、自动选主且保持 $`\text{RPO} = 0`$；旧 Leader 借 TrueTime 硬件有界误差保证租约物理过期停写，算法演进参见 [DIST-08｜松弛法定人数与存算分离：Flexible Paxos、Shared Log 与云原生共识](https://zyaochen.github.io/distributed-algorithms/08-flexible-quorum-shared-log/)。
-- **Amazon Route 53 ARC（独立五集群路由控制面）**：为避免切流控制面与故障业务区同归于尽，Route 53 ARC 用 5 个地理隔离集群运行分布式 Raft 控制面管理各区路由开关，并通过内置 Safety Rule 断言禁止误关最后一个活跃区或破坏排他约束[[14]](https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html)。须注意 ARC 仅治理入口路由，底层存储仍需独立任期栅栏。
-- **Amazon Aurora Global Database（克制的半自动边界）**：Aurora 在主辅区之间行异步存储复制，官方刻意不提供无人工确认的非计划全自动切主[[15]](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)。计划内演练走 Managed Planned Failover（先停写追平日志确保 $`\text{RPO} = 0`$ 再翻转）；意外灾难走显式触发的 Unplanned Failover。若强行在外围挂载无仲裁自动切主脚本，立刻退化为 `RegionFailoverBuggy.cfg`。
-- **Patroni + 跨三站点 DCS（PostgreSQL 自动防脑裂范式）**：Patroni 依托跨三故障域部署的 etcd / Consul / ZooKeeper 维护带 TTL 的 Leader Key 与单调递增的 PostgreSQL Timeline[[17]](https://patroni.readthedocs.io/en/latest/ha_multi_dc.html)。主库失联 DCS 时先尝试降级只读，若因操作系统卡死未按时喂狗，Linux 内核 Watchdog 会在 DCS 租约过期前硬重启机器落实 `SelfFence`。生产事故几乎全部源于把 DCS 全部署在主区或禁用了 Watchdog。
-- **Pacemaker + Corosync QDevice + STONITH（带外硬隔离范式）**：Pacemaker 将 STONITH 设为硬红线——仲裁层若未从带外管理网（IPMI / Redfish / 智能 PDU / 光纤交换机端口屏蔽）收到旧主已物理隔离的回执，宁可停服也绝不放行备节点接管[[18]](https://clusterlabs.org/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)，双机拓扑则借第三站点 QDevice 打破偶票僵局。
+- **Google Cloud Spanner（多区域 Witness 副本标杆）**：官方原生提供只投票不存完整数据的 Witness 副本（如两读写区各 2 副本加第三独立区 1 Witness 构成 5 节点 Paxos 组）[[12]](https://cloud.google.com/spanner/docs/replication)。单数据区整区失联时剩余 3 节点仍满足多数派、自动选主且保持 $`\text{RPO} = 0`$；旧 Leader 借 TrueTime 硬件有界误差保证租约物理过期停写，算法演进参见 [DIST-08｜松弛法定人数与存算分离：Flexible Paxos、Shared Log 与云原生共识](https://zyaochen.github.io/distributed-algorithms/08-flexible-quorum-shared-log/)。
+- **Amazon Route 53 ARC（独立五集群路由控制面）**：为避免切流控制面与故障业务区同归于尽，Route 53 ARC 用 5 个地理隔离集群运行分布式 Raft 控制面管理各区路由开关，并通过内置 Safety Rule 断言禁止误关最后一个活跃区或破坏排他约束[[17]](https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html)。须注意 ARC 仅治理入口路由，底层存储仍需独立任期栅栏。
+- **Amazon Aurora Global Database（克制的半自动边界）**：Aurora 在主辅区之间行异步存储复制，官方刻意不提供无人工确认的非计划全自动切主[[6]](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)。计划内演练走 Managed Planned Failover（先停写追平日志确保 $`\text{RPO} = 0`$ 再翻转）；意外灾难走显式触发的 Unplanned Failover。若强行在外围挂载无仲裁自动切主脚本，立刻退化为 `RegionFailoverBuggy.cfg`。
+- **Patroni + 跨三站点 DCS（PostgreSQL 自动防脑裂范式）**：Patroni 依托跨三故障域部署的 etcd / Consul / ZooKeeper 维护带 TTL 的 Leader Key 与单调递增的 PostgreSQL Timeline[[18]](https://patroni.readthedocs.io/en/latest/ha_multi_dc.html)。主库失联 DCS 时先尝试降级只读，若因操作系统卡死未按时喂狗，Linux 内核 Watchdog 会在 DCS 租约过期前硬重启机器落实 `SelfFence`。生产事故几乎全部源于把 DCS 全部署在主区或禁用了 Watchdog。
+- **Pacemaker + Corosync QDevice + STONITH（带外硬隔离范式）**：Pacemaker 将 STONITH 设为硬红线——仲裁层若未从带外管理网（IPMI / Redfish / 智能 PDU / 光纤交换机端口屏蔽）收到旧主已物理隔离的回执，宁可停服也绝不放行备节点接管[[4]](https://clusterlabs.org/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)，双机拓扑则借第三站点 QDevice 打破偶票僵局。
 
 ### 4.3 跨区域自动切主架构选型决策树与四类工程模式
 
@@ -337,7 +337,7 @@ TLC 返回 PASS 证明的是「在模型刻画的抽象前提下零脑裂」；�
 
 1. **全自动 Witness 任期切主（对应 `RegionFailoverFixed.cfg`）**：适用于核心账务、身份与全局元数据控制面，必须同时满足三条件——完全解耦的第三站点高可用 Witness、经实测验证满足 $`T_{\text{fence\_max}} + \epsilon_{\text{clock}} < T_{\text{wit\_lease}}`$ 的旧主硬隔离，以及单调 `witnessEpoch` 透传至提交点。
 2. **数据面栅栏 + 半自动切换**：当托管存储无法接入 Watchdog 或带外断电时，把隔离点下沉至唯一写入网关或支持条件写的共享数据面，由 Witness 新任期第一时间抬高数据面 `maxEpoch`，从外部封堵僵尸主区写入。
-3. **人工多源核验后单向切换**：仅有两座机房且无独立第三站点 Witness 时，受制于 $`N = 2`$ 多数派死结，关闭全自动切主是唯一安全选择。自动化负责多维拨测告警、预热备区与汇聚公网拨测/骨干 BGP/云商面板/带外心跳四路证据，由值班指挥官双签确认后再单向执行切换，用几分钟人工研判换取彻底杜绝 24 小时脑裂修复[[1]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。
+3. **人工多源核验后单向切换**：仅有两座机房且无独立第三站点 Witness 时，受制于 $`N = 2`$ 多数派死结，关闭全自动切主是唯一安全选择。自动化负责多维拨测告警、预热备区与汇聚公网拨测/骨干 BGP/云商面板/带外心跳四路证据，由值班指挥官双签确认后再单向执行切换，用几分钟人工研判换取彻底杜绝 24 小时脑裂修复[[5]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。
 4. **反模式：双区无仲裁盲目自动切主（对应 `RegionFailoverBuggy.cfg`）**：无论是否挂了名义上的 Witness，凡存在直连心跳超时即可绕过仲裁本地升主的路径，均应在架构评审阶段直接否决。
 
 ### 4.4 防止「规约证明单主、线上照样脑裂」的四条生产保护机制
@@ -351,24 +351,41 @@ TLC 返回 PASS 证明的是「在模型刻画的抽象前提下零脑裂」；�
 
 ## 参考文献
 
-[1] GitHub Engineering (2018), October 21 post-incident analysis (https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)
-[2] Seth Gilbert & Nancy Lynch (SIGACT News 2002), Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services (https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)
-[3] Michael J. Fischer, Nancy A. Lynch & Michael S. Paterson (JACM 1985), Impossibility of Distributed Consensus with One Faulty Process (https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)
-[4] Leslie Lamport (2001), Paxos Made Simple (https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)
-[5] Diego Ongaro & John Ousterhout (USENIX ATC 2014), In Search of an Understandable Consensus Algorithm (https://raft.github.io/raft.pdf)
-[6] Heidi Howard, Dahlia Malkhi & Alexander Spiegelman (OPODIS 2016), Flexible Paxos: Quorum Intersection Revisited (https://arxiv.org/abs/1608.06696)
-[7] Leslie Lamport (2002), Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers (https://lamport.azurewebsites.net/tla/book.html)
-[8] Leslie Lamport & Yuan Yu, TLA+ Tools (The TLC Model Checker) (https://lamport.azurewebsites.net/tla/tools.html)
-[9] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker & Michael Deardeuff (CACM 2015), How Amazon Web Services Uses Formal Methods (https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
-[10] Marc Brooker (AWS Builders' Library), Leader election in distributed systems (https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)
-[11] David Yanacek (AWS Builders' Library), Implementing health checks (https://aws.amazon.com/builders-library/implementing-health-checks/)
-[12] Becky Weiss & Mike Furr (AWS Builders' Library), Static stability using Availability Zones (https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)
-[13] Google SRE Book, Managing Critical State: Distributed Consensus for Reliability (https://sre.google/sre-book/managing-critical-state/)
-[14] Amazon Web Services Documentation, What is Amazon Route 53 Application Recovery Controller (ARC)? (https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html)
-[15] Amazon Web Services Documentation, Disaster recovery with Amazon Aurora Global Databases (https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)
-[16] Google Cloud Documentation, Spanner Replication and Witness Replicas (https://cloud.google.com/spanner/docs/replication)
-[17] Patroni Documentation, Multi-DC High Availability and DCS Watchdog Fencing (https://patroni.readthedocs.io/en/latest/ha_multi_dc.html)
-[18] ClusterLabs Pacemaker 2.1 Documentation, Fencing (STONITH) (https://clusterlabs.org/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)
+[1] Seth Gilbert & Nancy Lynch (SIGACT News 2002), Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services [https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)
+
+[2] Michael J. Fischer, Nancy A. Lynch & Michael S. Paterson (JACM 1985), Impossibility of Distributed Consensus with One Faulty Process [https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)
+
+[3] Marc Brooker (AWS Builders' Library), Leader election in distributed systems [https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)
+
+[4] ClusterLabs Pacemaker 2.1 Documentation, Fencing (STONITH) [https://clusterlabs.org/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html](https://clusterlabs.org/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)
+
+[5] GitHub Engineering (2018), October 21 post-incident analysis [https://github.blog/news-insights/company-news/oct21-post-incident-analysis/](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)
+
+[6] Amazon Web Services Documentation, Disaster recovery with Amazon Aurora Global Databases [https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)
+
+[7] Leslie Lamport (2002), Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers [https://lamport.azurewebsites.net/tla/book.html](https://lamport.azurewebsites.net/tla/book.html)
+
+[8] Leslie Lamport & Yuan Yu, TLA+ Tools (The TLC Model Checker) [https://lamport.azurewebsites.net/tla/tools.html](https://lamport.azurewebsites.net/tla/tools.html)
+
+[9] David Yanacek (AWS Builders' Library), Implementing health checks [https://aws.amazon.com/builders-library/implementing-health-checks/](https://aws.amazon.com/builders-library/implementing-health-checks/)
+
+[10] Leslie Lamport (2001), Paxos Made Simple [https://lamport.azurewebsites.net/pubs/paxos-simple.pdf](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)
+
+[11] Heidi Howard, Dahlia Malkhi & Alexander Spiegelman (OPODIS 2016), Flexible Paxos: Quorum Intersection Revisited [https://arxiv.org/abs/1608.06696](https://arxiv.org/abs/1608.06696)
+
+[12] Google Cloud Documentation, Spanner Replication and Witness Replicas [https://cloud.google.com/spanner/docs/replication](https://cloud.google.com/spanner/docs/replication)
+
+[13] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker & Michael Deardeuff (CACM 2015), How Amazon Web Services Uses Formal Methods [https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
+
+[14] Diego Ongaro & John Ousterhout (USENIX ATC 2014), In Search of an Understandable Consensus Algorithm [https://raft.github.io/raft.pdf](https://raft.github.io/raft.pdf)
+
+[15] Google SRE Book, Managing Critical State: Distributed Consensus for Reliability [https://sre.google/sre-book/managing-critical-state/](https://sre.google/sre-book/managing-critical-state/)
+
+[16] Becky Weiss & Mike Furr (AWS Builders' Library), Static stability using Availability Zones [https://aws.amazon.com/builders-library/static-stability-using-availability-zones/](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)
+
+[17] Amazon Web Services Documentation, What is Amazon Route 53 Application Recovery Controller (ARC)? [https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html](https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html)
+
+[18] Patroni Documentation, Multi-DC High Availability and DCS Watchdog Fencing [https://patroni.readthedocs.io/en/latest/ha_multi_dc.html](https://patroni.readthedocs.io/en/latest/ha_multi_dc.html)
 
 ---
 

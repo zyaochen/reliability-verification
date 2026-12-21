@@ -7,14 +7,14 @@
 - **「先开双写、再跑回填」无法消除双通道并发乱序**：只要应用层线上双写与后台历史回填共享同一个目标新库且缺乏统一的提交全序，这两条异步路径就会在任意热键上形成经典的读写—写竞争；即便每条语句单独看都合法且不抛异常，无条件的 `UPSERT` 或 `REPLACE INTO` 依然会把陈旧快照覆盖到已生效的新版本之上[[1]](https://stripe.com/blog/online-migrations)[[2]](https://www.confluent.io/blog/using-logs-to-build-a-solid-data-infrastructure-or-why-dual-writes-are-a-bad-idea/)。
 - **关闭版本 CAS 时，TLC 仅需 5 步即构造出数据静默回退反例**：运行 `labs/tla/DualWriteMigration.tla` 与 `DualWriteMigrationBuggy.cfg`（`EnableVersionCAS = FALSE`，`MaxVer = 3`），TLC 仅生成 71 个状态、遍历 47 个唯一状态即在深度 5 捕获 `NoDataRegression`（$`\forall k \in \text{Keys} : \text{newVer}[k] \ge \text{maxNewVer}[k]`$）违背（退出码 12）；最短反例甚至只涉及单个键 `"k1"`，且全程零节点崩溃、零网络丢包、零超时重试。
 - **单调版本 CAS 必须同时覆盖历史回填与实时双写两条落盘路径**：开启 `EnableVersionCAS = TRUE`（`DualWriteMigrationFixed.cfg`），使 `NewDB` 在落盘时原子执行 `Max(newVer[k], v)`（工程上对应 `WHERE version < incoming_version` 条件更新）后，TLC 穷举全部 2350 个生成状态、650 个唯一状态（深度 13），`TypeOK` 与 `NoDataRegression` 全程 0 违背（退出码 0）。
-- **切读窗口的零丢数依赖「单调版本保护机制」与「全键排空齐平校验机制」双重闭合**：单纯靠版本条件写只能保证新库永不向过去倒退，还不足以直接切读；切读动作 `CutoverRead` 必须以所有键满足在途双写归零、回填缓存归零且新旧版本齐平为硬前置条件，生产中须借由影子读比对与持续行级校验逼近这一条件[[12]](https://github.com/github/scientist)[[17]](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html)。
-- **跨出有限状态模型后，删除墓碑、部分提交与日志定序构成真正分水岭**：基础模型省略了物理删除（硬删会导致回填复活已删行）、应用层写旧库成功而写新库前进程宕机（局部失败丢数）以及用物理时钟代替单调版本号引发的时钟偏斜；能拿到有序 Binlog / WAL 的场景应优先用 CDC 单一日志流加水位线回填替代应用层裸双写[[9]](https://debezium.io/blog/2021/10/07/incremental-snapshots/)[[13]](https://vitess.io/docs/21.0/reference/vreplication/movetables/)。
+- **切读窗口的零丢数依赖「单调版本保护机制」与「全键排空齐平校验机制」双重闭合**：单纯靠版本条件写只能保证新库永不向过去倒退，还不足以直接切读；切读动作 `CutoverRead` 必须以所有键满足在途双写归零、回填缓存归零且新旧版本齐平为硬前置条件，生产中须借由影子读比对与持续行级校验逼近这一条件[[3]](https://github.com/github/scientist)[[4]](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html)。
+- **跨出有限状态模型后，删除墓碑、部分提交与日志定序构成真正分水岭**：基础模型省略了物理删除（硬删会导致回填复活已删行）、应用层写旧库成功而写新库前进程宕机（局部失败丢数）以及用物理时钟代替单调版本号引发的时钟偏斜；能拿到有序 Binlog / WAL 的场景应优先用 CDC 单一日志流加水位线回填替代应用层裸双写[[5]](https://debezium.io/blog/2021/10/07/incremental-snapshots/)[[6]](https://vitess.io/docs/21.0/reference/vreplication/movetables/)。
 
 ### 本章验证档案卡
 
 | 维度 | 本章实跑证据与工程口径 |
 |---|---|
-| 验证方法 | 显式状态模型检验（TLA+ / TLC 广度优先全状态空间搜索）[[6]](https://lamport.azurewebsites.net/tla/book.html)[[7]](https://lamport.azurewebsites.net/tla/tools.html) |
+| 验证方法 | 显式状态模型检验（TLA+ / TLC 广度优先全状态空间搜索）[[7]](https://lamport.azurewebsites.net/tla/book.html)[[8]](https://lamport.azurewebsites.net/tla/tools.html) |
 | 可执行规约与配置 | `labs/tla/DualWriteMigration.tla`、`DualWriteMigrationBuggy.cfg`、`DualWriteMigrationFixed.cfg` |
 | 复现命令（Buggy） | `python3 labs/tla/run_tlc.py --spec DualWriteMigration.tla --config DualWriteMigrationBuggy.cfg` |
 | 复现命令（Fixed） | `python3 labs/tla/run_tlc.py --spec DualWriteMigration.tla --config DualWriteMigrationFixed.cfg` |
@@ -29,7 +29,7 @@
 
 在库容量停留在几十 GB 的年代，数据库迁移只需在凌晨停服、导出旧库、导入新库并核对校验和。这种「全量停写 + 离线拷贝」之所以天然安全，是因为它在物理时间轴上把历史拷贝与增量写入彻底切分成互不重叠的两个阶段，从源头消灭了并发竞态。
 
-随着核心交易、订单与账务系统的库容量迈过数十 TB，停机割接撞上了不可逾越的物理墙。即便按 500 MB/s 的理想顺序导入速率估算，搬运 20 TB 数据叠加索引重建与预热也需停服超 11 小时；而 99.99% 可用性全年的错误预算仅有 52.6 分钟。因此，以 Stripe 在线迁移四步法[[1]](https://stripe.com/blog/online-migrations)以及 Martin Fowler 总结的 Parallel Change[[3]](https://martinfowler.com/bliki/ParallelChange.html)与 Strangler Fig 模式[[4]](https://martinfowler.com/bliki/StranglerFigApplication.html)为代表的零停机迁移范式，成为了大型分布式系统演进的标准动作。
+随着核心交易、订单与账务系统的库容量迈过数十 TB，停机割接撞上了不可逾越的物理墙。即便按 500 MB/s 的理想顺序导入速率估算，搬运 20 TB 数据叠加索引重建与预热也需停服超 11 小时；而 99.99% 可用性全年的错误预算仅有 52.6 分钟。因此，以 Stripe 在线迁移四步法[[1]](https://stripe.com/blog/online-migrations)以及 Martin Fowler 总结的 Parallel Change[[9]](https://martinfowler.com/bliki/ParallelChange.html)与 Strangler Fig 模式[[10]](https://martinfowler.com/bliki/StranglerFigApplication.html)为代表的零停机迁移范式，成为了大型分布式系统演进的标准动作。
 
 ### 1.1 在线迁移「四步法」与两股写流的天然对抗
 
@@ -50,7 +50,7 @@
 
 ![在线数据库迁移三代防线演进：从停机割接到版本条件写与日志水位线](assets/04-dual-write-online-migration/fig-01.svg)
 
-三代防线的演化轨迹清晰揭示了信任边界的下移：第一代靠停服消灭并发；第二代裸双写加无条件回填换来零停机，却把正确性押注在「回填碰巧没撞上正在修改的行」；直到第三代，系统才把防线压进数据面——要么在目标库提交点强制执行带单调版本号的条件写（Versioned Value / CAS）[[5]](https://martinfowler.com/articles/patterns-of-distributed-systems/versioned-value.html)，要么放弃应用双写，改由源库事务日志（Binlog / WAL）的单一有序流配合水位线窗口合并存量快照与实时增量[[9]](https://debezium.io/blog/2021/10/07/incremental-snapshots/)。
+三代防线的演化轨迹清晰揭示了信任边界的下移：第一代靠停服消灭并发；第二代裸双写加无条件回填换来零停机，却把正确性押注在「回填碰巧没撞上正在修改的行」；直到第三代，系统才把防线压进数据面——要么在目标库提交点强制执行带单调版本号的条件写（Versioned Value / CAS）[[11]](https://martinfowler.com/articles/patterns-of-distributed-systems/versioned-value.html)，要么放弃应用双写，改由源库事务日志（Binlog / WAL）的单一有序流配合水位线窗口合并存量快照与实时增量[[5]](https://debezium.io/blog/2021/10/07/incremental-snapshots/)。
 
 面对上述反例，常见的直觉补丁是把回填语句改成 `INSERT IGNORE`（仅当 `NewDB` 无该主键时才插入）。这一补丁能挡住「新库为空、双写先插 `v2`、回填后写 `v1`」的单次碰撞，却在两类常态路径上失效：一是迁移横跨数天需要二次重扫补刷，或双写通道自身因消息队列重放/重试导致旧版本 `v2` 晚于新版本 `v3` 到达——主键早已存在，`INSERT IGNORE` 无法处理合法更新；二是删改交错与部分列回填场景下，仅靠「行是否存在」的 1 比特信息无法区分因果先后，必须引入显式单调版本号。
 
@@ -62,13 +62,13 @@ $$
 E[\text{collisions}] \approx \lambda \cdot (\Delta t + \Delta t_{\text{lag}})
 $$
 
-预发环境流量稀疏且无延迟（$`\lambda = 5\ \text{QPS}`$、$`\Delta t_{\text{eff}} = 0.01\ \text{s}`$），碰撞期望仅 $`0.05`$ 次，演练十次有九次全绿；而生产主库（$`\lambda = 10{,}000\ \text{QPS}`$、从库延迟叠加缓冲 $`\Delta t_{\text{eff}} = 3.2\ \text{s}`$）单遍扫描即可制造约 $`32{,}000`$ 次潜在覆写。第三，覆写瞬间双方均收到 `OK (1 row affected)`，零 5xx、零异常堆栈、监控全绿。第四，切读前的 `COUNT(*)` 核对与万分之一抽样极难命中 0.03% 的静默腐败行。AWS 在总结其存储系统 TLA+ 实践时指出，此类多步跨组件交错且运行时零报错的协议缺陷，靠黑盒测试极难稳定复现，唯有在动工前交给模型检验器穷举搜索，才能在数秒内确定性暴露[[8]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
+预发环境流量稀疏且无延迟（$`\lambda = 5\ \text{QPS}`$、$`\Delta t_{\text{eff}} = 0.01\ \text{s}`$），碰撞期望仅 $`0.05`$ 次，演练十次有九次全绿；而生产主库（$`\lambda = 10{,}000\ \text{QPS}`$、从库延迟叠加缓冲 $`\Delta t_{\text{eff}} = 3.2\ \text{s}`$）单遍扫描即可制造约 $`32{,}000`$ 次潜在覆写。第三，覆写瞬间双方均收到 `OK (1 row affected)`，零 5xx、零异常堆栈、监控全绿。第四，切读前的 `COUNT(*)` 核对与万分之一抽样极难命中 0.03% 的静默腐败行。AWS 在总结其存储系统 TLA+ 实践时指出，此类多步跨组件交错且运行时零报错的协议缺陷，靠黑盒测试极难稳定复现，唯有在动工前交给模型检验器穷举搜索，才能在数秒内确定性暴露[[12]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
 
 ---
 
 ## 第 2 章 · 数学建模与形式化规约
 
-要把「在线双写 + 历史回填 + 切读切换」的架构方案从口头争辩推进到机器证明，我们需要剥离 SQL 方言、连接池参数与分批大小等实现细节，把真正决定数据生死的并发骨架抽炼为一份可执行的 TLA+ 规约[[6]](https://lamport.azurewebsites.net/tla/book.html)。在 TLA+ 中，整个迁移系统被定义为一组有限状态变量的初始谓词 `Init`、一组以析取（`\/`）形式组合的原子状态转移 `Next`，以及要求在全状态空间内任意可达状态都必须恒为真的安全不变量 `Invariant`。
+要把「在线双写 + 历史回填 + 切读切换」的架构方案从口头争辩推进到机器证明，我们需要剥离 SQL 方言、连接池参数与分批大小等实现细节，把真正决定数据生死的并发骨架抽炼为一份可执行的 TLA+ 规约[[7]](https://lamport.azurewebsites.net/tla/book.html)。在 TLA+ 中，整个迁移系统被定义为一组有限状态变量的初始谓词 `Init`、一组以析取（`\/`）形式组合的原子状态转移 `Next`，以及要求在全状态空间内任意可达状态都必须恒为真的安全不变量 `Invariant`。
 
 本节逐行拆解本书仓库中已通过 CI 实跑验证的可执行规约 `labs/tla/DualWriteMigration.tla`（完整代码共 109 行），以及它对应的两份对照配置文件 `DualWriteMigrationBuggy.cfg` 与 `DualWriteMigrationFixed.cfg`。整份规约仅使用 6 个状态变量、5 个原子动作与 1 个布尔防御开关 `EnableVersionCAS`，便完整复现了在线双写迁移中最核心的并发回退缺陷及其修复证明。
 
@@ -127,7 +127,7 @@ Init ==
 
 这一模型设计中有三处精妙的抽象手法值得体会：
 
-1. **用逻辑整数版本代表行演化**：模型无需记录具体业务字段，只要给旧库每次修改赋予严格递增的逻辑版本 $`1 \to 2 \to 3`$，任何版本变小（如 `newVer[k]` 从 2 退回 1）即等价于业务数据静默回退，与 Versioned Value 模式同构[[5]](https://martinfowler.com/articles/patterns-of-distributed-systems/versioned-value.html)。
+1. **用逻辑整数版本代表行演化**：模型无需记录具体业务字段，只要给旧库每次修改赋予严格递增的逻辑版本 $`1 \to 2 \to 3`$，任何版本变小（如 `newVer[k]` 从 2 退回 1）即等价于业务数据静默回退，与 Versioned Value 模式同构[[11]](https://martinfowler.com/articles/patterns-of-distributed-systems/versioned-value.html)。
 2. **引入历史幽灵变量 `maxNewVer` 记录高水位**：`maxNewVer` 作为只增不减的辅助观察变量记录 `NewDB` 到达过的峰值，不参与任何前置条件分叉，却能将「新库永不回退」简洁写成 `newVer[k] >= maxNewVer[k]`。
 3. **以 `Keys == {"k1", "k2"}` 兼顾单键竞争与多键切读校验机制**：单键 `"k1"` 已足以构造 5 步回退反例，引入双键则迫使 `CutoverRead` 接受多键协同追平考验，防止 `k1` 刚追平而 `k2` 尚有在途写就草率切读。
 
@@ -283,7 +283,7 @@ DualWriteMigration.tla + DualWriteMigrationFixed.cfg: PASS | generated=2350 dist
 
 对照这组数据，有两个值得深究的模型检验现象：
 
-第一，为什么关闭版本守卫的 Buggy 配置只探索了 71 个生成状态（47 个唯一状态）就在深度 5 戛然而止，而修复后的 Fixed 配置却足足探索了 2350 个生成状态（650 个唯一状态，深度 13）？原因在于 TLC 默认的广度优先搜索机制[[7]](https://lamport.azurewebsites.net/tla/tools.html)：面对有缺陷的协议，TLC 从第 1 层 `Init` 按层展开，只要在最浅的第 5 层捕获到第一条击穿 `NoDataRegression` 的违背状态，就会立刻停止探索更深的状态图，带着 TLC 退出码 12 吐出这条全局最短反例；而面对修复后的协议，由于全图不存在任何违背节点，TLC 必须穷尽所有可能的并发组合——直到两把主键全部演进至版本 3、回填与双写经历全部交错并抵达深度 13 的最后一个终态——才能给出 PASS（退出码 0）的完备证明。
+第一，为什么关闭版本守卫的 Buggy 配置只探索了 71 个生成状态（47 个唯一状态）就在深度 5 戛然而止，而修复后的 Fixed 配置却足足探索了 2350 个生成状态（650 个唯一状态，深度 13）？原因在于 TLC 默认的广度优先搜索机制[[8]](https://lamport.azurewebsites.net/tla/tools.html)：面对有缺陷的协议，TLC 从第 1 层 `Init` 按层展开，只要在最浅的第 5 层捕获到第一条击穿 `NoDataRegression` 的违背状态，就会立刻停止探索更深的状态图，带着 TLC 退出码 12 吐出这条全局最短反例；而面对修复后的协议，由于全图不存在任何违背节点，TLC 必须穷尽所有可能的并发组合——直到两把主键全部演进至版本 3、回填与双写经历全部交错并抵达深度 13 的最后一个终态——才能给出 PASS（退出码 0）的完备证明。
 
 第二，请注意 `2350 / 650 ≈ 3.62` 这个生成状态与唯一状态的比值。它说明在线迁移状态图里存在大量合流路径（Confluent Paths）——不同动作交错次序最终会汇聚到完全相同的全局状态，而 TLC 通过指纹哈希去重高效折叠等价状态，使全量穷举耗时压在数秒量级，适合作为每次架构改动前的 CI 必跑校验机制。
 
@@ -353,7 +353,7 @@ TLC 在 `DualWriteMigrationFixed.cfg` 上跑出的 2350 个生成状态、0 违�
 ### 4.1 诚实拆解 `DualWriteMigration.tla` 的六道抽象边界
 
 1. **物理删除（`DELETE`）与「幽灵数据复活」边界**：模型只包含版本递增，未建模行删除。若业务允许物理 `DELETE`，即便开启版本 CAS 也会遭遇「复活」（Resurrection）竞态：回填在 $`t_1`$ 读到 `k1 (v1)` → 业务在 $`t_2`$ 物理删除双库中的 `k1`（版本号随之抹除）→ 回填在 $`t_3`$ 执行 `INSERT ... ON CONFLICT DO UPDATE` 时因行已不存在而直接把已删记录重新插活。唯一严密的解法是在迁移与回填全周期禁止物理硬删，全部改写为带递增版本号的逻辑删除墓碑（`is_deleted = true, version = old_version + 1`），待切读退服后再异步回收墓碑。
-2. **应用层双写的局部失败（Partial Failure）与崩溃丢数边界**：`LiveWriteOld(k)` 原子更新 `oldVer` 与 `pendingDual`，隐含旧库提交成功后双写任务绝不丢失。但真实应用若写成「先提交 `OldDB`，再同步 RPC 或发消息写 `NewDB`」，进程一旦在中间遭遇 OOM Kill 或断电，就会造成 `OldDB` 推进而 `NewDB` 永久漏写——这正是 Kleppmann 批判裸双写的第二重原罪[[2]](https://www.confluent.io/blog/using-logs-to-build-a-solid-data-infrastructure-or-why-dual-writes-are-a-bad-idea/)。落地必须采用 Transactional Outbox（同本地事务写发件箱表并由中继投递）[[18]](https://microservices.io/patterns/data/transactional-outbox.html)或底层日志 CDC，详见 [DATA-09｜跨服务数据一致性](https://zyaochen.github.io/sre-data/09-2pc-saga-outbox/)。
+2. **应用层双写的局部失败（Partial Failure）与崩溃丢数边界**：`LiveWriteOld(k)` 原子更新 `oldVer` 与 `pendingDual`，隐含旧库提交成功后双写任务绝不丢失。但真实应用若写成「先提交 `OldDB`，再同步 RPC 或发消息写 `NewDB`」，进程一旦在中间遭遇 OOM Kill 或断电，就会造成 `OldDB` 推进而 `NewDB` 永久漏写——这正是 Kleppmann 批判裸双写的第二重原罪[[2]](https://www.confluent.io/blog/using-logs-to-build-a-solid-data-infrastructure-or-why-dual-writes-are-a-bad-idea/)。落地必须采用 Transactional Outbox（同本地事务写发件箱表并由中继投递）[[13]](https://microservices.io/patterns/data/transactional-outbox.html)或底层日志 CDC，详见 [DATA-09｜跨服务数据一致性](https://zyaochen.github.io/sre-data/09-2pc-saga-outbox/)。
 3. **物理墙钟 `updated_at` 冒充逻辑版本号的时钟漂移边界**：模型版本号由 `OldDB` 严格单调递增生成；若生产图省事直接拿多台应用服务器的本地 `updated_at` 毫秒时间戳做 CAS 比较，几十毫秒 NTP 偏斜、闰秒回拨或同毫秒两次并发写都会导致新写被误杀或互相覆盖。物理时钟误差与混合逻辑时钟边界详见 [DATA-07｜物理时钟、租约与脑裂防护](https://zyaochen.github.io/sre-data/07-clock-lease-fencing/) 与 [DIST-02｜物理时钟的逆袭：NTP、TrueTime 与混合逻辑时钟](https://zyaochen.github.io/distributed-algorithms/02-physical-clocks-hlc/)；版本列必须在 `OldDB` 行级原子自增（`SET version = version + 1`）。
 4. **跨行事务、外键与唯一二级索引冲突边界**：规约将状态拆为独立单键，未建模跨行 ACID 事务。一笔转账同时扣减账户 A 并增加账户 B 时，逐行回填与异步双写可能在切读窗口暴露「A 已扣款、B 未增加余额」的撕裂读；存在唯一二级索引（如 `UNIQUE(email)`）时，改绑与重用唯一值在乱序到达下也会触发冲突报错卡死回填。跨行强一致场景应优先采用保序传递事务边界的 CDC 管道。
 5. **切读后的「切写交错」与僵尸老版本客户端边界**：模型只验证了 `CutoverRead`（写主库仍在 `OldDB`），但第四步还需把写主库切向 `NewDB`。灰度期间若部分老容器或定时脚本仍在写 `OldDB` 而新容器已切写 `NewDB`，将直接分裂为双主，详见 [PLT-23｜计划内大规模迁移与退服工程](https://zyaochen.github.io/sre-platform/23-large-scale-migration-decommissioning/) 与 [RT-16｜滚动发布期的协议与 Schema 演进](https://zyaochen.github.io/sre-runtime/16-schema-api-version-compatibility/)。工程上须在切写瞬间对 `OldDB` 施加只读锁（如 `super_read_only = ON`）或路由层排空拒写旧版本。
@@ -412,16 +412,16 @@ ConditionExpression: "attribute_not_exists(pk) OR row_ver < :incoming_ver"
 
 如果源库本身具备稳定、强有序的底层事务日志（如 MySQL ROW 格式 Binlog、PostgreSQL 逻辑解码 WAL），那么最彻底的治本之策甚至不需要在应用代码里写任何一行双写逻辑，而是把整个迁移收敛为「单一有序变更流 + 一致性快照合并」，详见 [DATA-11｜水平分片与无锁变更](https://zyaochen.github.io/sre-data/11-sharding-online-ddl/) 与 [DATA-13｜异地多活数据面](https://zyaochen.github.io/sre-data/13-multi-region-data-reconcile/)：
 
-4. **Debezium 增量快照（Incremental Snapshots）的水位线算法**[[9]](https://debezium.io/blog/2021/10/07/incremental-snapshots/)[[10]](https://debezium.io/documentation/reference/stable/architecture.html)：传统全量快照需要给源表加长时间全局读锁或持有超长 MVCC 事务（极易把 InnoDB Undo Log 或 PostgreSQL 膨胀到爆盘）。Debezium 借鉴 Netflix DBLog 论文思想实现了无锁增量快照：每当要扫描一个主键分片（Chunk）时，迁移协调器先向源库一张轻量级信号表（Signal Table）写入一条「开窗低水位线（Open Window）」事件，随后以无锁 `SELECT` 读取该分片的历史行存入内存窗口缓冲，读完后再向信号表写入一条「关窗高水位线（Close Window）」事件。与此同时，CDC 消费者持续按严格 LSN/Binlog 位点消费实时变更流——凡是在开窗与关窗两条水位线之间从日志流里经过的同主键事件，一律优先覆盖（或剔除）内存缓冲里的同名历史行；关窗时刻一到，再把窗口内剩余未被实时事件覆盖的纯净历史行安全发射给下游。通过这种精巧的水位线夹逼算法，历史回填与实时变更被无缝编织进同一条单调递增的日志全序里，不仅天然消除 5 步回填覆写竞态，而且完整保序重放物理 `DELETE` 与事务边界。
+4. **Debezium 增量快照（Incremental Snapshots）的水位线算法**[[5]](https://debezium.io/blog/2021/10/07/incremental-snapshots/)[[17]](https://debezium.io/documentation/reference/stable/architecture.html)：传统全量快照需要给源表加长时间全局读锁或持有超长 MVCC 事务（极易把 InnoDB Undo Log 或 PostgreSQL 膨胀到爆盘）。Debezium 借鉴 Netflix DBLog 论文思想实现了无锁增量快照：每当要扫描一个主键分片（Chunk）时，迁移协调器先向源库一张轻量级信号表（Signal Table）写入一条「开窗低水位线（Open Window）」事件，随后以无锁 `SELECT` 读取该分片的历史行存入内存窗口缓冲，读完后再向信号表写入一条「关窗高水位线（Close Window）」事件。与此同时，CDC 消费者持续按严格 LSN/Binlog 位点消费实时变更流——凡是在开窗与关窗两条水位线之间从日志流里经过的同主键事件，一律优先覆盖（或剔除）内存缓冲里的同名历史行；关窗时刻一到，再把窗口内剩余未被实时事件覆盖的纯净历史行安全发射给下游。通过这种精巧的水位线夹逼算法，历史回填与实时变更被无缝编织进同一条单调递增的日志全序里，不仅天然消除 5 步回填覆写竞态，而且完整保序重放物理 `DELETE` 与事务边界。
 
-5. **Vitess `MoveTables` / `VReplication` 与 GitHub `gh-ost`**[[11]](https://github.com/github/gh-ost)[[13]](https://vitess.io/docs/21.0/reference/vreplication/movetables/)：在 MySQL 生态中，Vitess 的 `MoveTables` 在同一套托管工作流里打通了 GTID 一致性分片拷贝、VStream 实时增量追赶、`VDiff` 全量流式校验以及 `SwitchTraffic` 切读切写；而针对同库表结构变更的 `gh-ost` 则完全摒弃了易发死锁的数据库触发器，改用单协程串行化事件循环统一驱动「节流区间拷贝（使用 `INSERT IGNORE`）」与「Binlog 实时事件应用（重放 `INSERT`/`UPDATE`/`DELETE`）」，在单一应用器内部把并发竞争彻底降维为确定性顺序执行。
+5. **Vitess `MoveTables` / `VReplication` 与 GitHub `gh-ost`**[[18]](https://github.com/github/gh-ost)[[6]](https://vitess.io/docs/21.0/reference/vreplication/movetables/)：在 MySQL 生态中，Vitess 的 `MoveTables` 在同一套托管工作流里打通了 GTID 一致性分片拷贝、VStream 实时增量追赶、`VDiff` 全量流式校验以及 `SwitchTraffic` 切读切写；而针对同库表结构变更的 `gh-ost` 则完全摒弃了易发死锁的数据库触发器，改用单协程串行化事件循环统一驱动「节流区间拷贝（使用 `INSERT IGNORE`）」与「Binlog 实时事件应用（重放 `INSERT`/`UPDATE`/`DELETE`）」，在单一应用器内部把并发竞争彻底降维为确定性顺序执行。
 
 **切读前的最后一道防线：影子读比对与持续数据验证**
 
 无论走版本 CAS 路线还是 CDC 路线，在把真实生产读流量切向 `NewDB` 之前，都绝不能跳过类似 `CutoverRead` 的全局齐平验证。工程界最成熟的双重验证手段包括：
 
-- **在线热流量影子读比对（Dark Read / Shadow Diff）**：借助类似 GitHub Scientist 的实验比对框架[[12]](https://github.com/github/scientist)，在应用仍以 `OldDB` 响应为权威返回值的阶段，按可调采样比例（从 1% 逐步放到 100%）异步并发查询 `NewDB`，将两份读取结果去除无关字段后做精确比对并上报差异率（注意由于双写或 CDC 存在毫秒级异步传播延迟，比对逻辑需区分「瞬态复制滞后差异」与「隔数秒复查依然存在的永久差异」——前者反映追赶延迟，后者则是真正确凿的数据腐败信号）。
-- **离线全量流式校验（Continuous Data Validation）**：如 AWS DMS Data Validation[[17]](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html) 或 Vitess `VDiff`，按主键分区对新旧库持续计算行级哈希摘要，并针对检出的差异主键自动二次回查以排除飞行中的实时修改，直至连续多个周期确认零永久差异，才签发切读放行单。
+- **在线热流量影子读比对（Dark Read / Shadow Diff）**：借助类似 GitHub Scientist 的实验比对框架[[3]](https://github.com/github/scientist)，在应用仍以 `OldDB` 响应为权威返回值的阶段，按可调采样比例（从 1% 逐步放到 100%）异步并发查询 `NewDB`，将两份读取结果去除无关字段后做精确比对并上报差异率（注意由于双写或 CDC 存在毫秒级异步传播延迟，比对逻辑需区分「瞬态复制滞后差异」与「隔数秒复查依然存在的永久差异」——前者反映追赶延迟，后者则是真正确凿的数据腐败信号）。
+- **离线全量流式校验（Continuous Data Validation）**：如 AWS DMS Data Validation[[4]](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html) 或 Vitess `VDiff`，按主键分区对新旧库持续计算行级哈希摘要，并针对检出的差异主键自动二次回查以排除飞行中的实时修改，直至连续多个周期确认零永久差异，才签发切读放行单。
 
 ### 4.3 在线迁移选型决策与防「规约—代码漂移」的四条生产保护机制
 
@@ -440,24 +440,41 @@ ConditionExpression: "attribute_not_exists(pk) OR row_ver < :incoming_ver"
 
 ## 参考文献
 
-[1] Stripe Engineering (2017), Online migrations at scale (https://stripe.com/blog/online-migrations)
-[2] Martin Kleppmann (Confluent, 2015), Using logs to build a solid data infrastructure (or: why dual writes are a bad idea) (https://www.confluent.io/blog/using-logs-to-build-a-solid-data-infrastructure-or-why-dual-writes-are-a-bad-idea/)
-[3] Danilo Sato / Martin Fowler (2014), Parallel Change (https://martinfowler.com/bliki/ParallelChange.html)
-[4] Martin Fowler, Strangler Fig Application (https://martinfowler.com/bliki/StranglerFigApplication.html)
-[5] Unmesh Joshi / Martin Fowler, Patterns of Distributed Systems: Versioned Value (https://martinfowler.com/articles/patterns-of-distributed-systems/versioned-value.html)
-[6] Leslie Lamport (2002), Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers (https://lamport.azurewebsites.net/tla/book.html)
-[7] Leslie Lamport & Yuan Yu, TLA+ Tools (The TLC Model Checker) (https://lamport.azurewebsites.net/tla/tools.html)
-[8] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker & Michael Deardeuff (CACM 2015), How Amazon Web Services Uses Formal Methods (https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
-[9] Debezium Blog (2021), Incremental Snapshots (https://debezium.io/blog/2021/10/07/incremental-snapshots/)
-[10] Debezium Documentation, Architecture (https://debezium.io/documentation/reference/stable/architecture.html)
-[11] GitHub, gh-ost: GitHub's Online Schema Migration for MySQL (https://github.com/github/gh-ost)
-[12] GitHub, Scientist (https://github.com/github/scientist)
-[13] Vitess Documentation (v21.0), MoveTables & VReplication (https://vitess.io/docs/21.0/reference/vreplication/movetables/)
-[14] PostgreSQL Documentation, SQL INSERT — ON CONFLICT DO UPDATE WHERE (https://www.postgresql.org/docs/current/sql-insert.html)
-[15] MySQL 8.4 Reference Manual, INSERT ... ON DUPLICATE KEY UPDATE (https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html)
-[16] Amazon Web Services Documentation, Amazon DynamoDB Working with Items (https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithItems.html)
-[17] Amazon Web Services Documentation, AWS DMS Data Validation (https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html)
-[18] Chris Richardson, Pattern: Transactional Outbox (https://microservices.io/patterns/data/transactional-outbox.html)
+[1] Stripe Engineering (2017), Online migrations at scale [https://stripe.com/blog/online-migrations](https://stripe.com/blog/online-migrations)
+
+[2] Martin Kleppmann (Confluent, 2015), Using logs to build a solid data infrastructure (or: why dual writes are a bad idea) [https://www.confluent.io/blog/using-logs-to-build-a-solid-data-infrastructure-or-why-dual-writes-are-a-bad-idea/](https://www.confluent.io/blog/using-logs-to-build-a-solid-data-infrastructure-or-why-dual-writes-are-a-bad-idea/)
+
+[3] GitHub, Scientist [https://github.com/github/scientist](https://github.com/github/scientist)
+
+[4] Amazon Web Services Documentation, AWS DMS Data Validation [https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html)
+
+[5] Debezium Blog (2021), Incremental Snapshots [https://debezium.io/blog/2021/10/07/incremental-snapshots/](https://debezium.io/blog/2021/10/07/incremental-snapshots/)
+
+[6] Vitess Documentation (v21.0), MoveTables & VReplication [https://vitess.io/docs/21.0/reference/vreplication/movetables/](https://vitess.io/docs/21.0/reference/vreplication/movetables/)
+
+[7] Leslie Lamport (2002), Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers [https://lamport.azurewebsites.net/tla/book.html](https://lamport.azurewebsites.net/tla/book.html)
+
+[8] Leslie Lamport & Yuan Yu, TLA+ Tools (The TLC Model Checker) [https://lamport.azurewebsites.net/tla/tools.html](https://lamport.azurewebsites.net/tla/tools.html)
+
+[9] Danilo Sato / Martin Fowler (2014), Parallel Change [https://martinfowler.com/bliki/ParallelChange.html](https://martinfowler.com/bliki/ParallelChange.html)
+
+[10] Martin Fowler, Strangler Fig Application [https://martinfowler.com/bliki/StranglerFigApplication.html](https://martinfowler.com/bliki/StranglerFigApplication.html)
+
+[11] Unmesh Joshi / Martin Fowler, Patterns of Distributed Systems: Versioned Value [https://martinfowler.com/articles/patterns-of-distributed-systems/versioned-value.html](https://martinfowler.com/articles/patterns-of-distributed-systems/versioned-value.html)
+
+[12] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker & Michael Deardeuff (CACM 2015), How Amazon Web Services Uses Formal Methods [https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
+
+[13] Chris Richardson, Pattern: Transactional Outbox [https://microservices.io/patterns/data/transactional-outbox.html](https://microservices.io/patterns/data/transactional-outbox.html)
+
+[14] PostgreSQL Documentation, SQL INSERT — ON CONFLICT DO UPDATE WHERE [https://www.postgresql.org/docs/current/sql-insert.html](https://www.postgresql.org/docs/current/sql-insert.html)
+
+[15] MySQL 8.4 Reference Manual, INSERT ... ON DUPLICATE KEY UPDATE [https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html)
+
+[16] Amazon Web Services Documentation, Amazon DynamoDB Working with Items [https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithItems.html](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithItems.html)
+
+[17] Debezium Documentation, Architecture [https://debezium.io/documentation/reference/stable/architecture.html](https://debezium.io/documentation/reference/stable/architecture.html)
+
+[18] GitHub, gh-ost: GitHub's Online Schema Migration for MySQL [https://github.com/github/gh-ost](https://github.com/github/gh-ost)
 
 ---
 

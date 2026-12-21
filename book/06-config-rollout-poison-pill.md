@@ -4,17 +4,17 @@
 
 ## 核心结论
 
-- **语法合法的动态配置同样具备代码级杀伤力，旁路快车道是全球停机的共同根源**：无论是 Cloudflare 2019 年触发灾难性正则回溯（ReDoS）的 WAF 规则[[11]](https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/)、Fastly 2021 年由单客户有效 VCL 配置引爆的潜伏缺陷[[12]](https://www.fastly.com/blog/summary-of-june-8-outage)、CrowdStrike 2024 年导致全球约 850 万台 Windows 终端蓝屏的 Channel File 291[[14]](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)，还是 Google Cloud 2025 年跨全球复制的空字段配额策略[[15]](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW)与 Cloudflare 2025 年条目翻倍超限的 Bot 特征文件[[16]](https://blog.cloudflare.com/18-november-2025-outage/)，核心失守点都在于团队把「规则/策略/数据文件」豁免于代码发布状态机之外，令其退化为无校验机制全球同步广播。
+- **语法合法的动态配置同样具备代码级杀伤力，旁路快车道是全球停机的共同根源**：无论是 Cloudflare 2019 年触发灾难性正则回溯（ReDoS）的 WAF 规则[[1]](https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/)、Fastly 2021 年由单客户有效 VCL 配置引爆的潜伏缺陷[[2]](https://www.fastly.com/blog/summary-of-june-8-outage)、CrowdStrike 2024 年导致全球约 850 万台 Windows 终端蓝屏的 Channel File 291[[3]](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)，还是 Google Cloud 2025 年跨全球复制的空字段配额策略[[4]](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW)与 Cloudflare 2025 年条目翻倍超限的 Bot 特征文件[[5]](https://blog.cloudflare.com/18-november-2025-outage/)，核心失守点都在于团队把「规则/策略/数据文件」豁免于代码发布状态机之外，令其退化为无校验机制全球同步广播。
 - **存在金丝雀与自动熔断动作并不等价于安全，异步监控跑不赢并发推送**：在 `labs/tla/ConfigRollout.tla` 与 `ConfigRolloutBuggy.cfg`（`EnableCanaryGate = FALSE`，`MaxVer = 4`）中，系统明明拥有独立 `canary` 单元与故障中止动作 `HaltOnCanaryFail`，但 TLC 仅生成 28 个状态、遍历 22 个唯一状态即在深度 5 捕获 `NoGlobalOutage`（$`\text{Cardinality}(\text{HealthyCells}) \ge 3`$）违背（退出码 12）。根因在于 `PushFleetCell` 与 `HaltOnCanaryFail` 处于并发竞态，异常配置版本 `v2` 刚击溃 `canary` 便抢在熔断前冲入 `cell_a`，瞬间将健康单元从 4 跌至 2。
 - **把 `canaryPassed` 写进推送动作的前置硬守卫，可将单次异常配置爆炸半径严格封顶在 1 个单元**：开启 `EnableCanaryGate = TRUE`（`ConfigRolloutFixed.cfg`）后，`PushFleetCell(c)` 必须满足蕴含式 `EnableCanaryGate => canaryPassed` 才可使能。TLC 穷举全部 162 个生成状态、127 个唯一状态（最大深度 25），`TypeOK` 与 `NoGlobalOutage` 全程 0 违背（退出码 0），并可通过强化不变量数学归纳法推广至任意生产单元数 $`N`$ 与无界发布波次。
-- **回滚必须坚持「内容退回最后已知良好版本，全局版本号严格单调前滚」**：在 `ConfigRollout.tla` 中，`RollbackCell(c)` 将崩溃单元的运行版本恢复至 `lastGoodVer`，但绝不扣减全局 `targetVer`。异常配置波次收口后，下一轮修复配置直接单调递增签发 `targetVer + 1`（如跳过异常配置 `v2` 发布 `v3`），从协议源头消除版本号复用引发的边缘缓存假命中、分区节点拒拉与新旧版本混淆[[4]](https://sre.google/workbook/configuration-specifics/)[[17]](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)。
-- **模型之外的最后一道防线必须下沉到数据面本地自愈（LKG）与前向兼容约定**：有限状态机假定金丝雀能真实触发异常配置且崩溃后控制面依然可达，但真实生产存在「低频特征触发的潜伏异常配置」与「内核蓝屏/路由撤回导致的带内自锁」两条逃逸缝隙。生产落地必须将控制面必检机制、数据面 Envoy xDS 式单调 `ACK/NACK` 校验[[17]](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)与节点本地双槽位 Last Known Good（LKG）看门狗自回退组合成端到端完整链路[[8]](https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/)[[9]](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)。
+- **回滚必须坚持「内容退回最后已知良好版本，全局版本号严格单调前滚」**：在 `ConfigRollout.tla` 中，`RollbackCell(c)` 将崩溃单元的运行版本恢复至 `lastGoodVer`，但绝不扣减全局 `targetVer`。异常配置波次收口后，下一轮修复配置直接单调递增签发 `targetVer + 1`（如跳过异常配置 `v2` 发布 `v3`），从协议源头消除版本号复用引发的边缘缓存假命中、分区节点拒拉与新旧版本混淆[[6]](https://sre.google/workbook/configuration-specifics/)[[7]](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)。
+- **模型之外的最后一道防线必须下沉到数据面本地自愈（LKG）与前向兼容约定**：有限状态机假定金丝雀能真实触发异常配置且崩溃后控制面依然可达，但真实生产存在「低频特征触发的潜伏异常配置」与「内核蓝屏/路由撤回导致的带内自锁」两条逃逸缝隙。生产落地必须将控制面必检机制、数据面 Envoy xDS 式单调 `ACK/NACK` 校验[[7]](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)与节点本地双槽位 Last Known Good（LKG）看门狗自回退组合成端到端完整链路[[8]](https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/)[[9]](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)。
 
 ### 本章验证档案卡
 
 | 维度 | 本章实跑证据与工程口径 |
 |---|---|
-| 验证方法 | 显式状态模型检验（TLA+ / TLC 广度优先全状态空间搜索）[[1]](https://lamport.azurewebsites.net/tla/book.html)[[2]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods) |
+| 验证方法 | 显式状态模型检验（TLA+ / TLC 广度优先全状态空间搜索）[[10]](https://lamport.azurewebsites.net/tla/book.html)[[11]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods) |
 | 可执行规约与配置 | `labs/tla/ConfigRollout.tla`、`labs/tla/ConfigRolloutBuggy.cfg`、`labs/tla/ConfigRolloutFixed.cfg` |
 | 复现命令（Buggy） | `python3 labs/tla/run_tlc.py --spec ConfigRollout.tla --config ConfigRolloutBuggy.cfg` |
 | 复现命令（Fixed） | `python3 labs/tla/run_tlc.py --spec ConfigRollout.tla --config ConfigRolloutFixed.cfg` |
@@ -31,16 +31,16 @@
 
 ### 1.1 异常配置为何比二进制代码缺陷更具非对称杀伤力
 
-传统运维直觉习惯把二进制发布视作高危操作、把动态配置视作轻量参数调整。Meta（Facebook）在 SOSP 2015 发表的全域配置管理论文用实证数据推翻了这一假设：在大规模线上环境中，动态配置变更频次远高于代码部署，且大量高严重级中断直接由配置缺陷触发[[10]](https://research.facebook.com/publications/holistic-configuration-management-at-facebook/)。Google Site Reliability Workbook 第 14–15 章进一步指出，当路由策略、限流阈值、安全正则、配额表与特征权重全部外置为热更新配置后，配置在语义上已经等同于「无编译期保护、却常绕开多波次发布流水线的解释型代码」[[3]](https://sre.google/workbook/configuration-design/)[[4]](https://sre.google/workbook/configuration-specifics/)。
+传统运维直觉习惯把二进制发布视作高危操作、把动态配置视作轻量参数调整。Meta（Facebook）在 SOSP 2015 发表的全域配置管理论文用实证数据推翻了这一假设：在大规模线上环境中，动态配置变更频次远高于代码部署，且大量高严重级中断直接由配置缺陷触发[[12]](https://research.facebook.com/publications/holistic-configuration-management-at-facebook/)。Google Site Reliability Workbook 第 14–15 章进一步指出，当路由策略、限流阈值、安全正则、配额表与特征权重全部外置为热更新配置后，配置在语义上已经等同于「无编译期保护、却常绕开多波次发布流水线的解释型代码」[[13]](https://sre.google/workbook/configuration-design/)[[6]](https://sre.google/workbook/configuration-specifics/)。
 
 将 2019 至 2025 年间六起拥有权威官方复盘的世界级异常配置事故并排观察，可以看到同一类架构漏洞在不同协议层反复重演：
 
-- **Cloudflare 2019 WAF 正则 ReDoS**：一条语法 100% 合法的嵌套通配符规则（`.*(?:.*=.*)`）绕过金丝雀直接全球广播，面对真实 HTTP 流量触发指数级回溯，几秒内把全球边缘 CPU 打满至 100%，引发 27 分钟全球 502[[11]](https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/)（详见 [PM-02｜Cloudflare 2019 WAF 事故](https://zyaochen.github.io/outage-anatomy/02-cloudflare-2019-waf-regex/)）。
-- **Fastly 2021 全球 503**：一名普通客户提交的有效 VCL 配置经快速同步网络数秒扩散至全球 POP，精准命中数周前随软件部署上线的潜伏缺陷，令全球约 85% 边缘节点返回 503 持续约 49 分钟[[12]](https://www.fastly.com/blog/summary-of-june-8-outage)（详见 [PM-03｜Fastly 2021 全球 503](https://zyaochen.github.io/outage-anatomy/03-fastly-2021-edge-503/)）。
-- **Cloudflare 2022 Spine BGP 断流**：一次骨干路由器 BGP 策略前缀列表顺序重构，因灰度边界未能覆盖核心前缀宣告顺序，一次性撤回 19 个核心数据中心对外路由，中断全球约半数流量[[13]](https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/)（详见 [PM-04｜Cloudflare 2022 19 机房断流](https://zyaochen.github.io/outage-anatomy/04-cloudflare-2022-spine-bgp/)）。
-- **CrowdStrike 2024 Channel File 291 内核蓝屏**：快速响应通道文件被定义为非代码内容更新、跳过分阶段灰度直推全球终端；该文件含 21 个输入字段，而 Windows 内核态解析器仅分配 20 个槽位，越界读取触发 BSOD 锁死全球约 850 万台终端，且启动早期蓝屏彻底切断了远端回滚通路[[14]](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)（详见 [PM-18｜CrowdStrike 2024 全球蓝屏](https://zyaochen.github.io/outage-anatomy/18-crowdstrike-2024-kernel-bsod/)）。
-- **Google Cloud 2025 Service Control 全球崩溃**：带空白字段的配额策略写入区域库并在数秒内全球复制，触发缺乏空值防御且无分波次灰度保护机制的全球代理陷入循环崩溃，波及数十项核心云服务[[15]](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW)（详见 [PM-10｜Google Cloud 2025 全球崩溃](https://zyaochen.github.io/outage-anatomy/10-gcp-2025-service-control/)）。
-- **Cloudflare 2025 Bot 特征文件翻倍**：数据库权限细化改变查询行为，使自动生成的 Bot 特征文件返回重复行并突破代理层硬编码的 200 项上限；文件每 5 分钟无校验机制全网广播，触发核心代理周期性恐慌崩溃[[16]](https://blog.cloudflare.com/18-november-2025-outage/)（详见 [PM-05｜Cloudflare 2025 特征文件翻倍](https://zyaochen.github.io/outage-anatomy/05-cloudflare-2025-bot-feature/)）。
+- **Cloudflare 2019 WAF 正则 ReDoS**：一条语法 100% 合法的嵌套通配符规则（`.*(?:.*=.*)`）绕过金丝雀直接全球广播，面对真实 HTTP 流量触发指数级回溯，几秒内把全球边缘 CPU 打满至 100%，引发 27 分钟全球 502[[1]](https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/)（详见 [PM-02｜Cloudflare 2019 WAF 事故](https://zyaochen.github.io/outage-anatomy/02-cloudflare-2019-waf-regex/)）。
+- **Fastly 2021 全球 503**：一名普通客户提交的有效 VCL 配置经快速同步网络数秒扩散至全球 POP，精准命中数周前随软件部署上线的潜伏缺陷，令全球约 85% 边缘节点返回 503 持续约 49 分钟[[2]](https://www.fastly.com/blog/summary-of-june-8-outage)（详见 [PM-03｜Fastly 2021 全球 503](https://zyaochen.github.io/outage-anatomy/03-fastly-2021-edge-503/)）。
+- **Cloudflare 2022 Spine BGP 断流**：一次骨干路由器 BGP 策略前缀列表顺序重构，因灰度边界未能覆盖核心前缀宣告顺序，一次性撤回 19 个核心数据中心对外路由，中断全球约半数流量[[14]](https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/)（详见 [PM-04｜Cloudflare 2022 19 机房断流](https://zyaochen.github.io/outage-anatomy/04-cloudflare-2022-spine-bgp/)）。
+- **CrowdStrike 2024 Channel File 291 内核蓝屏**：快速响应通道文件被定义为非代码内容更新、跳过分阶段灰度直推全球终端；该文件含 21 个输入字段，而 Windows 内核态解析器仅分配 20 个槽位，越界读取触发 BSOD 锁死全球约 850 万台终端，且启动早期蓝屏彻底切断了远端回滚通路[[3]](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)（详见 [PM-18｜CrowdStrike 2024 全球蓝屏](https://zyaochen.github.io/outage-anatomy/18-crowdstrike-2024-kernel-bsod/)）。
+- **Google Cloud 2025 Service Control 全球崩溃**：带空白字段的配额策略写入区域库并在数秒内全球复制，触发缺乏空值防御且无分波次灰度保护机制的全球代理陷入循环崩溃，波及数十项核心云服务[[4]](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW)（详见 [PM-10｜Google Cloud 2025 全球崩溃](https://zyaochen.github.io/outage-anatomy/10-gcp-2025-service-control/)）。
+- **Cloudflare 2025 Bot 特征文件翻倍**：数据库权限细化改变查询行为，使自动生成的 Bot 特征文件返回重复行并突破代理层硬编码的 200 项上限；文件每 5 分钟无校验机制全网广播，触发核心代理周期性恐慌崩溃[[5]](https://blog.cloudflare.com/18-november-2025-outage/)（详见 [PM-05｜Cloudflare 2025 特征文件翻倍](https://zyaochen.github.io/outage-anatomy/05-cloudflare-2025-bot-feature/)）。
 
 这六起跨年代事故共享三条冷酷事实：异常配置在语法与基础格式层面完全合法；杀伤力源自载荷与运行时解析器或真实流量分布的动态耦合；真正将其从局部异常放大为全球停机的，正是控制面缺少「金丝雀未完成运行时验毒，生产舰队物理不可达」的必检机制。
 
@@ -48,7 +48,7 @@
 
 团队在经历首次配置事故后，往往沿着三代防线逐步演进，但前两代各自埋伏着一道极具迷惑性的虚假安全感。
 
-第一代防线聚焦上线前静态校验：在 GitOps 流水线里堆叠 JSON Schema、Protobuf 类型检查、正则编译与离线 Linter。静态校验擅长拦截拼写错与类型越界，但从计算理论看永远无法等价于运行时安全证明[[6]](https://sre.google/sre-book/testing-reliability/)——静态检查器无从判定一条合法正则在生产长尾请求下是否触发指数回溯，也无法预知一份自动生成的特征表是否会超出某旧版解析器的硬编码数组上限。
+第一代防线聚焦上线前静态校验：在 GitOps 流水线里堆叠 JSON Schema、Protobuf 类型检查、正则编译与离线 Linter。静态校验擅长拦截拼写错与类型越界，但从计算理论看永远无法等价于运行时安全证明[[15]](https://sre.google/sre-book/testing-reliability/)——静态检查器无从判定一条合法正则在生产长尾请求下是否触发指数回溯，也无法预知一份自动生成的特征表是否会超出某旧版解析器的硬编码数组上限。
 
 第二代防线随后引入「金丝雀单元 + 外部监控告警自动熔断」。架构图上看似齐备，但大量生产系统实质运行在「软灰度（Soft Canary）」模式下，常见于三种反模式：
 
@@ -65,14 +65,14 @@
 拥有高单测覆盖率的配置中心依然频发异常配置穿透，根源在于传统测试存在三道盲区：
 
 - **单元测试的单动作串行偏置**：开发者会分别测试 `PublishConfig` 递增版本号、`HaltOnCanaryFail` 将崩溃波次置为 `Halted`、`RollbackCell` 恢复 `lastGoodVer`，每个接口单独看都 100% 正确；但单测总是按理想串行顺序调用，绝少在 `PushCanary` 刚崩、`HaltOnCanaryFail` 尚未落盘的窗口内插入并发的 `PushFleetCell("cell_a")`。
-- **集成测试桩人为消灭了异步交错**：预发回归大多验证「好配置能否全网收敛」，即便写了异常配置回滚用例，测试脚本也常以同步步骤轮询驱动，掩盖了真实生产中异步分发工作池与边缘定时 Pull 客户端的抢跑竞态[[5]](https://sre.google/workbook/canarying-releases/)[[7]](https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)。
-- **跨多波次的状态重置漏洞极难手工穷举**：连续经历「好配置升级 → 异常配置熔断回滚 → 再次发布异常配置或修复配置」时，若新波次漏掉重置 `canaryPassed`、或健康探针未核验金丝雀已运行最新 `targetVer`、或回滚误改全局版本号，手工挑几个场景测试极易漏网。正如 AWS 在 CACM 2015 中所验证的，这类并发交错与跨波次状态重置缺陷恰恰是 TLA+ 与 TLC 模型检验器的绝对主场[[2]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
+- **集成测试桩人为消灭了异步交错**：预发回归大多验证「好配置能否全网收敛」，即便写了异常配置回滚用例，测试脚本也常以同步步骤轮询驱动，掩盖了真实生产中异步分发工作池与边缘定时 Pull 客户端的抢跑竞态[[16]](https://sre.google/workbook/canarying-releases/)[[17]](https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)。
+- **跨多波次的状态重置漏洞极难手工穷举**：连续经历「好配置升级 → 异常配置熔断回滚 → 再次发布异常配置或修复配置」时，若新波次漏掉重置 `canaryPassed`、或健康探针未核验金丝雀已运行最新 `targetVer`、或回滚误改全局版本号，手工挑几个场景测试极易漏网。正如 AWS 在 CACM 2015 中所验证的，这类并发交错与跨波次状态重置缺陷恰恰是 TLA+ 与 TLC 模型检验器的绝对主场[[11]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
 
 ---
 
 ## 第 2 章 · 数学建模与形式化规约
 
-为了把架构争论转化为可由机器裁决的数学命题，我们用 TLA+（Temporal Logic of Actions）将配置发布控制面与多单元数据面抽象为初始谓词 `Init` 与非确定性状态转移关系 `Next`[[1]](https://lamport.azurewebsites.net/tla/book.html)。本节逐段拆解仓库中的可执行规约 `labs/tla/ConfigRollout.tla`（149 行）及其双配置文件 `ConfigRolloutBuggy.cfg` 与 `ConfigRolloutFixed.cfg`。
+为了把架构争论转化为可由机器裁决的数学命题，我们用 TLA+（Temporal Logic of Actions）将配置发布控制面与多单元数据面抽象为初始谓词 `Init` 与非确定性状态转移关系 `Next`[[10]](https://lamport.azurewebsites.net/tla/book.html)。本节逐段拆解仓库中的可执行规约 `labs/tla/ConfigRollout.tla`（149 行）及其双配置文件 `ConfigRolloutBuggy.cfg` 与 `ConfigRolloutFixed.cfg`。
 
 ### 2.1 模型拓扑、常量与 7 个状态变量
 
@@ -197,7 +197,7 @@ FinishWave ==
 1. **单波次串行互斥（`rolloutPhase = "Idle"`）**：禁止在上一轮异常配置尚未回滚收口前并发签发新版本，避免集群落入半新半旧多波次交错的混乱态。
 2. **新版本签发强制清零校验机制签章（`canaryPassed' = FALSE`）**：防止上一轮 `Good` 版本遗留的 `canaryPassed = TRUE` 放行新一轮 `Poison` 版本。
 3. **版本对齐批准与唯一 `lastGoodVer` 推进点**：`ApproveCanary` 同时断言 `cellVer["canary"] = targetVer` 与 `cellHealth["canary"] = "Healthy"`，既防「金丝雀尚在跑旧版本就被误判通过」的假绿漏洞，也保证回滚基线 `lastGoodVer` 永不被未验证异常配置污染。
-4. **内容回退而全局版本号严格单调前滚**：`RollbackCell(c)` 仅把崩溃节点的运行版本退回 `lastGoodVer`，却把全局 `targetVer` 锁在 `UNCHANGED` 中。当异常配置 `v2` 熔断回滚并 `FinishWave` 后，下一轮 `PublishConfig` 自动推进至 `nextV = 3`，既满足全网 `cellVer[c] = 1 < 3` 的平滑覆盖，又彻底避免版本号倒退或复用引发的缓存与分区节点版本混淆[[4]](https://sre.google/workbook/configuration-specifics/)[[17]](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)。
+4. **内容回退而全局版本号严格单调前滚**：`RollbackCell(c)` 仅把崩溃节点的运行版本退回 `lastGoodVer`，却把全局 `targetVer` 锁在 `UNCHANGED` 中。当异常配置 `v2` 熔断回滚并 `FinishWave` 后，下一轮 `PublishConfig` 自动推进至 `nextV = 3`，既满足全网 `cellVer[c] = 1 < 3` 的平滑覆盖，又彻底避免版本号倒退或复用引发的缓存与分区节点版本混淆[[6]](https://sre.google/workbook/configuration-specifics/)[[7]](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)。
 5. **蕴含式校验机制的开关语义**：在命题逻辑中 `EnableCanaryGate => canaryPassed` 等价于 `(~EnableCanaryGate) \/ canaryPassed`。校验机制关闭时该条件恒真，允许 `PushFleetCell` 与 `HaltOnCanaryFail` 无序竞态；校验机制开启后，在 `ApproveCanary` 执行前全部生产单元的推送入口被彻底锁死。
 
 ![ConfigRollout.tla 的四阶段发布控制面状态机：8 个动作如何驱动 7 个状态变量](assets/06-config-rollout-poison-pill/fig-02.svg)
@@ -341,11 +341,11 @@ TLC 返回 PASS 证明的是「在规约刻画的抽象世界里，安全不变�
 
 ### 4.1 诚实拆解 `ConfigRollout.tla` 的六道抽象边界
 
-1. **金丝雀流量代表性与潜伏型异常配置边界**：`PushCanary` 用确定性分支假设异常配置在金丝雀上必然立即崩溃。但真实异常配置常依赖特定低频请求特征、边缘编码或大客户策略组合触发（如 Fastly 2021[[12]](https://www.fastly.com/blog/summary-of-june-8-outage)）。若金丝雀只接内部或合成流量，异常配置会在金丝雀伪装为 `"Healthy"` 骗取 `ApproveCanary`。生产金丝雀必须采样具有统计代表性的真实流量切片，并结合序贯假设检验控制漏检率[[5]](https://sre.google/workbook/canarying-releases/)，详见 [CTL-15｜金丝雀的统计判定](https://zyaochen.github.io/sre-control/15-canary-sequential-testing/)。
-2. **隐蔽旁路同步通道边界**：规约假定 `PublishConfig` 是全网唯一入口，但现实中数据库周期导出的特征文件（Cloudflare 2025[[16]](https://blog.cloudflare.com/18-november-2025-outage/)）、跨区异步复制的配额策略表（Google Cloud 2025[[15]](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW)）与安全通道文件（CrowdStrike 2024[[14]](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)）常绕开发布控制面直推全球。任何能改写关键路径执行流的数据同步都必须收拢进同一套波次状态机。
-3. **带内回滚自依赖边界**：`RollbackCell(c)` 假设崩溃中的单元仍可接收控制面下发的 `lastGoodVer`。一旦异常配置撤回骨干 BGP 路由（Cloudflare 2022[[13]](https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/)）、令配置拉取进程在启动期 CrashLoop 或令内核态直接蓝屏（CrowdStrike 2024[[14]](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)），控制面通往受害节点的带内通信链路会被异常配置亲手剪断，远端回滚彻底瘫痪，必须依靠节点本地自愈或带外应急通道破局，参见 [PLT-08｜应急变更通道与 Break-Glass 工程](https://zyaochen.github.io/sre-platform/08-break-glass-emergency-delivery/)。
+1. **金丝雀流量代表性与潜伏型异常配置边界**：`PushCanary` 用确定性分支假设异常配置在金丝雀上必然立即崩溃。但真实异常配置常依赖特定低频请求特征、边缘编码或大客户策略组合触发（如 Fastly 2021[[2]](https://www.fastly.com/blog/summary-of-june-8-outage)）。若金丝雀只接内部或合成流量，异常配置会在金丝雀伪装为 `"Healthy"` 骗取 `ApproveCanary`。生产金丝雀必须采样具有统计代表性的真实流量切片，并结合序贯假设检验控制漏检率[[16]](https://sre.google/workbook/canarying-releases/)，详见 [CTL-15｜金丝雀的统计判定](https://zyaochen.github.io/sre-control/15-canary-sequential-testing/)。
+2. **隐蔽旁路同步通道边界**：规约假定 `PublishConfig` 是全网唯一入口，但现实中数据库周期导出的特征文件（Cloudflare 2025[[5]](https://blog.cloudflare.com/18-november-2025-outage/)）、跨区异步复制的配额策略表（Google Cloud 2025[[4]](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW)）与安全通道文件（CrowdStrike 2024[[3]](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)）常绕开发布控制面直推全球。任何能改写关键路径执行流的数据同步都必须收拢进同一套波次状态机。
+3. **带内回滚自依赖边界**：`RollbackCell(c)` 假设崩溃中的单元仍可接收控制面下发的 `lastGoodVer`。一旦异常配置撤回骨干 BGP 路由（Cloudflare 2022[[14]](https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/)）、令配置拉取进程在启动期 CrashLoop 或令内核态直接蓝屏（CrowdStrike 2024[[3]](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)），控制面通往受害节点的带内通信链路会被异常配置亲手剪断，远端回滚彻底瘫痪，必须依靠节点本地自愈或带外应急通道破局，参见 [PLT-08｜应急变更通道与 Break-Glass 工程](https://zyaochen.github.io/sre-platform/08-break-glass-emergency-delivery/)。
 4. **回滚本身非绝对安全边界**：AWS Builders' Library 明确指出，回滚本质上是反方向的新发布[[8]](https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/)——若新配置期间已写入不可逆 Schema、新二进制已移除旧配置项，或集群存在类似 Knight Capital 2012 年的漏发漂移，不对称回滚反而会放大故障（参见 [PM-19｜Knight Capital 2012 45 分钟崩盘](https://zyaochen.github.io/outage-anatomy/19-knight-capital-2012-deploy/)）。
-5. **慢速异常配置与 Bake Time 观测滞后边界**：模型将健康变化压缩进单步原子转移，省略了物理时间。针对缓慢内存泄漏、连接池渐进耗尽或缓存命中率缓降等慢速异常配置，金丝雀必须设立足够覆盖故障时间常数的强制 Bake Time，且健康探针须覆盖 CPU、堆内存斜率、GC 停顿与 P99 尾延迟而非仅盯 5xx[[7]](https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)。
+5. **慢速异常配置与 Bake Time 观测滞后边界**：模型将健康变化压缩进单步原子转移，省略了物理时间。针对缓慢内存泄漏、连接池渐进耗尽或缓存命中率缓降等慢速异常配置，金丝雀必须设立足够覆盖故障时间常数的强制 Bake Time，且健康探针须覆盖 CPU、堆内存斜率、GC 停顿与 P99 尾延迟而非仅盯 5xx[[17]](https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)。
 6. **单 Cell 内部非原子与进程内配置撕裂边界**：真实 Cell 含数百台实例且进程常订阅多份关联配置；若进程热重载缺少原子不可变快照替换（RCU / Atomic Pointer Swap），请求会读到「旧路由配新鉴权」的内存撕裂态，详见 [RT-18｜热配置加载、SDK 依赖与进程内故障半径](https://zyaochen.github.io/sre-runtime/18-runtime-config-reload-sdk-bloat/)。
 
 ### 4.2 经典异常配置事故与工业级配置推送系统的防线对照
@@ -356,9 +356,9 @@ TLC 返回 PASS 证明的是「在规约刻画的抽象世界里，安全不变�
 
 三类工业标杆系统补齐模型边界的核心做法值得直接复用：
 
-- **Meta Configerator（消灭旁路 + 统一波次 + 本地磁盘快照）**：Tang 等人（SOSP 2015）介绍 Meta 将数十万项配置统一收敛进单一 Config-as-Code 仓库与语义校验流水线，强制走「沙箱 → 单小流量集群 → 逐区域扩展」的硬金丝雀波次，并在宿主机本地磁盘缓存 LKG 快照，确保全局配置控制面彻底宕机时业务重启仍维持静态稳定[[9]](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)[[10]](https://research.facebook.com/publications/holistic-configuration-management-at-facebook/)。
-- **Envoy xDS 协议（严格单调 `version_info` + 数据面 `ACK/NACK` 拒收）**：Envoy xDS 每次下发 `DiscoveryResponse` 携带严格单调的 `version_info` 与唯一 `nonce`[[17]](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)。数据面先在内存沙箱完整校验并预构建路由图谱，校验通过才原子切指针并回传新 `version_info` 的 `ACK`；一旦发现非法或越界配置，原地拒收、继续用旧 LKG 无损服务，并回传携带旧 `version_info` 与 `error_detail` 的 `NACK` 触发控制面熔断。
-- **AWS AppConfig 与 hands-off 多波次流水线**：AWS 将不可变单调版本、JSON Schema/Lambda 语义校验、按 AZ/Region 隔离的渐进部署策略、强制 `FinalBakeTimeInMinutes` 与 CloudWatch 告警自动回滚整合为托管状态机[[7]](https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)[[18]](https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-aws-appconfig.html)。云原生渐进交付与大规模 GitOps 协调详见 [CTL-14｜渐进发布控制器](https://zyaochen.github.io/sre-control/14-progressive-delivery-controllers/) 与 [PLT-07｜大规模 GitOps 协调运维](https://zyaochen.github.io/sre-platform/07-gitops-at-scale/)。
+- **Meta Configerator（消灭旁路 + 统一波次 + 本地磁盘快照）**：Tang 等人（SOSP 2015）介绍 Meta 将数十万项配置统一收敛进单一 Config-as-Code 仓库与语义校验流水线，强制走「沙箱 → 单小流量集群 → 逐区域扩展」的硬金丝雀波次，并在宿主机本地磁盘缓存 LKG 快照，确保全局配置控制面彻底宕机时业务重启仍维持静态稳定[[9]](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)[[12]](https://research.facebook.com/publications/holistic-configuration-management-at-facebook/)。
+- **Envoy xDS 协议（严格单调 `version_info` + 数据面 `ACK/NACK` 拒收）**：Envoy xDS 每次下发 `DiscoveryResponse` 携带严格单调的 `version_info` 与唯一 `nonce`[[7]](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)。数据面先在内存沙箱完整校验并预构建路由图谱，校验通过才原子切指针并回传新 `version_info` 的 `ACK`；一旦发现非法或越界配置，原地拒收、继续用旧 LKG 无损服务，并回传携带旧 `version_info` 与 `error_detail` 的 `NACK` 触发控制面熔断。
+- **AWS AppConfig 与 hands-off 多波次流水线**：AWS 将不可变单调版本、JSON Schema/Lambda 语义校验、按 AZ/Region 隔离的渐进部署策略、强制 `FinalBakeTimeInMinutes` 与 CloudWatch 告警自动回滚整合为托管状态机[[17]](https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)[[18]](https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-aws-appconfig.html)。云原生渐进交付与大规模 GitOps 协调详见 [CTL-14｜渐进发布控制器](https://zyaochen.github.io/sre-control/14-progressive-delivery-controllers/) 与 [PLT-07｜大规模 GitOps 协调运维](https://zyaochen.github.io/sre-platform/07-gitops-at-scale/)。
 
 ### 4.3 控制面与数据面双端落地的四类标准工程约定
 
@@ -413,24 +413,41 @@ func (c *RolloutController) AuthorizeCellVersion(cell CellID) (uint64, error) {
 
 ## 参考文献
 
-[1] Leslie Lamport (2002), Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers (https://lamport.azurewebsites.net/tla/book.html)
-[2] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker & Michael Deardeuff (CACM 2015), How Amazon Web Services Uses Formal Methods (https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
-[3] Google Site Reliability Workbook, Chapter 14: Configuration Design and Best Practices (https://sre.google/workbook/configuration-design/)
-[4] Google Site Reliability Workbook, Chapter 15: Configuration Specifics (https://sre.google/workbook/configuration-specifics/)
-[5] Google Site Reliability Workbook, Chapter 16: Canarying Releases (https://sre.google/workbook/canarying-releases/)
-[6] Google SRE Book, Chapter 17: Testing for Reliability (https://sre.google/sre-book/testing-reliability/)
-[7] Clare Liguori (AWS Builders' Library), Automating safe, hands-off deployments (https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)
-[8] AWS Builders' Library, Ensuring rollback safety during deployments (https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/)
-[9] Jacob Gabrielson (AWS Builders' Library), Avoiding fallback in distributed systems (https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)
-[10] Chunqiang Tang et al. (SOSP 2015), Holistic Configuration Management at Facebook (https://research.facebook.com/publications/holistic-configuration-management-at-facebook/)
-[11] Cloudflare (2019), Details of the Cloudflare outage on July 2, 2019 (https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/)
-[12] Fastly (2021), Summary of June 8 outage (https://www.fastly.com/blog/summary-of-june-8-outage)
-[13] Cloudflare (2022), Cloudflare outage on June 21, 2022 (https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/)
-[14] CrowdStrike (2024), External Technical Root Cause Analysis — Channel File 291 (https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)
-[15] Google Cloud (2025), Service Health Incident Report: Multiple Google Cloud products impacted (https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW)
-[16] Cloudflare (2025), Cloudflare outage on November 18, 2025 (https://blog.cloudflare.com/18-november-2025-outage/)
-[17] Envoy Proxy Documentation, xDS REST and gRPC Protocol (https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)
-[18] AWS AppConfig Documentation, What is AWS AppConfig? (https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-aws-appconfig.html)
+[1] Cloudflare (2019), Details of the Cloudflare outage on July 2, 2019 [https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/](https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/)
+
+[2] Fastly (2021), Summary of June 8 outage [https://www.fastly.com/blog/summary-of-june-8-outage](https://www.fastly.com/blog/summary-of-june-8-outage)
+
+[3] CrowdStrike (2024), External Technical Root Cause Analysis — Channel File 291 [https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)
+
+[4] Google Cloud (2025), Service Health Incident Report: Multiple Google Cloud products impacted [https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW)
+
+[5] Cloudflare (2025), Cloudflare outage on November 18, 2025 [https://blog.cloudflare.com/18-november-2025-outage/](https://blog.cloudflare.com/18-november-2025-outage/)
+
+[6] Google Site Reliability Workbook, Chapter 15: Configuration Specifics [https://sre.google/workbook/configuration-specifics/](https://sre.google/workbook/configuration-specifics/)
+
+[7] Envoy Proxy Documentation, xDS REST and gRPC Protocol [https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)
+
+[8] AWS Builders' Library, Ensuring rollback safety during deployments [https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/](https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/)
+
+[9] Jacob Gabrielson (AWS Builders' Library), Avoiding fallback in distributed systems [https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)
+
+[10] Leslie Lamport (2002), Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers [https://lamport.azurewebsites.net/tla/book.html](https://lamport.azurewebsites.net/tla/book.html)
+
+[11] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker & Michael Deardeuff (CACM 2015), How Amazon Web Services Uses Formal Methods [https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
+
+[12] Chunqiang Tang et al. (SOSP 2015), Holistic Configuration Management at Facebook [https://research.facebook.com/publications/holistic-configuration-management-at-facebook/](https://research.facebook.com/publications/holistic-configuration-management-at-facebook/)
+
+[13] Google Site Reliability Workbook, Chapter 14: Configuration Design and Best Practices [https://sre.google/workbook/configuration-design/](https://sre.google/workbook/configuration-design/)
+
+[14] Cloudflare (2022), Cloudflare outage on June 21, 2022 [https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/](https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/)
+
+[15] Google SRE Book, Chapter 17: Testing for Reliability [https://sre.google/sre-book/testing-reliability/](https://sre.google/sre-book/testing-reliability/)
+
+[16] Google Site Reliability Workbook, Chapter 16: Canarying Releases [https://sre.google/workbook/canarying-releases/](https://sre.google/workbook/canarying-releases/)
+
+[17] Clare Liguori (AWS Builders' Library), Automating safe, hands-off deployments [https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/](https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)
+
+[18] AWS AppConfig Documentation, What is AWS AppConfig? [https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-aws-appconfig.html](https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-aws-appconfig.html)
 
 ---
 

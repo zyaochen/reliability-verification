@@ -7,7 +7,7 @@
 - **全书以 10 套 TLA+ 规约（20 个配置）与 11 个纯标准库 DES 仿真完成双轴机器实证**：十七篇正文合计约 55.4 万字符、102 张手绘矢量图与 311 条次权威文献引用；加上本索引卷（6 张全景图与 19 条核心文献），全书 18 篇共计 108 张原生 SVG，所有 TLA+ 反例、穷举状态数、DES 相变指标与 SVG 均可通过仓库内置 CLI 在本机一键复现。
 - **状态机缺陷在广度优先 5–9 步内即暴露，修复后全部在数秒内完成全空间证明**：运行 `python3 labs/tla/run_tlc.py --verify`（基于 `tla2tools.jar v1.8.0`[[1]](https://lamport.azurewebsites.net/tla/book.html)[[2]](https://lamport.azurewebsites.net/tla/tools.html)），10 套 Buggy 配置合计仅生成 1,065 个状态（唯一状态 595 个）即 100% 违背各自安全不变量（退出码 12），最短反例长度全部落在 5 步至 9 步之间；开启对应架构防线后，10 套 Fixed 配置合计穷举 26,529 个生成状态（唯一状态 5,979 个，最大深度 25），全程零违背通过（退出码 0）。
 - **纯标准库 DES 仿真把「直觉定性争论」转化为 11 组可断言的相变阈值**：运行 `python3 tools/sim.py --verify-all`（默认 `--seed 42`），11 个仿真器 11/11 断言全绿，量化揭露了无界重试令恢复后 Goodput 跌至 0.0%、无 Deadline 传播令僵尸请求占比高达 100.0%、同步 TTL 惊群将 DB 推至 81 req/s（`P999 = 844.92 ms`）、激进 HPA 在 75 秒总滞后下折返 4 次产生 123 pods 变更、固定分片令异常配置邻租户 `P99` 飙至 6950.58 ms、PD 共置令长 Prompt 突发期 `TPOT P99` 劣化至 508.38 ms/token，以及高共模（$`\beta = 0.35`$）下同质 3-Agent 多数投票误杀率飙升至 57.4% 等真实动力学悬崖。
-- **单测、TLA+、DES 与确定性故障仿真（DST）各守不可替代的抽象层，工具错配是最大的成本黑洞**：单测与属性测试（PBT）[[16]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)[[17]](https://joss.theoj.org/papers/10.21105/joss.01891)负责单机确定性逻辑与编解码边界；TLA+ 用 1–3 天百行规约斩断并发协议的安全硬伤[[3]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)[[4]](https://pron.github.io/posts/tlaplus_part1)；纯 stdlib DES 用 1–2 天锁定排队拥塞与反馈控制的相变参数；只有高频迭代的核心存储、共识或调度基础设施才值得投入数周构建 FoundationDB / TigerBeetle 风格的单进程 DST[[13]](https://www.foundationdb.org/files/fdb-paper.pdf)[[14]](https://docs.tigerbeetle.com/concepts/safety/)，并配合 Trace 校验[[15]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)与三锁 CI 校验堵死规约漂移。
+- **单测、TLA+、DES 与确定性故障仿真（DST）各守不可替代的抽象层，工具错配是最大的成本黑洞**：单测与属性测试（PBT）[[3]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)[[4]](https://joss.theoj.org/papers/10.21105/joss.01891)负责单机确定性逻辑与编解码边界；TLA+ 用 1–3 天百行规约斩断并发协议的安全硬伤[[5]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)[[6]](https://pron.github.io/posts/tlaplus_part1)；纯 stdlib DES 用 1–2 天锁定排队拥塞与反馈控制的相变参数；只有高频迭代的核心存储、共识或调度基础设施才值得投入数周构建 FoundationDB / TigerBeetle 风格的单进程 DST[[7]](https://www.foundationdb.org/files/fdb-paper.pdf)[[8]](https://docs.tigerbeetle.com/concepts/safety/)，并配合 Trace 校验[[9]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)与三锁 CI 校验堵死规约漂移。
 - **本卷为四卷 SRE 编外体系的收官卷，与十二卷 SRE 正传构成 16 卷立体互链完整链路**：遇到协议起源查《分布式算法演进录》，遇到真实跨层雪崩查《世界级生产事故解剖录》，准备架构评审与白板定量推演查《SRE 架构评审与故障推演》，需要机器级反例证明与相变仿真用本卷，最终回到十二卷 SRE 正传落地告警、参数与值班 Runbook。
 
 ### 全书验证资产统计总览卡
@@ -65,7 +65,7 @@
 | 规约 | 核心安全不变量表达式 | Buggy 最短反例动作序列（TLC 实跑 Trace） | Fixed 闭合机制与工程映射 |
 |---|---|---|---|
 | `SimpleFailover` | $`\text{Cardinality}(\{n \in \text{Nodes} : \text{serving}[n]\}) \le 1`$ | `Init` → `HeartbeatStall` → `DetectTimeout("n2")` → `StartFailover("n2")` → `PromoteLeader("n2")` | 升主前必须经协调者推进单调 `coordEpoch` 并先撤销旧主租约，旧主租约过期即刻降级停写 |
-| `LeaseFencing` | $`\text{storageVal} \ge \text{maxToken}`$ | `Init` → `AcquireLease("c1")` → `PrepareWrite("c1")` → `GCPauseExceedsLease("c1")` → `GCResume("c1")` → `AcquireLease("c2")` → `PrepareWrite("c2")` → `StorageProcessWrite("c2")` → `StorageProcessWrite("c1")` | 锁服务签发单调递增 Fencing Token，存储层落盘前原子校验来包令牌不小于 `maxToken`[[5]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) |
+| `LeaseFencing` | $`\text{storageVal} \ge \text{maxToken}`$ | `Init` → `AcquireLease("c1")` → `PrepareWrite("c1")` → `GCPauseExceedsLease("c1")` → `GCResume("c1")` → `AcquireLease("c2")` → `PrepareWrite("c2")` → `StorageProcessWrite("c2")` → `StorageProcessWrite("c1")` | 锁服务签发单调递增 Fencing Token，存储层落盘前原子校验来包令牌不小于 `maxToken`[[10]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) |
 | `RegionFailover` | $`\text{Cardinality}(\{r \in \text{Regions} : \text{regState}[r] = \text{"Active"}\}) \le 1`$ | `Init` → `PartitionRegions` → `DetectPeerLoss("us_west")` → `RequestFailover("us_west")` → `PromoteRegion("us_west")` | 引入独立第三故障域 Witness 仲裁任期，失联侧必须主动 Self-Fence 放弃写入权 |
 | `DualWriteMigration` | $`\forall k \in \text{Keys} : \text{newVer}[k] \ge \text{maxNewVer}[k]`$ | `Init` → `BackfillRead("k1")` → `LiveWriteOld("k1")` → `LiveDualWriteNew("k1")` → `BackfillWriteNew("k1")` | 新库对所有回填与双写施加单调版本条件更新（Version CAS），拒绝低于当前版本的旧快照写入 |
 | `SagaCompensation` | `chargeCount <= 1` 且 `refundCount <= chargeCount` 且终态结果一致（详见规约） | `Init` → `SendCharge` → `ExecCharge` → `OrchestratorCrash` → `OrchestratorRecover` → `SendCharge` → `ExecCharge` | 编排器发请求前先写持久化意图 WAL，下游按幂等键去重，崩溃恢复后按状态机顺序反向补偿 |
@@ -99,7 +99,7 @@ python3 labs/tla/run_tlc.py --spec LeaseFencing.tla --config LeaseFencingFixed.c
 
 ## 第 2 章 · 11 个纯标准库 DES 仿真相变阈值速查总表
 
-TLA+ 能给出斩钉截铁的布尔安全证明，但它刻意抽离了物理时间分布、排队队列长度、CPU 利用率曲线与反馈控制环路中的纯时延。然而在生产事故中，大量系统在协议逻辑上完全没有脑裂，也没有丢失任何一条持久化记录，却在一次 20 秒的微突发、缓存集中过期或下游慢查询抖动后，被重试放大、队列积压与自动扩缩振荡永久锁死在瘫痪态——这正是 Nathan Bronson 等人在 HotOS 2021 提出的亚稳态故障（Metastable Failure）[[6]](https://www.sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)。
+TLA+ 能给出斩钉截铁的布尔安全证明，但它刻意抽离了物理时间分布、排队队列长度、CPU 利用率曲线与反馈控制环路中的纯时延。然而在生产事故中，大量系统在协议逻辑上完全没有脑裂，也没有丢失任何一条持久化记录，却在一次 20 秒的微突发、缓存集中过期或下游慢查询抖动后，被重试放大、队列积压与自动扩缩振荡永久锁死在瘫痪态——这正是 Nathan Bronson 等人在 HotOS 2021 提出的亚稳态故障（Metastable Failure）[[11]](https://www.sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)。
 
 全书从 [VER-08](./08-des-engine-tail-latency.md) 起引入零第三方依赖的离散事件仿真引擎 `DESEngine`（封装在 `tools/sim.py` 中，纯 Python 3 标准库实现），以 `heapq` 最小堆推进虚拟时钟，用独立实例化且跨 Python 版本一致的 MT19937 伪随机数生成器确保相同 `--seed` 下比特级确定性复现。
 
@@ -110,14 +110,14 @@ TLA+ 能给出斩钉截铁的布尔安全证明，但它刻意抽离了物理时
 | 篇号 | 子命令 | 核心场景与关键输入参数 | Buggy / 基线退化实测（`seed = 42`） | Fixed / 治理收敛实测（`seed = 42`） | 决定生死的相变阈值与核心公式 |
 |---|---|---|---|---|---|
 | [VER-08](./08-des-engine-tail-latency.md) | `des_queue` | 8 核均值 20 ms（容量 400 rps），基线 320 rps（$`\rho = 0.80`$），突发 480 rps（$`1.5\times`$） | 重尾双峰基线 P99 = 225.13 ms；突发峰值 P99 = 2078.34 ms，最大队列 780，超 200 ms 排空 28.0 s | M/M/8 指数服务基线 P99 = 95.72 ms；峰值 P99 = 1674.66 ms，最大队列 636，排空 9.0 s | Kingman 近似 $`W_q \propto \frac{C_a^2 + C_s^2}{2}\frac{\rho}{1-\rho}`$；重尾高 $`C_s^2`$ 在同均值下令基线 P99 翻倍以上、排空拉长 3 倍 |
-| [VER-09](./09-metastable-retry-storm.md) | `retry_storm` | 故障窗 t = 10..30 s，超时 120 ms，稳态到达 500 rps | 无界 3 次重试在故障消失后锁死在 P99 = 495.0 ms，Goodput = 0.0%，总重试 104,507 次（恢复后 45,004 次） | Full Jitter 退避 + 10% 重试预算自愈至 P99 = 55.9 ms，Goodput = 100.0%，总重试 1,069 次（恢复后仅 1 次） | 有效到达率 $`\lambda_{\text{eff}} = \lambda(1 + r) > \mu`$ 跨过相变悬崖后进入不可逆滞回环；唯有硬顶重试预算能切断正反馈[[7]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) |
-| [VER-10](./10-connection-pool-hol-blocking.md) | `conn_pool` | 3 跳调用链，连接池 20，到达 200 rps，客户端 Deadline 200 ms | 无 Deadline 传播在故障窗内 Goodput 跌至 0.0 req/s，僵尸请求占比 100.0%（全周期僵尸 4,160 次） | LIFO + 全链路 4 闸门 Deadline 传播保住 Goodput 121.83 req/s，僵尸占比压至 23.0%（快速弃载 849 次） | 剩余预算 $`T_{\text{rem}} = D_{\text{client}} - \sum T_{\text{elapsed}} \le 0`$ 时必须在入口、入池、出池与下游处理前立即拦截[[9]](https://sre.google/sre-book/handling-overload/) |
-| [VER-11](./11-cache-stampede-coalescing.md) | `cache_stampede` | 热 Key 800 QPS，TTL 5.0 s，后端 DB 容量 83 rps（6 轮过期） | 同步 TTL 峰值回源 81 req/s，总回源 446 次，P99 = 388.55 ms，P999 = 844.92 ms | Singleflight 峰值 1 req/s、总回源 6 次（P99 42.77 ms）；XFetch 总回源 8 次且 P99 = 1.0 ms、P999 = 1.0 ms | XFetch 概率早刷新条件 $`t_{\text{now}} - \delta \cdot \beta \cdot \ln(U) \ge t_{\text{expiry}}`$（$`U \sim \text{Uniform}(0,1)`$），将过期回源均摊到失效前窗口[[11]](https://vldb.org/pvldb/vol8/p886-vattani.pdf) |
+| [VER-09](./09-metastable-retry-storm.md) | `retry_storm` | 故障窗 t = 10..30 s，超时 120 ms，稳态到达 500 rps | 无界 3 次重试在故障消失后锁死在 P99 = 495.0 ms，Goodput = 0.0%，总重试 104,507 次（恢复后 45,004 次） | Full Jitter 退避 + 10% 重试预算自愈至 P99 = 55.9 ms，Goodput = 100.0%，总重试 1,069 次（恢复后仅 1 次） | 有效到达率 $`\lambda_{\text{eff}} = \lambda(1 + r) > \mu`$ 跨过相变悬崖后进入不可逆滞回环；唯有硬顶重试预算能切断正反馈[[12]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) |
+| [VER-10](./10-connection-pool-hol-blocking.md) | `conn_pool` | 3 跳调用链，连接池 20，到达 200 rps，客户端 Deadline 200 ms | 无 Deadline 传播在故障窗内 Goodput 跌至 0.0 req/s，僵尸请求占比 100.0%（全周期僵尸 4,160 次） | LIFO + 全链路 4 闸门 Deadline 传播保住 Goodput 121.83 req/s，僵尸占比压至 23.0%（快速弃载 849 次） | 剩余预算 $`T_{\text{rem}} = D_{\text{client}} - \sum T_{\text{elapsed}} \le 0`$ 时必须在入口、入池、出池与下游处理前立即拦截[[13]](https://sre.google/sre-book/handling-overload/) |
+| [VER-11](./11-cache-stampede-coalescing.md) | `cache_stampede` | 热 Key 800 QPS，TTL 5.0 s，后端 DB 容量 83 rps（6 轮过期） | 同步 TTL 峰值回源 81 req/s，总回源 446 次，P99 = 388.55 ms，P999 = 844.92 ms | Singleflight 峰值 1 req/s、总回源 6 次（P99 42.77 ms）；XFetch 总回源 8 次且 P99 = 1.0 ms、P999 = 1.0 ms | XFetch 概率早刷新条件 $`t_{\text{now}} - \delta \cdot \beta \cdot \ln(U) \ge t_{\text{expiry}}`$（$`U \sim \text{Uniform}(0,1)`$），将过期回源均摊到失效前窗口[[14]](https://vldb.org/pvldb/vol8/p886-vattani.pdf) |
 | [VER-12](./12-hpa-delay-oscillation.md) | `hpa_oscillation` | 采集滞后 30 s + 冷启动 45 s，理想高峰稳态 12 pods | 激进 HPA 峰值冲高至 30 pods，总副本变更 123 pods，折返 4 次，累计过载 255 s | 历元对齐 + 在途计数 + 死区与稳定窗 HPA 峰值 12 pods，变更仅 14 pods，仅折返 1 次，过载降至 105 s | 控制环纯滞后 $`\tau_{\text{loop}} = \tau_{\text{lag}} + \tau_{\text{cold}} = 75\text{ s}`$；若缩容稳定窗短于多倍纯滞后，高增益比例控制必然发生相位反转锯齿振荡 |
-| [VER-13](./13-circuit-breaker-adaptive-limit.md) | `adaptive_limit` | 到达 320 rps，健康容量 500 rps，降级窗腰斩至 250 rps | 固定高并发 + 半开熔断降级期 Goodput 跌至 48.7 req/s，P99 飙升至 420.96 ms | Vegas/AIMD 自适应并发限制稳住 240.81 req/s（贴近 250 rps 物理上限），P99 = 82.22 ms（精准弃载 2,807 次） | 由 Little 定律估算排队深度 $`Q = L \cdot (1 - \text{RTT}_{\min}/\text{RTT})`$，平滑调节并发上限消除半开探针惊群[[10]](https://sre.google/sre-book/addressing-cascading-failures/) |
-| [VER-14](./14-cell-failover-shuffle-sharding.md) | `cell_failover` | 16 Cell × 64 租户，单一大租户突发异常配置流量 | 固定 4 分片邻租户峰值 P99 飙至 6950.58 ms，波及 15 个邻租户（爆炸半径 23.81%） | Shuffle Sharding $`C(16, 2) = 120`$ 组合将邻租户峰值 P99 压至 61.29 ms，受影响租户 0（爆炸半径 0.0%） | 两租户完全共享所有 Cell 的概率为 $`1 / \binom{N}{k}`$；当 $`N = 16, k = 2`$ 时仅 0.83%，局部过载被单跳备选 Cell 彻底吸收[[8]](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/) |
+| [VER-13](./13-circuit-breaker-adaptive-limit.md) | `adaptive_limit` | 到达 320 rps，健康容量 500 rps，降级窗腰斩至 250 rps | 固定高并发 + 半开熔断降级期 Goodput 跌至 48.7 req/s，P99 飙升至 420.96 ms | Vegas/AIMD 自适应并发限制稳住 240.81 req/s（贴近 250 rps 物理上限），P99 = 82.22 ms（精准弃载 2,807 次） | 由 Little 定律估算排队深度 $`Q = L \cdot (1 - \text{RTT}_{\min}/\text{RTT})`$，平滑调节并发上限消除半开探针惊群[[15]](https://sre.google/sre-book/addressing-cascading-failures/) |
+| [VER-14](./14-cell-failover-shuffle-sharding.md) | `cell_failover` | 16 Cell × 64 租户，单一大租户突发异常配置流量 | 固定 4 分片邻租户峰值 P99 飙至 6950.58 ms，波及 15 个邻租户（爆炸半径 23.81%） | Shuffle Sharding $`C(16, 2) = 120`$ 组合将邻租户峰值 P99 压至 61.29 ms，受影响租户 0（爆炸半径 0.0%） | 两租户完全共享所有 Cell 的概率为 $`1 / \binom{N}{k}`$；当 $`N = 16, k = 2`$ 时仅 0.83%，局部过载被单跳备选 Cell 彻底吸收[[16]](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/) |
 | [VER-15](./15-ai-cluster-ettr-inference-des.md) | `ai_training_ettr` | 10,000 GPU，集群 `MTBF = 4.0 h`，连续运行 720 h（30 天） | 同步 Checkpoint + 冷备最优 ETTR 仅 70.85%（$`\tau = 45\text{ m}`$），过密 10 m 跌至 54.53%，过疏 240 m 跌至 48.35% | 异步 Checkpoint + 2% 热备池最优 ETTR 跃升至 89.22%（$`\tau = 20\text{ m}`$），净增 +18.37 pp | Young/Daly 最优检查点周期近似 $`\tau^* \approx \sqrt{2 \cdot \delta \cdot M}`$；异步持久化压缩有效落盘开销 $`\delta`$ 并左移最优点 |
-| [VER-15](./15-ai-cluster-ettr-inference-des.md) | `ai_inference_pd` | 8 GPU，到达 12.0 rps，长 Prompt 占比突增至 45% | 8 卡 PD 共置时 Decode TPOT P99 飙至 508.38 ms/token（P50 39.2 ms，TTFT P95 482.99 ms） | PD 分离部署将 Decode TPOT P99 稳定在 25.21 ms/token（远低于 50 ms SLO），TTFT P95 同步降至 424.36 ms | 长 Prefill 算力密集型块会抢占共享 GPU 阻塞内存带宽受限的 Decode 步进；分离部署解除跨阶段队头干扰[[12]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin) |
+| [VER-15](./15-ai-cluster-ettr-inference-des.md) | `ai_inference_pd` | 8 GPU，到达 12.0 rps，长 Prompt 占比突增至 45% | 8 卡 PD 共置时 Decode TPOT P99 飙至 508.38 ms/token（P50 39.2 ms，TTFT P95 482.99 ms） | PD 分离部署将 Decode TPOT P99 稳定在 25.21 ms/token（远低于 50 ms SLO），TTFT P95 同步降至 424.36 ms | 长 Prefill 算力密集型块会抢占共享 GPU 阻塞内存带宽受限的 Decode 步进；分离部署解除跨阶段队头干扰[[17]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin) |
 | [VER-16](./16-from-spec-to-dst-ci.md) | `mini_chaos_dst` | 200 确定性种子（`seeds = 42..241`），虚拟时钟注入 GC 停顿与乱序延迟 | Buggy 无栅栏存储捕获 135/200 违背种子（命中率 67.5%），首例 `seed = 42` 在 t = 3.38 s 覆写且哈希 `30f258769bc08de4` 完全复现 | Fixed 单调 Fencing Token 存储 200/200 零违背（0 违背种子），单种子重放字节级 100% 一致 | 给定单种子检出率 $`p`$，探索 $`N`$ 个独立种子至少捕获 1 例缺陷的概率为 $`1 - (1 - p)^N`$，所需 99% 置信预算 $`N_{99} = \lceil \ln 0.01 / \ln(1 - p) \rceil`$ |
 | [VER-18](./18-byzantine-agent-arbitration-tla.md) | `agent_arbiter` | 3-Agent 仲裁，$`q \in [0\%, 40\%]`$ × $`\beta \in \{0.05, 0.35\}`$，每档 500 起（6.0 s 硬超时） | 同质多数投票在高共模 $`\beta = 0.35`$ 下误杀率由 27.8% 飙升至 57.4%（$`\beta = 0.05`$ 由 6.0% 升至 45.6%），P99 达 8.99 s | 签名判别探针 + Simplex 安全遏制全程 0.0% 误杀，拦截 5,411 次无签名伪造，P99 决策延迟封顶 6.50 s | 共模混合误杀概率 $`P_{\text{unsafe}} = (1-\beta)(3r_0^2 - 2r_0^3) + \beta(3r_{\text{cm}}^2 - 2r_{\text{cm}}^3)`$；签名探针 + 6.0 s 超时回退封死误杀与尾延迟 |
 
@@ -147,7 +147,7 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 把十个看似分散的仿真结果放在同一张桌面上对比，可以看到四条反复出现的系统动力学底层规律：
 
 1. **均值遮蔽重尾，稳态遮蔽排空**：在 `des_queue` 中，M/M/8 与双峰 M/G/8 拥有完全相同的 20 ms 均值服务时间与 80% 稳态利用率，但仅 5% 的慢请求就把基线 P99 从 95.72 ms 拉爆到 225.13 ms，突发结束后的恢复排空时长从 9.0 s 拖长到 28.0 s。凡是只用均值容量公式估算突发安全余量的架构，几乎必然在尾延迟与恢复时间上低估三倍以上。
-2. **无界正反馈会制造不可逆的滞回悬崖**：无论在 `retry_storm` 还是 `conn_pool` 中，真正造成持久瘫痪的根源在于短暂抖动结束后系统仍然无法自行退出的维持效应（Sustaining Effect）[[6]](https://www.sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)。一旦重试放大或僵尸队列把有效负载推过服务容量线，哪怕物理故障在 t = 30 s 彻底消失，Goodput 仍会锁死在 0.0%，只能靠硬顶重试预算、全链路 Deadline 传播或主动弃载（Load Shedding）强行破环。
+2. **无界正反馈会制造不可逆的滞回悬崖**：无论在 `retry_storm` 还是 `conn_pool` 中，真正造成持久瘫痪的根源在于短暂抖动结束后系统仍然无法自行退出的维持效应（Sustaining Effect）[[11]](https://www.sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)。一旦重试放大或僵尸队列把有效负载推过服务容量线，哪怕物理故障在 t = 30 s 彻底消失，Goodput 仍会锁死在 0.0%，只能靠硬顶重试预算、全链路 Deadline 传播或主动弃载（Load Shedding）强行破环。
 3. **滞后控制环的敌人是过度敏捷**：在 `hpa_oscillation` 与 `adaptive_limit` 中，面对 75 秒纯时延（30 s 指标滞后 + 45 s 冷启动）的弹性扩容或容量腰斩的下游服务，朴素的高增益阈值反应只会制造相位反转的锯齿振荡（峰值 30 pods、折返 4 次）与半开探针惊群（Goodput 48.7 rps）。引入在途容量计数、稳定窗与基于 RTT 排队深度的平滑 Vegas/AIMD 调节后，控制抖动与吞吐损失同时收口。
 4. **组合隔离与物理池分离胜过全局硬抗**：`cell_failover` 用 $`\binom{16}{2} = 120`$ 的洗牌分片组合把单租户异常流量的爆炸半径从 23.81% 压缩到 0.0%；`ai_inference_pd` 把算力受限的 Prefill 与显存带宽受限的 Decode 拆进独立 GPU 池，将长 Prompt 突增下的 TPOT P99 从 508.38 ms/token 压到 25.21 ms/token；`ai_training_ettr` 用异步持久化叠加 2% 热备池把万卡训练有效产出率净拉升 +18.37 pp。面对异构负载或异常配置突发，先做隔离域切分，永远比指望单一共享池无限调优更划算。
 
@@ -166,27 +166,27 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 | 验证方法 | 典型代表工具 | 最擅长的缺陷类别 | 典型工程投入 | 运行耗时与复现性 | 不可替代的盲区（千万别指望它抓什么） |
 |---|---|---|---|---|---|
 | 单元测试 + 集成测试 | pytest / go test / JUnit | 单机业务逻辑、回归缺陷、API 约定与确定性边界条件 | 小时级（随代码编写） | 毫秒至秒级；本地 100% 复现 | 覆盖范围受限于作者想象力；漏掉并发交错与非线性排队相变 |
-| 属性测试（PBT） | QuickCheck[[16]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf) / Hypothesis[[17]](https://joss.theoj.org/papers/10.21105/joss.01891) / proptest | 编解码往返一致、单机状态机序列、复杂数据结构不变量与最小反例收缩 | 0.5–2 天/核心模块 | 秒级；凭种子自动收缩复现 | 无法掌控真实 OS 线程调度、物理时钟漂移与跨节点网络分区 |
-| 显式状态模型检验 | TLA+ / TLC[[1]](https://lamport.azurewebsites.net/tla/book.html)[[2]](https://lamport.azurewebsites.net/tla/tools.html)（本卷 `labs/tla/`） | 选主脑裂、租约僵尸写、双写回填竞态、Saga 崩溃重入、推送自锁与校验机制旁路 | 1–3 天/套百行规约 | 秒至分钟级；确定性最短反例 | 存在规约与代码漂移（Spec-to-Code Drift）[[3]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)；不刻画排队延迟与连续控制律 |
+| 属性测试（PBT） | QuickCheck[[3]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf) / Hypothesis[[4]](https://joss.theoj.org/papers/10.21105/joss.01891) / proptest | 编解码往返一致、单机状态机序列、复杂数据结构不变量与最小反例收缩 | 0.5–2 天/核心模块 | 秒级；凭种子自动收缩复现 | 无法掌控真实 OS 线程调度、物理时钟漂移与跨节点网络分区 |
+| 显式状态模型检验 | TLA+ / TLC[[1]](https://lamport.azurewebsites.net/tla/book.html)[[2]](https://lamport.azurewebsites.net/tla/tools.html)（本卷 `labs/tla/`） | 选主脑裂、租约僵尸写、双写回填竞态、Saga 崩溃重入、推送自锁与校验机制旁路 | 1–3 天/套百行规约 | 秒至分钟级；确定性最短反例 | 存在规约与代码漂移（Spec-to-Code Drift）[[5]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)；不刻画排队延迟与连续控制律 |
 | 纯标准库 DES 仿真 | `DESEngine`（本卷 `tools/sim.py`） | 重尾排空、重试亚稳态、连接池僵尸、缓存惊群、HPA 振荡、洗牌分片与 AI 训推抢占 | 1–2 天/套动力学模型 | 毫秒至秒级；单种子比特级复现 | 模型抽象高度依赖到达/服务分布假设；不直接执行生产业务二进制代码 |
-| 确定性故障仿真（DST） | FoundationDB[[13]](https://www.foundationdb.org/files/fdb-paper.pdf) / TigerBeetle VOPR[[14]](https://docs.tigerbeetle.com/concepts/safety/) / `mini_chaos_dst` | 真实生产代码中的并发竞态、序列化笔误、崩溃恢复与多故障复合交错 | 数周至数月（需抽离时钟与 I/O） | 秒级跑数百种子；单种子字节级重放 | 若未对关键续期/心跳环路注入解耦故障会制造 0% 检出盲区；不覆盖内核协议栈与硬件真实缺陷 |
+| 确定性故障仿真（DST） | FoundationDB[[7]](https://www.foundationdb.org/files/fdb-paper.pdf) / TigerBeetle VOPR[[8]](https://docs.tigerbeetle.com/concepts/safety/) / `mini_chaos_dst` | 真实生产代码中的并发竞态、序列化笔误、崩溃恢复与多故障复合交错 | 数周至数月（需抽离时钟与 I/O） | 秒级跑数百种子；单种子字节级重放 | 若未对关键续期/心跳环路注入解耦故障会制造 0% 检出盲区；不覆盖内核协议栈与硬件真实缺陷 |
 | 黑盒混沌与线性一致审计 | Jepsen[[18]](https://jepsen.io/consistency)[[19]](https://jepsen.io/analyses) / Game Day 生产演练 | 真实内核、文件系统 `fsync` 语义、硬件掉盘、配置漂移与值班协同自锁 | 1–2 周建环境 + 持续演练 | 分钟至小时级；真实非确定性 | 捕获偶发竞态后极难一键单步重放；不适合作为高频 PR 拦截校验机制 |
 
 ### 3.2 四条精准选型判定准则
 
 在实际项目评审中，只需依次回答四个是非题即可锁定投入性价比最高的验证组合：
 
-- **准则 1（看是否存在「多个独立实体共享可变状态 + 局部故障」）**：只要设计涉及租约、选主、跨区切换、双写迁移、分布式事务补偿、全局配置下发、证书轮换或租户迁流，在写第一行代码前必须投入 1–3 天写一份百行双配置 TLA+ 规约。正如 AWS 在 S3、DynamoDB 与 EBS 上验证的经验所示，形式化规约的最大红利在于用极小的建模成本在设计期消灭需要数月才能在生产偶发暴露的深度并发缺陷[[3]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
+- **准则 1（看是否存在「多个独立实体共享可变状态 + 局部故障」）**：只要设计涉及租约、选主、跨区切换、双写迁移、分布式事务补偿、全局配置下发、证书轮换或租户迁流，在写第一行代码前必须投入 1–3 天写一份百行双配置 TLA+ 规约。正如 AWS 在 S3、DynamoDB 与 EBS 上验证的经验所示，形式化规约的最大红利在于用极小的建模成本在设计期消灭需要数月才能在生产偶发暴露的深度并发缺陷[[5]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
 - **准则 2（看是否存在「反馈回路 + 时延 + 容量硬上限」）**：只要系统带有重试、连接池、缓存 TTL、自动扩缩（HPA/VPA）、熔断器、限流器、多租户共享池或 AI 训推调度，任何纯静态公式（例如「平均利用率 70% 就安全」）都不足以背书上线。必须用 1–2 天写一个纯标准库 DES 脚本，专门注入 1.5 倍突发、下游慢响应或长尾请求比例跃升，绘制出滞回恢复曲线与相变拐点后再定超参。
-- **准则 3（看代码是否属于「高频演进的基础设施核心组件」）**：如果是中低频变更的业务编排或内部控制面，做到「设计期 TLA+ 双配置 + 参数期 DES 仿真 + 变更期 CI 回归 + 季度 Game Day 演练」即可达到极高可靠性；但如果是自研分布式数据库、共识引擎、对象存储元数据服务或大规模任务调度器，必须在项目立项初期就强制要求所有时钟读取、随机数生成、网络收发与磁盘持久化经由可替换的确定性接口注入，为 DST 扫多核种子扫描留好地基[[13]](https://www.foundationdb.org/files/fdb-paper.pdf)[[14]](https://docs.tigerbeetle.com/concepts/safety/)。
+- **准则 3（看代码是否属于「高频演进的基础设施核心组件」）**：如果是中低频变更的业务编排或内部控制面，做到「设计期 TLA+ 双配置 + 参数期 DES 仿真 + 变更期 CI 回归 + 季度 Game Day 演练」即可达到极高可靠性；但如果是自研分布式数据库、共识引擎、对象存储元数据服务或大规模任务调度器，必须在项目立项初期就强制要求所有时钟读取、随机数生成、网络收发与磁盘持久化经由可替换的确定性接口注入，为 DST 扫多核种子扫描留好地基[[7]](https://www.foundationdb.org/files/fdb-paper.pdf)[[8]](https://docs.tigerbeetle.com/concepts/safety/)。
 - **准则 4（看故障模型是否覆盖关键解耦环路）**：[VER-16](./16-from-spec-to-dst-ci.md) 的敏感度实验给出了一条刺耳的教训——当租约续期循环未被冻结时，即使把写报文网络延迟放大到 2.0 秒，200 个 DST 种子的检出率依然是 0/200（0.0%）；而只要以 3.5% 概率注入越过租约长度的 GC 停顿，单种子命中率立刻跃升至 67.5%，仅需 5 个种子即可达到 99% 置信检出。所有仿真器与混沌实验在投入使用前，都必须先用刻意植入的已知 Bug（Buggy 变体或突变测试）反证其检出率显著大于零，绝不信任「从未抓出过红灯」的绿灯测试。
 
 ### 3.3 堵死规约漂移的四道 CI 防线落地路线
 
-即使前期投入了 TLA+ 与 DES，只要上线后的迭代链路允许绕过验证，六个月内规约必然与代码脱节。结合 `labs/tla/CIWorkflow.tla` 的形式化证明与 MongoDB eXtreme Modelling 的工程教训（MBTC 在大型服务端抽象对齐成本过高，而模型驱动测试生成 MBTCG 更易在实现层持续运转）[[15]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)，推荐按四步渐进搭建防漂移流水线：
+即使前期投入了 TLA+ 与 DES，只要上线后的迭代链路允许绕过验证，六个月内规约必然与代码脱节。结合 `labs/tla/CIWorkflow.tla` 的形式化证明与 MongoDB eXtreme Modelling 的工程教训（MBTC 在大型服务端抽象对齐成本过高，而模型驱动测试生成 MBTCG 更易在实现层持续运转）[[9]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)，推荐按四步渐进搭建防漂移流水线：
 
 1. **第一周（双配置入库与 PR 校验）**：把核心协议的 `.tla` 与 Buggy/Fixed 双 `.cfg` 直接提交进同一个代码仓库，而非散落在文档系统里；在 CI 中接入 `run_tlc.py --verify` 与 `sim.py --verify-all`，确保任何触及状态机或流控参数目录的 PR 都自动执行秒级回归。
-2. **第一月（模型驱动测试生成与边界轨迹校验）**：依据 Davis 等人的实践经验[[15]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)，优先从 TLA+ 状态机导出高危操作序列驱动核心模块的集成测试（MBTCG），并在粒度清晰的状态转移点（如租约获取、令牌递增、路由 Epoch 切换、回填 CAS 判定）辅以结构化事件校验，把隐式的 `codeAligned` 变成机器可判定的客观信号。
+2. **第一月（模型驱动测试生成与边界轨迹校验）**：依据 Davis 等人的实践经验[[9]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)，优先从 TLA+ 状态机导出高危操作序列驱动核心模块的集成测试（MBTCG），并在粒度清晰的状态转移点（如租约获取、令牌递增、路由 Epoch 切换、回填 CAS 判定）辅以结构化事件校验，把隐式的 `codeAligned` 变成机器可判定的客观信号。
 3. **第一季度（分层种子预算与回归种子库）**：在 PR 阶段跑轻量高烈度 Buggify 种子集（例如 10–30 个种子，30 秒内完成），在每晚空闲算力跑千种子低频故障扫参；一旦任一种子抓出新反例，立刻将该 64 位种子号连同复现断言固化进永久回归列表，防止旧虫复发。
 4. **长期治理（堵死热修旁路与保留安全回滚）**：分支保护规则禁止任何无校验直推主干的 `HotfixBypassMerge` 路径；真正需要秒级止损时，只允许通过 `RollbackProd(v)` 回退到已登记在 `verifiedReleases` 集合内的历史已验证版本（或经由独立带外逃生通道执行静态切换），把「紧急止损」与「引入未验证新逻辑」在状态机层面彻底解耦。
 
@@ -249,43 +249,43 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 
 ## 参考文献
 
-[1] Leslie Lamport, *Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers*, Addison-Wesley, 2002. (https://lamport.azurewebsites.net/tla/book.html)
+[1] Leslie Lamport, *Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers*, Addison-Wesley, 2002. [https://lamport.azurewebsites.net/tla/book.html](https://lamport.azurewebsites.net/tla/book.html)
 
-[2] Leslie Lamport, *The TLA+ Tools (TLC Model Checker and Toolbox)*, Microsoft Research. (https://lamport.azurewebsites.net/tla/tools.html)
+[2] Leslie Lamport, *The TLA+ Tools (TLC Model Checker and Toolbox)*, Microsoft Research. [https://lamport.azurewebsites.net/tla/tools.html](https://lamport.azurewebsites.net/tla/tools.html)
 
-[3] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker, Michael Deardeuff, *How Amazon Web Services Uses Formal Methods*, Communications of the ACM, Vol. 58, No. 4, 2015. (https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
+[3] Koen Claessen, John Hughes, *QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs*, ICFP 2000. [https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)
 
-[4] Ron Pressler, *A Practical Introduction to TLA+ (Part 1)*, 2018. (https://pron.github.io/posts/tlaplus_part1)
+[4] David R. MacIver, Zac Hatfield-Dodds, and Many Other Contributors, *Hypothesis: A new approach to property-based testing*, Journal of Open Source Software, 2019. [https://joss.theoj.org/papers/10.21105/joss.01891](https://joss.theoj.org/papers/10.21105/joss.01891)
 
-[5] Martin Kleppmann, *How to do distributed locking*, 2016. (https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
+[5] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker, Michael Deardeuff, *How Amazon Web Services Uses Formal Methods*, Communications of the ACM, Vol. 58, No. 4, 2015. [https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
 
-[6] Nathan Bronson, Abutalib Aghayev, Aleksey Charapko, Timothy Zhu, *Metastable Failures in Distributed Systems*, Proceedings of the Workshop on Hot Topics in Operating Systems (HotOS 2021). (https://www.sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)
+[6] Ron Pressler, *A Practical Introduction to TLA+ (Part 1)*, 2018. [https://pron.github.io/posts/tlaplus_part1](https://pron.github.io/posts/tlaplus_part1)
 
-[7] Marc Brooker, *Timeouts, retries, and backoff with jitter*, Amazon Builders' Library. (https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
+[7] Jingyu Zhou et al., *FoundationDB: A Distributed Unbundled Transactional Key Value Store*, Proceedings of ACM SIGMOD 2021. [https://www.foundationdb.org/files/fdb-paper.pdf](https://www.foundationdb.org/files/fdb-paper.pdf)
 
-[8] Colm MacCárthaigh, *Workload isolation using shuffle-sharding*, Amazon Builders' Library. (https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)
+[8] TigerBeetle Documentation, *Safety and Deterministic Simulation Testing (VOPR)*. [https://docs.tigerbeetle.com/concepts/safety/](https://docs.tigerbeetle.com/concepts/safety/)
 
-[9] Alejandro Forero Cuervo, *Handling Overload*, in *Site Reliability Engineering: How Google Runs Production Systems*, O'Reilly Media, 2016. (https://sre.google/sre-book/handling-overload/)
+[9] A. Jesse Jiryu Davis, Max Hirschhorn, Judah Schvimer, *eXtreme Modelling in Practice*, Proceedings of the VLDB Endowment, Vol. 13, No. 9, 2020. [https://www.vldb.org/pvldb/vol13/p1346-davis.pdf](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)
 
-[10] Mike Ulrich, *Addressing Cascading Failures*, in *Site Reliability Engineering: How Google Runs Production Systems*, O'Reilly Media, 2016. (https://sre.google/sre-book/addressing-cascading-failures/)
+[10] Martin Kleppmann, *How to do distributed locking*, 2016. [https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
 
-[11] Andrea Vattani, Flavio Chierichetti, Keegan Lowenstein, *Optimal Probabilistic Cache Stampede Prevention*, Proceedings of the VLDB Endowment, Vol. 8, No. 8, 2015. (https://vldb.org/pvldb/vol8/p886-vattani.pdf)
+[11] Nathan Bronson, Abutalib Aghayev, Aleksey Charapko, Timothy Zhu, *Metastable Failures in Distributed Systems*, Proceedings of the Workshop on Hot Topics in Operating Systems (HotOS 2021). [https://www.sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf](https://www.sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)
 
-[12] Yinmin Zhong, Shengyu Liu, Junda Chen, Jianbo Hu, Yibo Zhu, Xuanzhe Liu, Xin Jin, Hao Zhang, *DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving*, OSDI 2024. (https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)
+[12] Marc Brooker, *Timeouts, retries, and backoff with jitter*, Amazon Builders' Library. [https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
 
-[13] Jingyu Zhou et al., *FoundationDB: A Distributed Unbundled Transactional Key Value Store*, Proceedings of ACM SIGMOD 2021. (https://www.foundationdb.org/files/fdb-paper.pdf)
+[13] Alejandro Forero Cuervo, *Handling Overload*, in *Site Reliability Engineering: How Google Runs Production Systems*, O'Reilly Media, 2016. [https://sre.google/sre-book/handling-overload/](https://sre.google/sre-book/handling-overload/)
 
-[14] TigerBeetle Documentation, *Safety and Deterministic Simulation Testing (VOPR)*. (https://docs.tigerbeetle.com/concepts/safety/)
+[14] Andrea Vattani, Flavio Chierichetti, Keegan Lowenstein, *Optimal Probabilistic Cache Stampede Prevention*, Proceedings of the VLDB Endowment, Vol. 8, No. 8, 2015. [https://vldb.org/pvldb/vol8/p886-vattani.pdf](https://vldb.org/pvldb/vol8/p886-vattani.pdf)
 
-[15] A. Jesse Jiryu Davis, Max Hirschhorn, Judah Schvimer, *eXtreme Modelling in Practice*, Proceedings of the VLDB Endowment, Vol. 13, No. 9, 2020. (https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)
+[15] Mike Ulrich, *Addressing Cascading Failures*, in *Site Reliability Engineering: How Google Runs Production Systems*, O'Reilly Media, 2016. [https://sre.google/sre-book/addressing-cascading-failures/](https://sre.google/sre-book/addressing-cascading-failures/)
 
-[16] Koen Claessen, John Hughes, *QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs*, ICFP 2000. (https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)
+[16] Colm MacCárthaigh, *Workload isolation using shuffle-sharding*, Amazon Builders' Library. [https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)
 
-[17] David R. MacIver, Zac Hatfield-Dodds, and Many Other Contributors, *Hypothesis: A new approach to property-based testing*, Journal of Open Source Software, 2019. (https://joss.theoj.org/papers/10.21105/joss.01891)
+[17] Yinmin Zhong, Shengyu Liu, Junda Chen, Jianbo Hu, Yibo Zhu, Xuanzhe Liu, Xin Jin, Hao Zhang, *DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving*, OSDI 2024. [https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)
 
-[18] Kyle Kingsbury, *Strong Consistency Models*, Jepsen. (https://jepsen.io/consistency)
+[18] Kyle Kingsbury, *Strong Consistency Models*, Jepsen. [https://jepsen.io/consistency](https://jepsen.io/consistency)
 
-[19] Kyle Kingsbury, *Jepsen Distributed Systems Safety Analyses*, Jepsen. (https://jepsen.io/analyses)
+[19] Kyle Kingsbury, *Jepsen Distributed Systems Safety Analyses*, Jepsen. [https://jepsen.io/analyses](https://jepsen.io/analyses)
 
 ---
 

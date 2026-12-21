@@ -7,14 +7,14 @@
 - **单根原地覆盖信任包在异步集群中天然不安全，TLC 仅需 5 步即可构造全集群自锁反例**：运行 `labs/tla/CertRotationLock.tla` 与 `CertRotationLockBuggy.cfg`（`EnableDualRootEscape = FALSE`，`MaxCA = 3`），TLC 仅生成 6 个状态、遍历 5 个唯一状态即在深度 5 捕获 `NoClusterLockout` 违背（退出码 12）。一旦 `ActivateTrustBundle` 将活跃信任包从 `{1}` 直接覆写为 `{2}`，仍持 `CA=1` 证书的 `cert_mgr`、`ingress`、`api_client`、`worker` 与准入 Webhook 在同一状态步内全部丧失校验交集，同时击穿工作负载认证（`ClientsCanAuth`）与控制面自愈通路（`CanSelfHeal`）。
 - **防自锁必须同时具备「双根信任重叠窗」与「关键命名空间逃生豁免」两道独立保护机制**：仅启用双根并集 `trustBundle \cup {nextCA}` 只能保住证书验签交集；一旦 Webhook Pod 在重载新证书期间发生瞬时重启（`WebhookReloadStart` 使 `webhookUp = FALSE`），若缺少系统命名空间绕过机制（`systemExempt = TRUE`），`CanSelfHeal` 仍会在第 6 步被当场击穿。
 - **双重保护齐备后，两轮跨世代 CA 轮换的全部并发交错均被穷举证明安全**：切换至 `CertRotationLockFixed.cfg`（`EnableDualRootEscape = TRUE`，`MaxCA = 3`），TLC 穷举全部 479 个生成状态与 146 个唯一状态（最大深度 24，耗时 0.389 秒），完整覆盖 `CA 1 → 2 → 3` 两轮世代迁移、4 个工作负载与 Webhook 证书的任意轮转顺序以及轮转期间的 Webhook 重载抖动，`TypeOK` 与 `NoClusterLockout` 全程 0 违背（退出码 0）。
-- **消除 Webhook 自锁的第一优先级是架构破环，其次才是证书与豁免治理**：纯声明式校验规则应优先下沉至运行在 `kube-apiserver` 进程内的原生 CEL `ValidatingAdmissionPolicy`[[3]](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)，彻底消灭外部 HTTPS 证书链；必须保留外部 Webhook 时，须同步固化多根 Trust Bundle 并集分发[[6]](https://cert-manager.io/docs/trust/trust-manager/)、全量签发者核验门槛（`ReadyToPrune`）与控制面命名空间显式豁免[[2]](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)[[16]](https://open-policy-agent.github.io/gatekeeper/website/docs/exempt-namespaces/)。
-- **模型证明之外，生产落地还须封闭长连接假绿、投射卷延迟与时钟偏置三道缝隙**：TLS 1.3 长连接复用会让信任失步在旧连接断开前潜伏数小时[[11]](https://datatracker.ietf.org/doc/html/rfc8446)，kubelet 投射卷同步与进程内存缓存会拉长收敛窗，短周期证书对节点时钟偏置极为敏感[[10]](https://datatracker.ietf.org/doc/html/rfc5280)；因此 `PruneOldRoot` 必须受控于全量端点签发者指纹归零遥测，并配套零同船依赖的带外 Break-Glass 通道。
+- **消除 Webhook 自锁的第一优先级是架构破环，其次才是证书与豁免治理**：纯声明式校验规则应优先下沉至运行在 `kube-apiserver` 进程内的原生 CEL `ValidatingAdmissionPolicy`[[1]](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)，彻底消灭外部 HTTPS 证书链；必须保留外部 Webhook 时，须同步固化多根 Trust Bundle 并集分发[[2]](https://cert-manager.io/docs/trust/trust-manager/)、全量签发者核验门槛（`ReadyToPrune`）与控制面命名空间显式豁免[[3]](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)[[4]](https://open-policy-agent.github.io/gatekeeper/website/docs/exempt-namespaces/)。
+- **模型证明之外，生产落地还须封闭长连接假绿、投射卷延迟与时钟偏置三道缝隙**：TLS 1.3 长连接复用会让信任失步在旧连接断开前潜伏数小时[[5]](https://datatracker.ietf.org/doc/html/rfc8446)，kubelet 投射卷同步与进程内存缓存会拉长收敛窗，短周期证书对节点时钟偏置极为敏感[[6]](https://datatracker.ietf.org/doc/html/rfc5280)；因此 `PruneOldRoot` 必须受控于全量端点签发者指纹归零遥测，并配套零同船依赖的带外 Break-Glass 通道。
 
 ### 本章验证档案卡
 
 | 维度 | 本章实跑证据与工程口径 |
 |---|---|
-| 验证方法 | 显式状态模型检验（TLA+ / TLC 广度优先全状态空间搜索）[[17]](https://lamport.azurewebsites.net/tla/book.html)[[18]](https://lamport.azurewebsites.net/tla/tools.html) |
+| 验证方法 | 显式状态模型检验（TLA+ / TLC 广度优先全状态空间搜索）[[7]](https://lamport.azurewebsites.net/tla/book.html)[[8]](https://lamport.azurewebsites.net/tla/tools.html) |
 | 可执行规约与配置 | `labs/tla/CertRotationLock.tla`、`labs/tla/CertRotationLockBuggy.cfg`、`labs/tla/CertRotationLockFixed.cfg` |
 | 复现命令（Buggy） | `python3 labs/tla/run_tlc.py --spec CertRotationLock.tla --config CertRotationLockBuggy.cfg` |
 | 复现命令（Fixed） | `python3 labs/tla/run_tlc.py --spec CertRotationLock.tla --config CertRotationLockFixed.cfg` |
@@ -29,19 +29,19 @@
 
 过去十年，基础设施安全工程最清晰的一条主线，是把 X.509 证书与私钥的有效期一再压缩。早期静态基础设施普遍签发 3–10 年期的根 CA 与服务端证书，运维团队依赖人工停窗替换，结果把私钥泄露半径按年放大，更因为长期不做日常演练而在临近 `notAfter` 时触发集体雪崩。
 
-今天，行业标准与零信任体系已彻底终结长周期静态证书时代。在公网侧，IETF 通过 ACME 协议（RFC 8555）将证书申请、校验与续期标准化为机器完整链路[[12]](https://datatracker.ietf.org/doc/html/rfc8555)；2025 年 4 月，CA/Browser Forum 正式通过 Ballot SC-081v3，确立公共 TLS 证书最大有效期分阶段缩减至 2029 年的 47 天（域名验证复用周期压缩至 10 天）[[13]](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)。在数据中心与云原生集群内部，SPIFFE 与 SPIRE 默认签发小时级短周期 X.509-SVID 并高频轮换根/中间 CA[[8]](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)[[9]](https://spiffe.io/docs/latest/spire-about/spire-concepts/)，HashiCorp Vault PKI 引擎也以秒级动态签发短生命周期叶证书来替代沉重的 CRL/OCSP 吊销链路[[15]](https://developer.hashicorp.com/vault/docs/secrets/pki)。
+今天，行业标准与零信任体系已彻底终结长周期静态证书时代。在公网侧，IETF 通过 ACME 协议（RFC 8555）将证书申请、校验与续期标准化为机器完整链路[[9]](https://datatracker.ietf.org/doc/html/rfc8555)；2025 年 4 月，CA/Browser Forum 正式通过 Ballot SC-081v3，确立公共 TLS 证书最大有效期分阶段缩减至 2029 年的 47 天（域名验证复用周期压缩至 10 天）[[10]](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)。在数据中心与云原生集群内部，SPIFFE 与 SPIRE 默认签发小时级短周期 X.509-SVID 并高频轮换根/中间 CA[[11]](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)[[12]](https://spiffe.io/docs/latest/spire-about/spire-concepts/)，HashiCorp Vault PKI 引擎也以秒级动态签发短生命周期叶证书来替代沉重的 CRL/OCSP 吊销链路[[13]](https://developer.hashicorp.com/vault/docs/secrets/pki)。
 
 然而，高频自动化治好「遗忘过期」之后，在共享 PKI 与动态准入控制交织的集群里催生出烈度更高的并发故障：证书轮换期间的信任撕裂与准入 Webhook 环路自锁。自动化续期水线与历史过期事故复盘可对照 [SEC-04｜全自动证书生命周期](https://zyaochen.github.io/sre-security/04-cert-rotation-outages/)；本章重点把这一自锁机理抽炼为可执行状态机，用模型检验锁定永不自锁的充要条件。
 
 ### 1.1 X.509 信任锚交集与分布式轮换的异步时间窗
 
-回到 RFC 5280 的 X.509 路径验证模型[[10]](https://datatracker.ietf.org/doc/html/rfc5280) 与 RFC 8446 的 TLS 1.3 握手语义[[11]](https://datatracker.ietf.org/doc/html/rfc8446)：证明方出示由根 CA 世代 $`g_w = \text{root}(C_w)`$ 签发的证书链 $`C_w`$，验证方持有活跃信任锚集合 $`T \subseteq \mathbb{N}^+`$。忽略时钟偏置与吊销检查，握手通过验签的充要条件是 $`g_w \in T`$；双向 mTLS 则要求对称交集成立：
+回到 RFC 5280 的 X.509 路径验证模型[[6]](https://datatracker.ietf.org/doc/html/rfc5280) 与 RFC 8446 的 TLS 1.3 握手语义[[5]](https://datatracker.ietf.org/doc/html/rfc8446)：证明方出示由根 CA 世代 $`g_w = \text{root}(C_w)`$ 签发的证书链 $`C_w`$，验证方持有活跃信任锚集合 $`T \subseteq \mathbb{N}^+`$。忽略时钟偏置与吊销检查，握手通过验签的充要条件是 $`g_w \in T`$；双向 mTLS 则要求对称交集成立：
 
 $$
 g_A \in T_B \quad \land \quad g_B \in T_A
 $$
 
-在拥有数百节点、数千工作负载 Pod 与多副本 API Server 的 Kubernetes 集群里，验证方信任包（`--client-ca-file`、聚合层 ConfigMap、Webhook `caBundle`、工作负载根 CA 卷）与证明方叶证书（准入 Webhook、`cert-manager`、Ingress、API 客户端与业务 Pod）物理上分布在完全异步的同步周期中[[4]](https://kubernetes.io/docs/setup/best-practices/certificates/)。设 Trust Bundle 写入 ConfigMap 经 kubelet 投射卷传播至全部验证方的最坏收敛时间为 $`\Delta_{\text{trust}}`$（常见 90–180 秒），全量工作负载与 Webhook 完成 CSR 签发及重载新叶证书的最坏收敛时间为 $`\Delta_{\text{leaf}}`$（常见 5–30 分钟）。物理世界不存在让 $`\Delta_{\text{trust}} = 0`$ 且 $`\Delta_{\text{leaf}} = 0`$ 的原子切换。
+在拥有数百节点、数千工作负载 Pod 与多副本 API Server 的 Kubernetes 集群里，验证方信任包（`--client-ca-file`、聚合层 ConfigMap、Webhook `caBundle`、工作负载根 CA 卷）与证明方叶证书（准入 Webhook、`cert-manager`、Ingress、API 客户端与业务 Pod）物理上分布在完全异步的同步周期中[[14]](https://kubernetes.io/docs/setup/best-practices/certificates/)。设 Trust Bundle 写入 ConfigMap 经 kubelet 投射卷传播至全部验证方的最坏收敛时间为 $`\Delta_{\text{trust}}`$（常见 90–180 秒），全量工作负载与 Webhook 完成 CSR 签发及重载新叶证书的最坏收敛时间为 $`\Delta_{\text{leaf}}`$（常见 5–30 分钟）。物理世界不存在让 $`\Delta_{\text{trust}} = 0`$ 且 $`\Delta_{\text{leaf}} = 0`$ 的原子切换。
 
 如果轮换脚本在 $`t_0`$ 时刻执行单根原地替换 $`T: \{k\} \to \{k+1\}`$，那么在长达 $`\Delta_{\text{leaf}}`$ 的收敛期内，所有未重签节点均落入 $`g_w = k \notin \{k+1\}`$ 的非法区间，新建握手失败率瞬间打满；反之，先签发 $`k+1`$ 叶证书再换信任包，则会立刻击穿先换证节点（$`k+1 \notin \{k\}`$）。因此，从世代 $`k`$ 平滑过渡到 $`k+1`$，拓扑上必须经过双根并集重叠窗 $`T_{\text{overlap}} = \{k, k+1\}`$，且窗口持续时间 $`W_{\text{overlap}}`$ 必须满足：
 
@@ -53,9 +53,9 @@ $$
 
 ### 1.2 准入 Webhook 环路：单点失步如何演变为控制面死锁
 
-若信任失步只发生在普通业务微服务之间，SRE 仍可登录控制面修复配置。但当集群启用动态准入控制[[2]](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/) 且外部 Webhook 与控制面共享同一套集群 CA 时，故障会瞬间质变为不可自愈的环形自锁：
+若信任失步只发生在普通业务微服务之间，SRE 仍可登录控制面修复配置。但当集群启用动态准入控制[[3]](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/) 且外部 Webhook 与控制面共享同一套集群 CA 时，故障会瞬间质变为不可自愈的环形自锁：
 
-1. **修复动作必须走 API 写通道**：`cert-manager` 写入新证书 Secret、`cainjector` 回写 Webhook `caBundle`[[5]](https://cert-manager.io/docs/concepts/ca-injector/)、Deployment 控制器重建故障 Webhook Pod，全都是发往 `kube-apiserver` 的写请求。
+1. **修复动作必须走 API 写通道**：`cert-manager` 写入新证书 Secret、`cainjector` 回写 Webhook `caBundle`[[15]](https://cert-manager.io/docs/concepts/ca-injector/)、Deployment 控制器重建故障 Webhook Pod，全都是发往 `kube-apiserver` 的写请求。
 2. **API 写通道被 Webhook 同步拦截**：在安全合规集群中，核心 `ValidatingWebhookConfiguration` 与 `MutatingWebhookConfiguration` 常设 `failurePolicy: Fail`；若 `namespaceSelector` 未排除 `kube-system` 与 `cert-manager`，上述自愈写请求都会被同步转发给 Webhook 审批。
 3. **Webhook 审批反过来依赖集群信任包与自身存活**：一旦 API Server 将信任包单根切为 `{2}` 而 Webhook 仍持 `webhookCA = 1`，或 Webhook 正在重载新证书重启（`webhookUp = FALSE`），`kube-apiserver` 调用 Webhook 即因 TLS 验签失败或连接拒绝而硬性拦断所有写请求。
 
@@ -72,13 +72,13 @@ $$
 - **只换叶证书、不换根 CA**：集成测试常把叶证书 `duration` 调成 10 分钟验收自动续签，但根 CA 固定在世代 1，从未触达 `StageTrustBundle` 与 `ActivateTrustBundle` 的换根路径。
 - **预发集群削弱了准入链路**：预发环境常跳过重型策略引擎或把 `failurePolicy` 降级为 `Ignore`，即便短暂发生 Webhook 验签失败也会静默放行，掩盖了生产 `Fail` 模式下的硬死锁。
 - **串行脚本掩盖了 Webhook 重载交错**：即便测试了双根合并，演练时 Webhook Pod 往往稳态在线，从未在 `RotateCerts` 半途注入 `webhookUp = FALSE` 的并发重启窗口，放过了「有双根却无豁免」的半成品架构。
-- **TLS 长连接复用制造假绿窗口**：HTTP/2 与 gRPC Informer Watch 连接仅在初建时验签[[11]](https://datatracker.ietf.org/doc/html/rfc8446)，单根错切后既有连接可存活数十分钟，冒烟测试返回假绿，待连接重建时已全线锁死。
+- **TLS 长连接复用制造假绿窗口**：HTTP/2 与 gRPC Informer Watch 连接仅在初建时验签[[5]](https://datatracker.ietf.org/doc/html/rfc8446)，单根错切后既有连接可存活数十分钟，冒烟测试返回假绿，待连接重建时已全线锁死。
 
 ---
 
 ## 第 2 章 · 数学建模与形式化规约
 
-在 TLA+ 中，分布式协议被抽象为初始状态谓词 `Init`、下一步转移关系 `Next` 与安全不变量 `INVARIANT`[[17]](https://lamport.azurewebsites.net/tla/book.html)。本节拆解仓库中的可执行规约 `labs/tla/CertRotationLock.tla`（174 行）及其双配置检验文件 `CertRotationLockBuggy.cfg` 与 `CertRotationLockFixed.cfg`。规约剥离 PEM 编码与密码套件细节，保留决定认证与自愈生死的 10 个状态变量、10 个原子动作、2 个常量与 1 个开关 `EnableDualRootEscape`。
+在 TLA+ 中，分布式协议被抽象为初始状态谓词 `Init`、下一步转移关系 `Next` 与安全不变量 `INVARIANT`[[7]](https://lamport.azurewebsites.net/tla/book.html)。本节拆解仓库中的可执行规约 `labs/tla/CertRotationLock.tla`（174 行）及其双配置检验文件 `CertRotationLockBuggy.cfg` 与 `CertRotationLockFixed.cfg`。规约剥离 PEM 编码与密码套件细节，保留决定认证与自愈生死的 10 个状态变量、10 个原子动作、2 个常量与 1 个开关 `EnableDualRootEscape`。
 
 ### 2.1 常量、工作负载集合与 10 个状态变量
 
@@ -250,7 +250,7 @@ CHECK_DEADLOCK FALSE
 
 ## 第 3 章 · 机器实跑证据：5 步反例 Trace 解剖与 146 唯一状态穷举证明
 
-借助 TLC 广度优先搜索（BFS）[[18]](https://lamport.azurewebsites.net/tla/tools.html)，一旦存在违背不变量的执行路径，检验器必然返回全局最短反例；若全图遍历无违背，则给出有界空间内的确定性安全证明。
+借助 TLC 广度优先搜索（BFS）[[8]](https://lamport.azurewebsites.net/tla/tools.html)，一旦存在违背不变量的执行路径，检验器必然返回全局最短反例；若全图遍历无违背，则给出有界空间内的确定性安全证明。
 
 ### 3.1 一键复现命令与双配置实跑总表
 
@@ -327,10 +327,10 @@ TLC 返回 PASS 证明的是模型抽象世界内的安全性；真实生产事�
 ### 4.1 诚实拆解 `CertRotationLock.tla` 的六道抽象边界
 
 1. **瞬时生效假设 vs 投射卷同步延迟与进程僵尸缓存**：规约将配置激活与证书轮换建模为单步原子动作，但真实 Kubernetes Secret/ConfigMap 投射卷存在 60–120 秒的 kubelet 同步滞后；更隐蔽的是只在进程启动时读取一次 `ca.crt` 到内存、不监听文件变更的老旧服务——API 视角下 Secret 已迁至 `CA=2`，进程内存里仍握着 `CA=1`，提前执行 `PruneOldRoot` 会在下次建连时集中爆发验签失败。
-2. **每步即时验签 vs TLS 1.3 长连接复用的假绿盲区**：HTTP/2、gRPC 与数据库连接池只在初建握手时校验 X.509 证书链[[11]](https://datatracker.ietf.org/doc/html/rfc8446)。哪怕遗漏慢收敛客户端就提前删旧根，只要长连接未断，监控可在数小时内维持假绿，待早高峰扩容或 LB 排空连接时才集中引爆。
-3. **离散世代编号 vs 物理时钟偏置与 `notBefore` 拒签**：规约省去了 RFC 5280 的 `notBefore`/`notAfter` 墙钟校验[[10]](https://datatracker.ietf.org/doc/html/rfc5280)。在小时级 SVID 或 6 天短周期证书下，节点 NTP 偏慢几分钟就会把新签发的 `nextCA` 叶证书判为尚未生效。签发器必须对 `notBefore` 回拨宽限（如 `now - 5m`），配合全节点时钟偏移治理，参见 [SEC-04｜全自动证书生命周期](https://zyaochen.github.io/sre-security/04-cert-rotation-outages/)。
-4. **静态布尔 `systemExempt` vs 安全合规与逃生范围张力**：生产中豁免范围过窄（漏掉 `cert-manager`、CNI 网络插件或 DNS 命名空间）仍会掐断自愈链路；过宽（豁免业务命名空间或全局 `failurePolicy: Ignore`）则会洞穿安全准入防线[[2]](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)。豁免必须收口在 Tier-0 控制面命名空间并配以严格 RBAC。
-5. **单一根 CA 树 vs 多条独立 PKI 信任链隐式交叉**：真实集群并行存在 `etcd` CA、API Server 客户端 CA、`front-proxy-ca`、Webhook 内部 CA 与 Service Mesh CA[[4]](https://kubernetes.io/docs/setup/best-practices/certificates/)。若只对主 CA 做双根却忽略 `cainjector` 向 Webhook 单根覆盖写入[[5]](https://cert-manager.io/docs/concepts/ca-injector/)，或忽略内部中间 CA 的 CRL/OCSP 吊销硬失败雪崩，轮换仍会在跨树边界锁死，详见 [SEC-03｜内部 PKI 与吊销雪崩](https://zyaochen.github.io/sre-security/03-pki-ca-revocation/)。
+2. **每步即时验签 vs TLS 1.3 长连接复用的假绿盲区**：HTTP/2、gRPC 与数据库连接池只在初建握手时校验 X.509 证书链[[5]](https://datatracker.ietf.org/doc/html/rfc8446)。哪怕遗漏慢收敛客户端就提前删旧根，只要长连接未断，监控可在数小时内维持假绿，待早高峰扩容或 LB 排空连接时才集中引爆。
+3. **离散世代编号 vs 物理时钟偏置与 `notBefore` 拒签**：规约省去了 RFC 5280 的 `notBefore`/`notAfter` 墙钟校验[[6]](https://datatracker.ietf.org/doc/html/rfc5280)。在小时级 SVID 或 6 天短周期证书下，节点 NTP 偏慢几分钟就会把新签发的 `nextCA` 叶证书判为尚未生效。签发器必须对 `notBefore` 回拨宽限（如 `now - 5m`），配合全节点时钟偏移治理，参见 [SEC-04｜全自动证书生命周期](https://zyaochen.github.io/sre-security/04-cert-rotation-outages/)。
+4. **静态布尔 `systemExempt` vs 安全合规与逃生范围张力**：生产中豁免范围过窄（漏掉 `cert-manager`、CNI 网络插件或 DNS 命名空间）仍会掐断自愈链路；过宽（豁免业务命名空间或全局 `failurePolicy: Ignore`）则会洞穿安全准入防线[[3]](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)。豁免必须收口在 Tier-0 控制面命名空间并配以严格 RBAC。
+5. **单一根 CA 树 vs 多条独立 PKI 信任链隐式交叉**：真实集群并行存在 `etcd` CA、API Server 客户端 CA、`front-proxy-ca`、Webhook 内部 CA 与 Service Mesh CA[[14]](https://kubernetes.io/docs/setup/best-practices/certificates/)。若只对主 CA 做双根却忽略 `cainjector` 向 Webhook 单根覆盖写入[[15]](https://cert-manager.io/docs/concepts/ca-injector/)，或忽略内部中间 CA 的 CRL/OCSP 吊销硬失败雪崩，轮换仍会在跨树边界锁死，详见 [SEC-03｜内部 PKI 与吊销雪崩](https://zyaochen.github.io/sre-security/03-pki-ca-revocation/)。
 6. **仅证安全性、未证活性（Liveness）与僵尸节点阻塞**：规约未建模离线边缘节点或 `CrashLoopBackOff` 孤儿 Pod 永不完成 `RotateWorkloadCert(w)` 的情形。若控制器死等 100% 就绪才触发 `ReadyToPrune`，整个集群会卡死在 `RotateCerts` 直至旧根自然过期。生产编排器必须在旧根剩余寿命 25%/10% 处设置告警与强制驱逐掉队节点的水线，保全整体活性。
 
 ### 4.2 主流工业组件对照：双根窗与逃生门如何落在云原生生态
@@ -339,18 +339,18 @@ TLC 返回 PASS 证明的是模型抽象世界内的安全性；真实生产事�
 
 ![主流云原生证书与准入控制组件的双根信任窗与防自锁逃生机制对照矩阵](assets/07-cert-rotation-webhook-lockout/fig-05.svg)
 
-- **Kubernetes 原生 CA 轮换**：官方《Manual Rotation of CA Certificates》明确要求先拼接新旧 CA 写入信任包并滚动重启 API Server，再全量重签控制面、kubelet 与工作负载，核验完毕后再删旧根做第二轮重启[[1]](https://kubernetes.io/docs/tasks/tls/manual-rotation-of-ca-certificates/)——这正是 `CertRotationLockFixed.cfg` 的人工版，且宿主机静态 Pod 天然具备不经动态 Webhook 的带外逃生属性。
-- **cert-manager + trust-manager**：单独使用 `cert-manager` 的 `cainjector` 监听单根 CA 注入 Webhook `caBundle` 时会触发单根覆写[[5]](https://cert-manager.io/docs/concepts/ca-injector/)；必须叠加 `trust-manager` 的 `Bundle` CRD 声明式合并 `{oldCA, nextCA}` 双根包分发全集群[[6]](https://cert-manager.io/docs/trust/trust-manager/)，并按最佳实践为 cert-manager Webhook 部署多副本、PDB 及控制面命名空间排除规则[[7]](https://cert-manager.io/docs/installation/best-practice/)。
-- **SPIFFE / SPIRE**：SPIRE 原生内置 `Prepare → Activate → Prune` 三阶段 CA 轮换——在 `1/2 TTL` 生成新根并通过 Workload API 流式推送双根 Trust Bundle，`5/6 TTL` 切换新根签发短周期 X.509-SVID，待旧 SVID 全部自然过期后自动裁剪旧根[[8]](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)[[9]](https://spiffe.io/docs/latest/spire-about/spire-concepts/)，进程零重启热更，工程细节见 [SEC-07｜零信任网络与工作负载身份](https://zyaochen.github.io/sre-security/07-spiffe-zero-trust/)。
-- **Envoy SDS 与服务网格**：Envoy 经由 SDS 动态推送 `TlsCertificate` 与多根 `CertificateValidationContext`[[14]](https://www.envoyproxy.io/docs/envoy/latest/configuration/security/secret)，在内存中实现双根验签与连接无缝排空；网格场景需严防 Sidecar 注入 Webhook 拦截控制面自身命名空间（如 `istio-system`）。
-- **HashiCorp Vault PKI**：支持单挂载点 Multi-Issuer 多代根共存与旧根对新中间 CA 的交叉签名（Cross-Signing）[[15]](https://developer.hashicorp.com/vault/docs/secrets/pki)，把双根重叠窗平滑延伸到难以批量刷新信任包的遗留边缘节点。
-- **OPA Gatekeeper / Kyverno 与原生 CEL 准入**：外部策略引擎是 `CanSelfHeal = FALSE` 的首要诱因，OPA Gatekeeper 明确要求通过 `exempt-namespaces` 与 Webhook `namespaceSelector` 排除 `kube-system` 等系统空间[[16]](https://open-policy-agent.github.io/gatekeeper/website/docs/exempt-namespaces/)；而 Kubernetes GA 的 `ValidatingAdmissionPolicy` 直接在 `kube-apiserver` 进程内执行 CEL 求值[[3]](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)，从拓扑上彻底消除了外部 Webhook 的网络与 TLS 证书依赖。
+- **Kubernetes 原生 CA 轮换**：官方《Manual Rotation of CA Certificates》明确要求先拼接新旧 CA 写入信任包并滚动重启 API Server，再全量重签控制面、kubelet 与工作负载，核验完毕后再删旧根做第二轮重启[[16]](https://kubernetes.io/docs/tasks/tls/manual-rotation-of-ca-certificates/)——这正是 `CertRotationLockFixed.cfg` 的人工版，且宿主机静态 Pod 天然具备不经动态 Webhook 的带外逃生属性。
+- **cert-manager + trust-manager**：单独使用 `cert-manager` 的 `cainjector` 监听单根 CA 注入 Webhook `caBundle` 时会触发单根覆写[[15]](https://cert-manager.io/docs/concepts/ca-injector/)；必须叠加 `trust-manager` 的 `Bundle` CRD 声明式合并 `{oldCA, nextCA}` 双根包分发全集群[[2]](https://cert-manager.io/docs/trust/trust-manager/)，并按最佳实践为 cert-manager Webhook 部署多副本、PDB 及控制面命名空间排除规则[[17]](https://cert-manager.io/docs/installation/best-practice/)。
+- **SPIFFE / SPIRE**：SPIRE 原生内置 `Prepare → Activate → Prune` 三阶段 CA 轮换——在 `1/2 TTL` 生成新根并通过 Workload API 流式推送双根 Trust Bundle，`5/6 TTL` 切换新根签发短周期 X.509-SVID，待旧 SVID 全部自然过期后自动裁剪旧根[[11]](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)[[12]](https://spiffe.io/docs/latest/spire-about/spire-concepts/)，进程零重启热更，工程细节见 [SEC-07｜零信任网络与工作负载身份](https://zyaochen.github.io/sre-security/07-spiffe-zero-trust/)。
+- **Envoy SDS 与服务网格**：Envoy 经由 SDS 动态推送 `TlsCertificate` 与多根 `CertificateValidationContext`[[18]](https://www.envoyproxy.io/docs/envoy/latest/configuration/security/secret)，在内存中实现双根验签与连接无缝排空；网格场景需严防 Sidecar 注入 Webhook 拦截控制面自身命名空间（如 `istio-system`）。
+- **HashiCorp Vault PKI**：支持单挂载点 Multi-Issuer 多代根共存与旧根对新中间 CA 的交叉签名（Cross-Signing）[[13]](https://developer.hashicorp.com/vault/docs/secrets/pki)，把双根重叠窗平滑延伸到难以批量刷新信任包的遗留边缘节点。
+- **OPA Gatekeeper / Kyverno 与原生 CEL 准入**：外部策略引擎是 `CanSelfHeal = FALSE` 的首要诱因，OPA Gatekeeper 明确要求通过 `exempt-namespaces` 与 Webhook `namespaceSelector` 排除 `kube-system` 等系统空间[[4]](https://open-policy-agent.github.io/gatekeeper/website/docs/exempt-namespaces/)；而 Kubernetes GA 的 `ValidatingAdmissionPolicy` 直接在 `kube-apiserver` 进程内执行 CEL 求值[[1]](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)，从拓扑上彻底消除了外部 Webhook 的网络与 TLS 证书依赖。
 
 ### 4.3 把 `EnableDualRootEscape = TRUE` 翻译成声明式生产约定
 
 将 TLA+ 保护机制落为生产 YAML 时，应同步固化「双根并集」「逃生豁免」与「进程内 CEL 替代」三份声明式约定。
 
-第一，用 `trust-manager` `Bundle` 把双根并集写死为多源合并，严禁脚本原地覆写单根 PEM[[6]](https://cert-manager.io/docs/trust/trust-manager/)：
+第一，用 `trust-manager` `Bundle` 把双根并集写死为多源合并，严禁脚本原地覆写单根 PEM[[2]](https://cert-manager.io/docs/trust/trust-manager/)：
 
 ```yaml
 apiVersion: trust.cert-manager.io/v1alpha1
@@ -366,7 +366,7 @@ spec:
     namespaceSelector: { matchLabels: { trust-bundle-sync: "enabled" } }
 ```
 
-第二，必须保留的外部 Webhook 须以不可伪造的 `kubernetes.io/metadata.name` 排除全部 Tier-0 控制面命名空间，辅以 CEL `matchConditions` 放行选主租约与端点自愈写请求，并把 `timeoutSeconds` 压至 3 秒内[[2]](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)：
+第二，必须保留的外部 Webhook 须以不可伪造的 `kubernetes.io/metadata.name` 排除全部 Tier-0 控制面命名空间，辅以 CEL `matchConditions` 放行选主租约与端点自愈写请求，并把 `timeoutSeconds` 压至 3 秒内[[3]](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)：
 
 ```yaml
 apiVersion: admissionregistration.k8s.io/v1
@@ -397,7 +397,7 @@ webhooks:
       caBundle: "<BASE64_DUAL_ROOT_BUNDLE_PEM>"
 ```
 
-第三，凡不依赖外部查表的声明式规则（如禁特权容器、镜像源校验），直接迁入进程内 `ValidatingAdmissionPolicy`（CEL），从架构上永久消灭外部 Webhook 自锁环路[[3]](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)：
+第三，凡不依赖外部查表的声明式规则（如禁特权容器、镜像源校验），直接迁入进程内 `ValidatingAdmissionPolicy`（CEL），从架构上永久消灭外部 Webhook 自锁环路[[1]](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)：
 
 ```yaml
 apiVersion: admissionregistration.k8s.io/v1
@@ -446,24 +446,41 @@ min_over_time((sum(cert_active_endpoint_info{issuer_sha256="$OLD_CA_SHA256"}) ==
 
 ## 参考文献
 
-[1] Kubernetes Documentation, Manual Rotation of CA Certificates (https://kubernetes.io/docs/tasks/tls/manual-rotation-of-ca-certificates/)
-[2] Kubernetes Documentation, Dynamic Admission Control (https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)
-[3] Kubernetes Documentation, Validating Admission Policy (https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)
-[4] Kubernetes Documentation, PKI Certificates and Requirements (https://kubernetes.io/docs/setup/best-practices/certificates/)
-[5] cert-manager Documentation, CA Injector (https://cert-manager.io/docs/concepts/ca-injector/)
-[6] cert-manager Documentation, trust-manager (https://cert-manager.io/docs/trust/trust-manager/)
-[7] cert-manager Documentation, Best Practices (https://cert-manager.io/docs/installation/best-practice/)
-[8] SPIFFE Documentation, SPIFFE Concepts (https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)
-[9] SPIRE Documentation, SPIRE Concepts (https://spiffe.io/docs/latest/spire-about/spire-concepts/)
-[10] D. Cooper, S. Santesson, S. Farrell, S. Boeyen, R. Housley & W. Polk (IETF RFC 5280, 2008), Internet X.509 Public Key Infrastructure Certificate and CRL Profile (https://datatracker.ietf.org/doc/html/rfc5280)
-[11] E. Rescorla (IETF RFC 8446, 2018), The Transport Layer Security (TLS) Protocol Version 1.3 (https://datatracker.ietf.org/doc/html/rfc8446)
-[12] R. Barnes, J. Hoffman-Andrews, D. McCarney & J. Kasten (IETF RFC 8555, 2019), Automatic Certificate Management Environment (ACME) (https://datatracker.ietf.org/doc/html/rfc8555)
-[13] CA/Browser Forum (2025), Ballot SC-081v3: Introduce Schedule of Reducing Validity and Data Reuse Periods (https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)
-[14] Envoy Proxy Documentation, Secret Discovery Service (SDS) (https://www.envoyproxy.io/docs/envoy/latest/configuration/security/secret)
-[15] HashiCorp Vault Documentation, PKI Secrets Engine (https://developer.hashicorp.com/vault/docs/secrets/pki)
-[16] OPA Gatekeeper Documentation, Exempting Namespaces from Gatekeeper (https://open-policy-agent.github.io/gatekeeper/website/docs/exempt-namespaces/)
-[17] Leslie Lamport (2002), Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers (https://lamport.azurewebsites.net/tla/book.html)
-[18] Leslie Lamport & Yuan Yu, TLA+ Tools (The TLC Model Checker) (https://lamport.azurewebsites.net/tla/tools.html)
+[1] Kubernetes Documentation, Validating Admission Policy [https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)
+
+[2] cert-manager Documentation, trust-manager [https://cert-manager.io/docs/trust/trust-manager/](https://cert-manager.io/docs/trust/trust-manager/)
+
+[3] Kubernetes Documentation, Dynamic Admission Control [https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)
+
+[4] OPA Gatekeeper Documentation, Exempting Namespaces from Gatekeeper [https://open-policy-agent.github.io/gatekeeper/website/docs/exempt-namespaces/](https://open-policy-agent.github.io/gatekeeper/website/docs/exempt-namespaces/)
+
+[5] E. Rescorla (IETF RFC 8446, 2018), The Transport Layer Security (TLS) Protocol Version 1.3 [https://datatracker.ietf.org/doc/html/rfc8446](https://datatracker.ietf.org/doc/html/rfc8446)
+
+[6] D. Cooper, S. Santesson, S. Farrell, S. Boeyen, R. Housley & W. Polk (IETF RFC 5280, 2008), Internet X.509 Public Key Infrastructure Certificate and CRL Profile [https://datatracker.ietf.org/doc/html/rfc5280](https://datatracker.ietf.org/doc/html/rfc5280)
+
+[7] Leslie Lamport (2002), Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers [https://lamport.azurewebsites.net/tla/book.html](https://lamport.azurewebsites.net/tla/book.html)
+
+[8] Leslie Lamport & Yuan Yu, TLA+ Tools (The TLC Model Checker) [https://lamport.azurewebsites.net/tla/tools.html](https://lamport.azurewebsites.net/tla/tools.html)
+
+[9] R. Barnes, J. Hoffman-Andrews, D. McCarney & J. Kasten (IETF RFC 8555, 2019), Automatic Certificate Management Environment (ACME) [https://datatracker.ietf.org/doc/html/rfc8555](https://datatracker.ietf.org/doc/html/rfc8555)
+
+[10] CA/Browser Forum (2025), Ballot SC-081v3: Introduce Schedule of Reducing Validity and Data Reuse Periods [https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)
+
+[11] SPIFFE Documentation, SPIFFE Concepts [https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)
+
+[12] SPIRE Documentation, SPIRE Concepts [https://spiffe.io/docs/latest/spire-about/spire-concepts/](https://spiffe.io/docs/latest/spire-about/spire-concepts/)
+
+[13] HashiCorp Vault Documentation, PKI Secrets Engine [https://developer.hashicorp.com/vault/docs/secrets/pki](https://developer.hashicorp.com/vault/docs/secrets/pki)
+
+[14] Kubernetes Documentation, PKI Certificates and Requirements [https://kubernetes.io/docs/setup/best-practices/certificates/](https://kubernetes.io/docs/setup/best-practices/certificates/)
+
+[15] cert-manager Documentation, CA Injector [https://cert-manager.io/docs/concepts/ca-injector/](https://cert-manager.io/docs/concepts/ca-injector/)
+
+[16] Kubernetes Documentation, Manual Rotation of CA Certificates [https://kubernetes.io/docs/tasks/tls/manual-rotation-of-ca-certificates/](https://kubernetes.io/docs/tasks/tls/manual-rotation-of-ca-certificates/)
+
+[17] cert-manager Documentation, Best Practices [https://cert-manager.io/docs/installation/best-practice/](https://cert-manager.io/docs/installation/best-practice/)
+
+[18] Envoy Proxy Documentation, Secret Discovery Service (SDS) [https://www.envoyproxy.io/docs/envoy/latest/configuration/security/secret](https://www.envoyproxy.io/docs/envoy/latest/configuration/security/secret)
 
 ---
 

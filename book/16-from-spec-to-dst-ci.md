@@ -4,7 +4,7 @@
 
 ## 核心结论
 
-- **形式化规约与生产实现之间存在结构性断层，单一验证手段无法独立完整链路**：TLA+ / TLC 擅长在设计期用秒级开销穷举协议级并发交错，但看不到真实代码里的锁粒度、序列化边界与运行时异常[[7]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)[[10]](https://pron.github.io/posts/tlaplus_part1)；属性测试（QuickCheck / Hypothesis）擅长对单机状态机做随机探索与自动反例收缩，但管不住跨节点时钟、网络重排与进程冻结[[11]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)[[12]](https://joss.theoj.org/papers/10.21105/joss.01891)；唯有串联 TLA+ 规约、PBT、确定性故障仿真（DST）与执行 Trace 校验，才能把设计正确性与实现正确性钉在同一条因果链上。
+- **形式化规约与生产实现之间存在结构性断层，单一验证手段无法独立完整链路**：TLA+ / TLC 擅长在设计期用秒级开销穷举协议级并发交错，但看不到真实代码里的锁粒度、序列化边界与运行时异常[[1]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)[[2]](https://pron.github.io/posts/tlaplus_part1)；属性测试（QuickCheck / Hypothesis）擅长对单机状态机做随机探索与自动反例收缩，但管不住跨节点时钟、网络重排与进程冻结[[3]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)[[4]](https://joss.theoj.org/papers/10.21105/joss.01891)；唯有串联 TLA+ 规约、PBT、确定性故障仿真（DST）与执行 Trace 校验，才能把设计正确性与实现正确性钉在同一条因果链上。
 - **发布流水线若保留紧急热修绕过校验的旁路，TLC 仅需 5 步即构造出确定性违背反例**：运行 `labs/tla/CIWorkflow.tla` 与 `CIWorkflowBuggy.cfg`（`MaxVer = 4`，`EnforceSpecAndDSTGate = FALSE`），TLC 仅生成 54 个状态、遍历 41 个唯一状态即在深度 5 捕获 `NoUnverifiedRelease`（$`\text{prodVer} \in \text{verifiedReleases}`$）违背（退出码 12）。协议代码升级至 `codeVer = 2` 后，即便人工评审点击 `ApprovePR`，只要 `HotfixBypassMerge` 绕过规约对齐、TLC 与 DST 三重校验，未验证版本 `v2` 就会在第 5 步落盘生产。
 - **开启 `EnforceSpecAndDSTGate = TRUE` 将三锁合入与安全回滚闭合为机器证明**：运行 `CIWorkflowFixed.cfg` 彻底禁用 `HotfixBypassMerge`，强制任何合入主干的协议变更同时满足 `codeAligned`、`tlcPassedVer = specVer` 与 `dstPassedVer = codeVer`；TLC 穷举全部 779 个生成状态、316 个唯一状态（深度 23），覆盖多轮版本迭代与任意回滚 `RollbackProd(v)`，`TypeOK` 与 `NoUnverifiedRelease` 全程 0 违背（退出码 0）。
 - **确定性故障仿真（DST）把偶发线上竞态转化为百倍速、单种子 100% 字节级可重放的缺陷排查引擎**：运行 `tools/sim.py mini_chaos_dst`（扫描 `seeds = 42..241` 共 200 个种子，在虚拟时钟下确定性注入 3.5% 概率的 1.15–1.85 s GC 停顿与 20–120 ms 网络延迟），Buggy 无栅栏存储被捕获 135/200 个违背种子（单种子命中率 67.5%），首例 `seed = 42` 在虚拟时间 t = 3.38 s 精准抓出 `Node-B` 持旧令牌 1 覆写新令牌 2 的僵尸写，独立重放 SHA-256 截断轨迹哈希均为 `30f258769bc08de4`（`repro_exact_match = true`）；Fixed 单调 Fencing Token 存储实现 200/200 零违背。
@@ -33,7 +33,7 @@
 
 ### 1.1 规约漂移（Spec-to-Code Drift）：为什么设计证明拦不住实现缺陷
 
-Chris Newcombe 等人在 2015 年 CACM 论文中总结 AWS 自 2011 年起运用 TLA+ 验证 S3、DynamoDB 与 EBS 核心协议的工程实践时，点出了形式化方法的头号局限：TLA+ 验证的是「设计（Design）」，而非「实现（Implementation）」[[7]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。从数学规约到生产二进制之间存在三道典型断层：
+Chris Newcombe 等人在 2015 年 CACM 论文中总结 AWS 自 2011 年起运用 TLA+ 验证 S3、DynamoDB 与 EBS 核心协议的工程实践时，点出了形式化方法的头号局限：TLA+ 验证的是「设计（Design）」，而非「实现（Implementation）」[[1]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。从数学规约到生产二进制之间存在三道典型断层：
 
 1. **首版翻译失真**：规约里 `StorageProcessWrite(c)` 是一步原子动作，而真实代码往往跨越本地存储读、锁外反序列化与带超时网络写。漏写一个 `IF token >= max_token` 判断或把 64 位无符号整数写成 32 位有符号溢出，代码在上线首日便与规约分叉。
 2. **迭代期静默漂移**：系统上线数月后，值班工程师在应急止损压力下加了一条缓存短路分支，评审人在催促下点击 `Approve`，代码跳过未更新的 `.tla` 规约直接发布。在《世界级生产事故解剖录》的 [PM-19｜Knight Capital 2012 45 分钟崩盘](https://zyaochen.github.io/outage-anatomy/19-knight-capital-2012-deploy/) 与 [PM-18｜CrowdStrike 2024 全球蓝屏](https://zyaochen.github.io/outage-anatomy/18-crowdstrike-2024-kernel-bsod/) 中，引爆灾难的均是绕过同等验证链路的增量变更或通道配置下发。
@@ -44,8 +44,8 @@ Chris Newcombe 等人在 2015 年 CACM 论文中总结 AWS 自 2011 年起运用
 单靠传统测试填补上述断层同样面临三道物理天花板：
 
 - **示例测试的想象力边界**：手工单测只能复述作者想到的路径，若编码时未预见「过检发写 → 超长 GC 停顿 → 竞争者抢租落盘 → 旧包覆写」的交错，单测同样不会覆盖。
-- **真实物理时钟的龟速与不可复现**：真实集群等一次 10 秒租约超时要耗尽真实墙钟，跑 200 轮故障需数小时；且真实 OS 调度、网卡中断与 GC 均非确定性，夜间压测跑 14 小时偶发抓到的脑裂，次日本地连跑 50 次全绿，最终沦为「无法复现」的潜伏定时炸弹[[3]](https://www.youtube.com/watch?v=4fFDFbi3toc)。
-- **黑盒混沌的归因成本**：Jepsen 在真实集群切断网络、拨动时钟并校验操作历史线性一致[[14]](https://jepsen.io/consistency)[[15]](https://jepsen.io/analyses)，是极佳的发版终态审计器，但单次耗时数十分钟至数小时，且捕获缺陷后难以一键单步重放精确报文交错。
+- **真实物理时钟的龟速与不可复现**：真实集群等一次 10 秒租约超时要耗尽真实墙钟，跑 200 轮故障需数小时；且真实 OS 调度、网卡中断与 GC 均非确定性，夜间压测跑 14 小时偶发抓到的脑裂，次日本地连跑 50 次全绿，最终沦为「无法复现」的潜伏定时炸弹[[5]](https://www.youtube.com/watch?v=4fFDFbi3toc)。
+- **黑盒混沌的归因成本**：Jepsen 在真实集群切断网络、拨动时钟并校验操作历史线性一致[[6]](https://jepsen.io/consistency)[[7]](https://jepsen.io/analyses)，是极佳的发版终态审计器，但单次耗时数十分钟至数小时，且捕获缺陷后难以一键单步重放精确报文交错。
 
 ### 1.3 四层跨层验证金字塔：把数学、代码与交付拧成一根绳
 
@@ -55,10 +55,10 @@ Chris Newcombe 等人在 2015 年 CACM 论文中总结 AWS 自 2011 年起运用
 
 这四层防线各有不可替代的分工：
 
-1. **第 1 层（设计态 · TLA+ / TLC）**：在写第一行生产代码之前，用几十到百余行数学规约锁死协议级安全不变量，用 TLC 广度优先搜索在秒级斩断双主脑裂、僵尸写与活锁等架构硬伤[[16]](https://lamport.azurewebsites.net/tla/book.html)[[17]](https://lamport.azurewebsites.net/tla/tools.html)。
-2. **第 2 层（模块态 · 属性测试 PBT）**：在单机代码模块与状态机实现层，用 QuickCheck / Hypothesis 替代手工示例测试，由生成器自动构造千奇百怪的输入与操作序列，验证编码实现与精简参考模型的一致性，并在撞出失败时自动收缩（Shrink）到最小复现序列[[11]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)[[12]](https://joss.theoj.org/papers/10.21105/joss.01891)。
-3. **第 3 层（系统仿真态 · 确定性故障仿真 DST）**：将真实分布式核心代码接入单进程虚拟时钟、可控 PRNG 与虚拟网络/磁盘，在几秒钟内以百倍虚拟速度扫描数百个随机种子，主动注入 GC 停顿、分区、丢包、乱序与节点崩溃；一旦任一种子触发安全不变量违背，仅凭一个 64 位整数种子即可在任何开发机上 100% 字节级复现并单步调试[[1]](https://www.foundationdb.org/files/fdb-paper.pdf)[[5]](https://docs.tigerbeetle.com/concepts/safety/)。
-4. **第 4 层（交付验证态 · 模型驱动测试生成与 CI 三项必检）**：借助模型驱动测试生成（如 MongoDB 在 Realm Sync 上落地的 eXtreme Modelling / MBTCG[[9]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)）或结构化执行轨迹校验（Trace Validation）缩小规约与实现的偏差，同时在 CI/CD 流水线上用机器不可绕过的三项必检（规约对齐 + TLC 全绿 + DST 种子库全绿）彻底堵死热修旁路，确保线上运行的每一个版本都在这条证据链之内。
+1. **第 1 层（设计态 · TLA+ / TLC）**：在写第一行生产代码之前，用几十到百余行数学规约锁死协议级安全不变量，用 TLC 广度优先搜索在秒级斩断双主脑裂、僵尸写与活锁等架构硬伤[[8]](https://lamport.azurewebsites.net/tla/book.html)[[9]](https://lamport.azurewebsites.net/tla/tools.html)。
+2. **第 2 层（模块态 · 属性测试 PBT）**：在单机代码模块与状态机实现层，用 QuickCheck / Hypothesis 替代手工示例测试，由生成器自动构造千奇百怪的输入与操作序列，验证编码实现与精简参考模型的一致性，并在撞出失败时自动收缩（Shrink）到最小复现序列[[3]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)[[4]](https://joss.theoj.org/papers/10.21105/joss.01891)。
+3. **第 3 层（系统仿真态 · 确定性故障仿真 DST）**：将真实分布式核心代码接入单进程虚拟时钟、可控 PRNG 与虚拟网络/磁盘，在几秒钟内以百倍虚拟速度扫描数百个随机种子，主动注入 GC 停顿、分区、丢包、乱序与节点崩溃；一旦任一种子触发安全不变量违背，仅凭一个 64 位整数种子即可在任何开发机上 100% 字节级复现并单步调试[[10]](https://www.foundationdb.org/files/fdb-paper.pdf)[[11]](https://docs.tigerbeetle.com/concepts/safety/)。
+4. **第 4 层（交付验证态 · 模型驱动测试生成与 CI 三项必检）**：借助模型驱动测试生成（如 MongoDB 在 Realm Sync 上落地的 eXtreme Modelling / MBTCG[[12]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)）或结构化执行轨迹校验（Trace Validation）缩小规约与实现的偏差，同时在 CI/CD 流水线上用机器不可绕过的三项必检（规约对齐 + TLC 全绿 + DST 种子库全绿）彻底堵死热修旁路，确保线上运行的每一个版本都在这条证据链之内。
 
 ---
 
@@ -189,23 +189,23 @@ NoUnverifiedRelease ==
 
 在 CI 三项必检机制中，第一把锁验证协议设计（TLC），第三把锁验证分布式并发交错（DST），而夹在两者之间、性价比最高的实现层日常防线，则是属性测试（Property-Based Testing，简称 PBT）。
 
-Koen Claessen 与 John Hughes 在 ICFP 2000 提出 Haskell QuickCheck 时，改写了「测试 = 枚举输入输出样例」的传统范式[[11]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)。工程师不再手写固定样例，而是声明普适性质（Property）与输入生成器：对任意合法字节流 $`x`$，编解码恒等性 $`\text{decode}(\text{encode}(x)) = x`$ 必须成立；对任意操作序列，底层数据结构状态必须与精简参考模型（Reference Model）同构。
+Koen Claessen 与 John Hughes 在 ICFP 2000 提出 Haskell QuickCheck 时，改写了「测试 = 枚举输入输出样例」的传统范式[[3]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)。工程师不再手写固定样例，而是声明普适性质（Property）与输入生成器：对任意合法字节流 $`x`$，编解码恒等性 $`\text{decode}(\text{encode}(x)) = x`$ 必须成立；对任意操作序列，底层数据结构状态必须与精简参考模型（Reference Model）同构。
 
-David MacIver 等人开发的 Python Hypothesis 框架进一步补齐了三项工程机制[[12]](https://joss.theoj.org/papers/10.21105/joss.01891)[[13]](https://hypothesis.readthedocs.io/en/latest/)：
+David MacIver 等人开发的 Python Hypothesis 框架进一步补齐了三项工程机制[[4]](https://joss.theoj.org/papers/10.21105/joss.01891)[[13]](https://hypothesis.readthedocs.io/en/latest/)：
 
-1. **有状态属性测试（`RuleBasedStateMachine`）**：对标 TLA+ 的 `Init / Next / Invariant`，将真实 API 封装为带前置条件的 `@rule`，配几十行内存字典参考模型作预言机与每步必检的 `@invariant`。Amazon S3 验证 Rust 存储引擎 ShardStore 时，正是借轻量化参考模型与有状态属性测试在真实异步磁盘代码里捕出大量崩溃恢复与垃圾回收竞态[[8]](https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3)。
-2. **集成反例收缩（Integrated Shrinking）**：所有高层对象均映射自同一段底层伪随机字节流，一旦触发违背，框架沿字节流二分裁剪，把数百步噪声调用压缩为 4–6 步极简反例，可读性直追 TLC 的最短反例 Trace[[12]](https://joss.theoj.org/papers/10.21105/joss.01891)。
+1. **有状态属性测试（`RuleBasedStateMachine`）**：对标 TLA+ 的 `Init / Next / Invariant`，将真实 API 封装为带前置条件的 `@rule`，配几十行内存字典参考模型作预言机与每步必检的 `@invariant`。Amazon S3 验证 Rust 存储引擎 ShardStore 时，正是借轻量化参考模型与有状态属性测试在真实异步磁盘代码里捕出大量崩溃恢复与垃圾回收竞态[[14]](https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3)。
+2. **集成反例收缩（Integrated Shrinking）**：所有高层对象均映射自同一段底层伪随机字节流，一旦触发违背，框架沿字节流二分裁剪，把数百步噪声调用压缩为 4–6 步极简反例，可读性直追 TLC 的最短反例 Trace[[4]](https://joss.theoj.org/papers/10.21105/joss.01891)。
 3. **失败样例数据库持久化（Example Database）**：曾打崩过系统的最小反例自动落盘进回归库，后续 PR 优先重放历史反例再展开新探索，杜绝老缺陷回归[[13]](https://hypothesis.readthedocs.io/en/latest/)。
 
 但 PBT 运行在真实线程、物理墙钟与 OS 调度器里，擅长单机状态机与编解码边界，却管不住跨节点网络分区、时钟偏斜与精确到毫秒的 GC 停顿注入。跨过这道边界，便进入确定性故障仿真（DST）的主场。
 
 ### 2.3 确定性故障仿真（DST）原理与 `tools/sim.py mini_chaos_dst` 解剖
 
-确定性故障仿真（DST）的工程范式由 FoundationDB 确立[[1]](https://www.foundationdb.org/files/fdb-paper.pdf)[[2]](https://apple.github.io/foundationdb/testing.html)。Will Wilson 在 Strange Loop 2014 演讲中点透其设计核心[[3]](https://www.youtube.com/watch?v=4fFDFbi3toc)：将分布式系统中四个不可控熵源——物理墙钟、真随机数、OS 线程调度与真实网络/磁盘 I/O——全部抽离为可替换接口，在测试态把整个多节点集群塞进「单进程、单事件循环、单种子 PRNG、单虚拟时钟」运行，即可获得三项压倒性收益：
+确定性故障仿真（DST）的工程范式由 FoundationDB 确立[[10]](https://www.foundationdb.org/files/fdb-paper.pdf)[[15]](https://apple.github.io/foundationdb/testing.html)。Will Wilson 在 Strange Loop 2014 演讲中点透其设计核心[[5]](https://www.youtube.com/watch?v=4fFDFbi3toc)：将分布式系统中四个不可控熵源——物理墙钟、真随机数、OS 线程调度与真实网络/磁盘 I/O——全部抽离为可替换接口，在测试态把整个多节点集群塞进「单进程、单事件循环、单种子 PRNG、单虚拟时钟」运行，即可获得三项压倒性收益：
 
-- **虚拟时间百倍压缩**：事件循环直接将 `now` 指针跳至下一事件时刻，无需真实休眠，数秒 CPU 即可走完真实集群数天演化[[2]](https://apple.github.io/foundationdb/testing.html)。
-- **单种子 100% 字节级时间旅行**：全部延迟、丢包、GC 停顿与重启均派生自同一整数 `seed`，夜间百万种子农场抓出的稀发故障，在本地凭一颗种子即可 100% 复现并单步调试[[1]](https://www.foundationdb.org/files/fdb-paper.pdf)。
-- **主动故障放大与生态演进**：FoundationDB 在关键路径埋设 `BUGGIFY` 宏（见 Will Wilson 2014 年 Strange Loop 演讲与开源实现[[3]](https://www.youtube.com/watch?v=4fFDFbi3toc)[[2]](https://apple.github.io/foundationdb/testing.html)），生产编译期恒为假，仿真期按概率主动注入小缓冲、早淘汰与延迟报文；TigerBeetle VOPR 叠加 Swarm Testing 为不同种子抽取各异故障组合，避免单一高发故障遮蔽深层活性缺陷[[5]](https://docs.tigerbeetle.com/concepts/safety/)[[6]](https://tigerbeetle.com/blog/2023-07-06-simulation-testing-for-liveness)；Tokio Turmoil 为 Rust 异步网络提供单进程确定性拓扑仿真[[18]](https://tokio.rs/blog/2023-01-03-announcing-turmoil)；Antithesis 则将确定性下沉至 Hypervisor 虚拟机层，对未改造多进程容器集群实现零侵入回放[[4]](https://antithesis.com/blog/is_something_bugging_you/)。
+- **虚拟时间百倍压缩**：事件循环直接将 `now` 指针跳至下一事件时刻，无需真实休眠，数秒 CPU 即可走完真实集群数天演化[[15]](https://apple.github.io/foundationdb/testing.html)。
+- **单种子 100% 字节级时间旅行**：全部延迟、丢包、GC 停顿与重启均派生自同一整数 `seed`，夜间百万种子农场抓出的稀发故障，在本地凭一颗种子即可 100% 复现并单步调试[[10]](https://www.foundationdb.org/files/fdb-paper.pdf)。
+- **主动故障放大与生态演进**：FoundationDB 在关键路径埋设 `BUGGIFY` 宏（见 Will Wilson 2014 年 Strange Loop 演讲与开源实现[[5]](https://www.youtube.com/watch?v=4fFDFbi3toc)[[15]](https://apple.github.io/foundationdb/testing.html)），生产编译期恒为假，仿真期按概率主动注入小缓冲、早淘汰与延迟报文；TigerBeetle VOPR 叠加 Swarm Testing 为不同种子抽取各异故障组合，避免单一高发故障遮蔽深层活性缺陷[[11]](https://docs.tigerbeetle.com/concepts/safety/)[[16]](https://tigerbeetle.com/blog/2023-07-06-simulation-testing-for-liveness)；Tokio Turmoil 为 Rust 异步网络提供单进程确定性拓扑仿真[[17]](https://tokio.rs/blog/2023-01-03-announcing-turmoil)；Antithesis 则将确定性下沉至 Hypervisor 虚拟机层，对未改造多进程容器集群实现零侵入回放[[18]](https://antithesis.com/blog/is_something_bugging_you/)。
 
 本书仓库在 `tools/sim.py`（第 2056–2255 行）实现了纯标准库迷你确定性仿真器 `mini_chaos_dst`，直接以 [VER-02](./02-lease-gc-fencing-tokens.md) 中 Martin Kleppmann 剖析的租约 + GC 停顿 + Fencing Token 协议为靶标[[19]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)，将 TLA+ 规约证明与 DST 实现层缺陷排查贯通。`_run_dst_single_seed(seed, use_fencing)` 遵循四条确定性铁律：
 
@@ -325,7 +325,7 @@ python3 tools/sim.py mini_chaos_dst --export-plot figures/16-from-spec-to-dst-ci
 | 11.382 | `Node-A` 另一轮停顿后迟到写包抵达 | 2 | 再次触发 `VIOLATION:Node-A:tok=2<3`，同一 15 秒视野内两次损坏 | `reject:Node-A:tok=2`，因 `2 < max(3)` 再次拦截，全程 0 违背 |
 | 结束 | 全轨迹 SHA-256 截断摘要 | — | `30f258769bc08de4`（独立重放 100% 字节一致） | `e3bc186821594690`（独立重放 100% 字节一致） |
 
-请注意 `seed = 42` 在 Buggy 模式下不仅暴露了 t = 3.380 s 的首例违背（`stale_node = "Node-B"`，`stale_token = 1`，`overwrote_token = 2`），还会在 t = 11.382 s 抓出角色反转后的第二例违背（`Node-A` 持旧令牌 2 覆写新主 `tok = 3`）。而在开启单调 Fencing Token 后，仿真器用同一颗种子 42 重放了完全一致的故障风暴，在 t = 3.380 s 与 t = 11.382 s 两次精准验证了存储栅栏的拦截逻辑。这正是 FoundationDB 团队所称的「修完 Bug 之后，只需用原来的失败种子重跑一次，无需在测试机房苦等三天祈祷它不再出现」[[2]](https://apple.github.io/foundationdb/testing.html)。
+请注意 `seed = 42` 在 Buggy 模式下不仅暴露了 t = 3.380 s 的首例违背（`stale_node = "Node-B"`，`stale_token = 1`，`overwrote_token = 2`），还会在 t = 11.382 s 抓出角色反转后的第二例违背（`Node-A` 持旧令牌 2 覆写新主 `tok = 3`）。而在开启单调 Fencing Token 后，仿真器用同一颗种子 42 重放了完全一致的故障风暴，在 t = 3.380 s 与 t = 11.382 s 两次精准验证了存储栅栏的拦截逻辑。这正是 FoundationDB 团队所称的「修完 Bug 之后，只需用原来的失败种子重跑一次，无需在测试机房苦等三天祈祷它不再出现」[[15]](https://apple.github.io/foundationdb/testing.html)。
 
 ### 3.3 五类跨层验证手段的工程能力对照
 
@@ -336,7 +336,7 @@ python3 tools/sim.py mini_chaos_dst --export-plot figures/16-from-spec-to-dst-ci
 观察五列维度的权衡梯度，一条清晰的成本-覆盖规律浮出水面：
 
 - **向左移动（TLA+ / PBT / 进程内 DST）**，控制力更强、运行更快、确定性复现率达到 100%，但需要付出「抽离抽象边界」的前期建模或接口解耦成本；
-- **向右移动（全系统仿真 / 黑盒 Jepsen）**，越来越逼近真实内核、真实文件系统与真实运维脚本，无需改造业务源码即可验证端到端真实性，但单次运行成本从毫秒/秒级跃升至分钟/小时级，且非确定性复现阻力急剧增大[[4]](https://antithesis.com/blog/is_something_bugging_you/)[[15]](https://jepsen.io/analyses)。
+- **向右移动（全系统仿真 / 黑盒 Jepsen）**，越来越逼近真实内核、真实文件系统与真实运维脚本，无需改造业务源码即可验证端到端真实性，但单次运行成本从毫秒/秒级跃升至分钟/小时级，且非确定性复现阻力急剧增大[[18]](https://antithesis.com/blog/is_something_bugging_you/)[[7]](https://jepsen.io/analyses)。
 
 因此，高性价比的工程策略永远是把最左三层（TLA+ + PBT + 进程内 DST）做成每次 PR 同步拦截的「高频快筛」，把右侧两层（大规模夜间种子农场 / 全系统仿真 / Jepsen 验收）做成发版前的「深海捕网」。
 
@@ -370,7 +370,7 @@ $$
 
 这张实跑敏感度图揭示了两条 DST 落地铁律：
 
-- **Buggify 故障放大直接决定 CI 算力的数量级成本**：当注入概率贴近生产稀发频率（`gc_prob = 0.2%`）时，单种子命中率仅 5.60%，需 80 个种子才跨过 99% 检出门槛；按 Buggify 思路将仿真停顿概率放大至 3.5% 后，单种子命中率升至 68.00%，仅 5 个种子即可达到 99.66% 置信度（算力节约 16 倍），200 种子预算足以在单次 PR 中稳定捕获各类稀发交错[[1]](https://www.foundationdb.org/files/fdb-paper.pdf)[[6]](https://tigerbeetle.com/blog/2023-07-06-simulation-testing-for-liveness)。
+- **Buggify 故障放大直接决定 CI 算力的数量级成本**：当注入概率贴近生产稀发频率（`gc_prob = 0.2%`）时，单种子命中率仅 5.60%，需 80 个种子才跨过 99% 检出门槛；按 Buggify 思路将仿真停顿概率放大至 3.5% 后，单种子命中率升至 68.00%，仅 5 个种子即可达到 99.66% 置信度（算力节约 16 倍），200 种子预算足以在单次 PR 中稳定捕获各类稀发交错[[10]](https://www.foundationdb.org/files/fdb-paper.pdf)[[16]](https://tigerbeetle.com/blog/2023-07-06-simulation-testing-for-liveness)。
 - **故障模型存在盲区时，跑再多种子也会给出 0% 假绿**：对照实验中哪怕把写报文网络延迟拉大至 2.0 s（两倍于 1.0 s 租约 TTL），200 个种子仍 0/200 漏检。原因在于 `gc_prob = 0` 时，持租节点每 0.25–0.55 s 准时续约，全仿真 15 秒内租约从未易主、`token_seq` 始终停在 1，迟到报文根本遇不到新主写入的 `tok = 2`。唯有注入冻结续约环路的 STW 停顿（或针对锁服务心跳的单向分区），租约才会易主并暴露缺陷——因此必须先借 TLA+ 看清协议失效的前置条件，再设计 DST 故障注入器覆盖面。
 
 ---
@@ -392,14 +392,14 @@ $$
 
 1. **隐性非确定性源**：业务代码若悄悄依赖哈希表随机盐（`PYTHONHASHSEED`、Go `map` 遍历）、`CLOCK_REALTIME`、裸线程池或异构 CPU 浮点舍入，同一种子会走出分叉路径。生产须靠静态 lint 禁裸调用，并在 CI 定期跑「同种子双跑哈希比对」自检。
 2. **模拟 I/O 与真实内核偏差**：虚拟网络与磁盘不覆盖 Linux `page cache` 在 `fsync` 失败后的脏页丢弃、NVMe 掉电乱序落盘与网卡驱动异常。
-3. **闭源与外部托管依赖**：强依赖闭源数据库或云托管队列时，单进程改造代价过高，须改用接口 Mock + Trace 校验，或下沉至 Antithesis 这类 Hypervisor 全系统确定性仿真[[4]](https://antithesis.com/blog/is_something_bugging_you/)。
-4. **活性验证需要静默恢复窗**：持续高频注错会令系统忙于反复选主而掩盖真实活锁；TigerBeetle 实践表明，每轮风暴后必须留出无故障静默期（Quiescence Window）检验集群能否在有界虚拟时间内重新收敛[[6]](https://tigerbeetle.com/blog/2023-07-06-simulation-testing-for-liveness)。
+3. **闭源与外部托管依赖**：强依赖闭源数据库或云托管队列时，单进程改造代价过高，须改用接口 Mock + Trace 校验，或下沉至 Antithesis 这类 Hypervisor 全系统确定性仿真[[18]](https://antithesis.com/blog/is_something_bugging_you/)。
+4. **活性验证需要静默恢复窗**：持续高频注错会令系统忙于反复选主而掩盖真实活锁；TigerBeetle 实践表明，每轮风暴后必须留出无故障静默期（Quiescence Window）检验集群能否在有界虚拟时间内重新收敛[[16]](https://tigerbeetle.com/blog/2023-07-06-simulation-testing-for-liveness)。
 
 ### 4.2 缝合规约漂移的四项工业级工程机制
 
 工业界已沉淀出四项防漂移工程机制，将 `codeAligned` 落实为机器可审计信号：
 
-1. **模型驱动测试生成与轨迹校验（借鉴 MongoDB eXtreme Modelling 经验）**：Davis 等人在 PVLDB 2020 论文中如实报告了两种路线的分野——在 MongoDB Server 上直接用抽象 TLA+ 规约对生产日志做模型驱动轨迹校验（MBTC）受限于抽象层与并发日志对齐成本而难以规模化落地，反而是从 TLA+ 模型自动生成操作序列来驱动真实实现测试（MBTCG，用于 Realm Sync）取得了显著成效[[9]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)。实践中可优先把 TLA+ 规约用于生成协议级边界测试序列，在状态转移粒度可控的核心模块再辅以轻量结构化 Trace 校验。
+1. **模型驱动测试生成与轨迹校验（借鉴 MongoDB eXtreme Modelling 经验）**：Davis 等人在 PVLDB 2020 论文中如实报告了两种路线的分野——在 MongoDB Server 上直接用抽象 TLA+ 规约对生产日志做模型驱动轨迹校验（MBTC）受限于抽象层与并发日志对齐成本而难以规模化落地，反而是从 TLA+ 模型自动生成操作序列来驱动真实实现测试（MBTCG，用于 Realm Sync）取得了显著成效[[12]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)。实践中可优先把 TLA+ 规约用于生成协议级边界测试序列，在状态转移粒度可控的核心模块再辅以轻量结构化 Trace 校验。
 2. **Spec-in-Repo 与路径绑定触发**：将 `.tla`、`.cfg`、`run_tlc.py` 与 DST 套件同仓管理；仅当 PR 触碰 `consensus/`、`failover/`、`lease/` 等核心协议路径时拉起三项必检机制，兼顾安全与常规迭代吞吐。
 3. **三层分级 CI 自动化回归流水线**：
    - **PR 同步必检机制（< 3 分钟，阻塞合入）**：重放全部历史失败种子回归库、跑核心 TLA+ 双配置 TLC、Hypothesis 有状态 PBT 与 50–200 个高强度 Buggify DST 种子，并在分支保护上关闭绕过必检项权限。
@@ -426,43 +426,43 @@ $$
 
 ## 参考文献
 
-[1] Jingyu Zhou, Meng Xu, Alexander Shraer, et al. *FoundationDB: A Distributed Unbundled Transactional Key Value Store*. Proceedings of the 2021 International Conference on Management of Data (SIGMOD '21), 2021. (https://www.foundationdb.org/files/fdb-paper.pdf)
+[1] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker, Michael Deardeuff. *How Amazon Web Services Uses Formal Methods*. Communications of the ACM, Vol. 58, No. 4, pp. 66–73, April 2015. [https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
 
-[2] FoundationDB Official Documentation. *Simulation and Testing*. Apple / FoundationDB Project. (https://apple.github.io/foundationdb/testing.html)
+[2] Ron Pressler. *TLA+ in Practice and Theory, Part 1: The Principles of TLA+*. Parallel Universe / Personal Technical Series. [https://pron.github.io/posts/tlaplus_part1](https://pron.github.io/posts/tlaplus_part1)
 
-[3] Will Wilson. *Testing Distributed Systems w/ Deterministic Simulation*. Strange Loop Conference, 2014. (https://www.youtube.com/watch?v=4fFDFbi3toc)
+[3] Koen Claessen, John Hughes. *QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs*. Proceedings of the Fifth ACM SIGPLAN International Conference on Functional Programming (ICFP '00), pp. 268–279, 2000. [https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)
 
-[4] Will Wilson. *Is Something Bugging You?* Antithesis Engineering Blog. (https://antithesis.com/blog/is_something_bugging_you/)
+[4] David R. MacIver, Zac Hatfield-Dodds, and Many Contributors. *Hypothesis: A new approach to property-based testing*. Journal of Open Source Software (JOSS), 4(43), 1891, 2019. [https://joss.theoj.org/papers/10.21105/joss.01891](https://joss.theoj.org/papers/10.21105/joss.01891)
 
-[5] TigerBeetle Official Documentation. *VOPR: Deterministic Simulation Testing*. TigerBeetle Project. (https://docs.tigerbeetle.com/concepts/safety/)
+[5] Will Wilson. *Testing Distributed Systems w/ Deterministic Simulation*. Strange Loop Conference, 2014. [https://www.youtube.com/watch?v=4fFDFbi3toc](https://www.youtube.com/watch?v=4fFDFbi3toc)
 
-[6] TigerBeetle Engineering Blog. *Simulation Testing for Liveness*. TigerBeetle, July 2023. (https://tigerbeetle.com/blog/2023-07-06-simulation-testing-for-liveness)
+[6] Kyle Kingsbury. *Strong Consistency Models*. Jepsen.io. [https://jepsen.io/consistency](https://jepsen.io/consistency)
 
-[7] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker, Michael Deardeuff. *How Amazon Web Services Uses Formal Methods*. Communications of the ACM, Vol. 58, No. 4, pp. 66–73, April 2015. (https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
+[7] Kyle Kingsbury. *Distributed Systems Safety Research Analyses*. Jepsen.io. [https://jepsen.io/analyses](https://jepsen.io/analyses)
 
-[8] James Bornholt, Rajeev Joshi, Vytautas Astrauskas, et al. *Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3*. Proceedings of the ACM SIGOPS 28th Symposium on Operating Systems Principles (SOSP '21), 2021. (https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3)
+[8] Leslie Lamport. *Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers*. Addison-Wesley, 2002. [https://lamport.azurewebsites.net/tla/book.html](https://lamport.azurewebsites.net/tla/book.html)
 
-[9] A. Jesse Jiryu Davis, Max Hirschhorn, Judah Schvimer. *eXtreme Modelling in Practice*. Proceedings of the VLDB Endowment (PVLDB), Vol. 13, No. 9, pp. 1346–1358, 2020. (https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)
+[9] Leslie Lamport, Yuan Yu. *The TLC Model Checker*. Microsoft Research / TLA+ Official Site. [https://lamport.azurewebsites.net/tla/tools.html](https://lamport.azurewebsites.net/tla/tools.html)
 
-[10] Ron Pressler. *TLA+ in Practice and Theory, Part 1: The Principles of TLA+*. Parallel Universe / Personal Technical Series. (https://pron.github.io/posts/tlaplus_part1)
+[10] Jingyu Zhou, Meng Xu, Alexander Shraer, et al. *FoundationDB: A Distributed Unbundled Transactional Key Value Store*. Proceedings of the 2021 International Conference on Management of Data (SIGMOD '21), 2021. [https://www.foundationdb.org/files/fdb-paper.pdf](https://www.foundationdb.org/files/fdb-paper.pdf)
 
-[11] Koen Claessen, John Hughes. *QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs*. Proceedings of the Fifth ACM SIGPLAN International Conference on Functional Programming (ICFP '00), pp. 268–279, 2000. (https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)
+[11] TigerBeetle Official Documentation. *VOPR: Deterministic Simulation Testing*. TigerBeetle Project. [https://docs.tigerbeetle.com/concepts/safety/](https://docs.tigerbeetle.com/concepts/safety/)
 
-[12] David R. MacIver, Zac Hatfield-Dodds, and Many Contributors. *Hypothesis: A new approach to property-based testing*. Journal of Open Source Software (JOSS), 4(43), 1891, 2019. (https://joss.theoj.org/papers/10.21105/joss.01891)
+[12] A. Jesse Jiryu Davis, Max Hirschhorn, Judah Schvimer. *eXtreme Modelling in Practice*. Proceedings of the VLDB Endowment (PVLDB), Vol. 13, No. 9, pp. 1346–1358, 2020. [https://www.vldb.org/pvldb/vol13/p1346-davis.pdf](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)
 
-[13] Hypothesis Official Documentation. *Hypothesis: Stateful Testing, Shrinking, and Example Database*. HypothesisWorks. (https://hypothesis.readthedocs.io/en/latest/)
+[13] Hypothesis Official Documentation. *Hypothesis: Stateful Testing, Shrinking, and Example Database*. HypothesisWorks. [https://hypothesis.readthedocs.io/en/latest/](https://hypothesis.readthedocs.io/en/latest/)
 
-[14] Kyle Kingsbury. *Strong Consistency Models*. Jepsen.io. (https://jepsen.io/consistency)
+[14] James Bornholt, Rajeev Joshi, Vytautas Astrauskas, et al. *Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3*. Proceedings of the ACM SIGOPS 28th Symposium on Operating Systems Principles (SOSP '21), 2021. [https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3](https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3)
 
-[15] Kyle Kingsbury. *Distributed Systems Safety Research Analyses*. Jepsen.io. (https://jepsen.io/analyses)
+[15] FoundationDB Official Documentation. *Simulation and Testing*. Apple / FoundationDB Project. [https://apple.github.io/foundationdb/testing.html](https://apple.github.io/foundationdb/testing.html)
 
-[16] Leslie Lamport. *Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers*. Addison-Wesley, 2002. (https://lamport.azurewebsites.net/tla/book.html)
+[16] TigerBeetle Engineering Blog. *Simulation Testing for Liveness*. TigerBeetle, July 2023. [https://tigerbeetle.com/blog/2023-07-06-simulation-testing-for-liveness](https://tigerbeetle.com/blog/2023-07-06-simulation-testing-for-liveness)
 
-[17] Leslie Lamport, Yuan Yu. *The TLC Model Checker*. Microsoft Research / TLA+ Official Site. (https://lamport.azurewebsites.net/tla/tools.html)
+[17] Tokio Project. *Announcing Turmoil: Deterministic Simulation Testing for Distributed Systems in Rust*. Tokio Official Blog, January 2023. [https://tokio.rs/blog/2023-01-03-announcing-turmoil](https://tokio.rs/blog/2023-01-03-announcing-turmoil)
 
-[18] Tokio Project. *Announcing Turmoil: Deterministic Simulation Testing for Distributed Systems in Rust*. Tokio Official Blog, January 2023. (https://tokio.rs/blog/2023-01-03-announcing-turmoil)
+[18] Will Wilson. *Is Something Bugging You?* Antithesis Engineering Blog. [https://antithesis.com/blog/is_something_bugging_you/](https://antithesis.com/blog/is_something_bugging_you/)
 
-[19] Martin Kleppmann. *How to do distributed locking*. Martin Kleppmann's Blog, February 2016. (https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
+[19] Martin Kleppmann. *How to do distributed locking*. Martin Kleppmann's Blog, February 2016. [https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
 
 ---
 

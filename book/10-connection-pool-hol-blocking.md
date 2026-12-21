@@ -29,7 +29,7 @@
 
 在微服务与云原生数据库并存的生产体系里，用户请求很少只经过单台服务器：流量先抵达接入网关（A 跳）完成鉴权与路由，再进入中间聚合服务（B 跳）拼装业务逻辑，最后经由有界连接池向底层存储引擎（C 跳）发起同步读写。这套经典的 3 跳串联拓扑在平稳期顺滑如水，却在局部性能退化（Brownout）时频繁演出一种令值班工程师百思不得其解的崩塌：下游数据库明明没有宕机，监控面板上每秒仍在吭哧吭哧完成一百七十多笔查询，CPU 与磁盘 IOPS 满负荷运转，但最前端网关看到的业务成功率却直挺挺掉成 0%，整整二十多秒连一笔有效响应都交付不出去。
 
-按静态供需算术去复盘，数字完全对不上号。入口流量 200 req/s，下游存储在慢查询期间仍有 173.9 req/s 物理吞吐，供需缺口不过 13%（约 26 req/s）。直觉会告诉我们，哪怕多出来的那 26 req/s 全部超时，其余八成以上请求也理应照常成功。为何区区 13% 的容量缺口，在多跳链路里会被放大成 100% 的彻底停服[[1]](https://sre.google/sre-book/addressing-cascading-failures/)[[18]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)？答案就在三个相互咬合的动态机制里：上游连接池同步占坑（Connection Pool Exhaustion）、FIFO 队列队头阻塞（Head-of-Line Blocking）与缺失截止时间传递所制造的僵尸工作（Zombie Work）。
+按静态供需算术去复盘，数字完全对不上号。入口流量 200 req/s，下游存储在慢查询期间仍有 173.9 req/s 物理吞吐，供需缺口不过 13%（约 26 req/s）。直觉会告诉我们，哪怕多出来的那 26 req/s 全部超时，其余八成以上请求也理应照常成功。为何区区 13% 的容量缺口，在多跳链路里会被放大成 100% 的彻底停服[[1]](https://sre.google/sre-book/addressing-cascading-failures/)[[2]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)？答案就在三个相互咬合的动态机制里：上游连接池同步占坑（Connection Pool Exhaustion）、FIFO 队列队头阻塞（Head-of-Line Blocking）与缺失截止时间传递所制造的僵尸工作（Zombie Work）。
 
 ### 1.1 静态 Little 定律与逐跳局部超时的双重失明
 
@@ -39,7 +39,7 @@ $$L_{B,\text{healthy}} = 200\text{ req/s} \times 0.018\text{ s} = 3.6\text{ conn
 
 工程团队顺理成章把 B 跳连接池容量设为 `pool_size = 20`（足足留出 5.5 倍安全余量），C 跳工作槽同样配到 20（健康吞吐上限 2000 req/s），并在 B 连接池前方挂上一个容量 600 的默认 FIFO 等待队列吸收突发。
 
-第二套规则是「逐跳各自配置宽松的局部超时」[[3]](https://grpc.io/blog/deadlines/)。最前端网关承诺用户的端到端 SLO 截止时间是 200 ms，但 B 跳与 C 跳分属不同研发小组，协议头既不传递上游剩余预算，各团队又不愿因为偶发慢查询触发自己模块的超时告警，于是 B 跳调用 C 跳的 socket 超时往往写死为 3 s 甚至 5 s，C 跳数据库根本没开 `statement_timeout`[[10]](https://www.postgresql.org/docs/current/runtime-config-connection.html)。
+第二套规则是「逐跳各自配置宽松的局部超时」[[3]](https://grpc.io/blog/deadlines/)。最前端网关承诺用户的端到端 SLO 截止时间是 200 ms，但 B 跳与 C 跳分属不同研发小组，协议头既不传递上游剩余预算，各团队又不愿因为偶发慢查询触发自己模块的超时告警，于是 B 跳调用 C 跳的 socket 超时往往写死为 3 s 甚至 5 s，C 跳数据库根本没开 `statement_timeout`[[4]](https://www.postgresql.org/docs/current/runtime-config-connection.html)。
 
 在单元测试和常规稳态压测里，这套设计毫无破绽：单跳压测下 B 池水位不到 20%、队列深度恒为 0；Mock 单测验证单笔慢查询也能在局部超时内返回。然而静态均值恰恰掩盖了连接持有时间拉长引发的并发乘法爆炸——一旦下游 C 因为索引失真、锁竞争或后台 Compaction 停顿，服务耗时从 10 ms 退化到 115 ms，B 跳每根连接槽的持有时间同步拉长 6.8 倍至 123 ms（`8 ms + 115 ms`），承载同样 200 req/s 所需的在途连接数瞬间飙升为：
 
@@ -56,9 +56,9 @@ $$L_{B,\text{fault}} = 200\text{ req/s} \times 0.123\text{ s} = 24.6\text{ conne
 图 1 勾勒了四个致命的时间节点：
 
 1. **故障第 1 秒（t=10..11s）**：C 跳降速到 115 ms，`b_wait` 冲到 38。即便按 C 跳极限 173.9 req/s 算，排在第 38 位的请求光在队列里等待就需要 $`38 / 173.9 \approx 218\text{ ms}`$，还没拿到连接槽就已经突破前端 200 ms 的端到端 Deadline。
-2. **故障第 2 秒（t=11..12s）**：队列深度越过 56 并继续冲向 600。在 FIFO 规则下，队首永远是整个队列里等待最久、早已超时作废的旧请求。因为 B 与 C 不知道前端早已向用户返回超时，B 仍忠实地从队首弹出这具「尸体」，分配连接槽并送进 C 跳吃掉 115 ms 宝贵算力[[5]](https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/)[[7]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)。
+2. **故障第 2 秒（t=11..12s）**：队列深度越过 56 并继续冲向 600。在 FIFO 规则下，队首永远是整个队列里等待最久、早已超时作废的旧请求。因为 B 与 C 不知道前端早已向用户返回超时，B 仍忠实地从队首弹出这具「尸体」，分配连接槽并送进 C 跳吃掉 115 ms 宝贵算力[[5]](https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/)[[6]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)。
 3. **稳态僵尸死锁期（t=14..32s）**：`b_wait` 最终胀满至上限 600，满队排空耗时高达 $`W_{q,\text{full}} = 600 / 173.91 \approx 3.45\text{ s}`$（200 ms 预算的 17.2 倍）。每笔刚进大门、原本 129 ms 就有望交付的新鲜请求，全被塞在 600 具过期尸体尾部熬满三秒半。下游每秒仍拼命跑完一百六十多笔查询，但返还的每一份结果都是无人认领的僵尸响应，有效吞吐精准归零[[1]](https://sre.google/sre-book/addressing-cascading-failures/)。
-4. **恢复瞬间的二次余震（t=32..33s）**：等到 t=32s 慢查询修复，C 跳恢复 2000 req/s 处理能力，但 `b_wait` 里还压着整整 600 笔存量死债。恢复首秒（t=33s）C 跳被迫先吞下 726 次僵尸执行（单秒总查询量飙到日常的 4 倍），随后才轮到新鲜请求重见天日。如果前端再叠加无界重试（参见 [VER-09](./09-metastable-retry-storm.md)），系统甚至在故障撤除后也再难脱困[[17]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)。
+4. **恢复瞬间的二次余震（t=32..33s）**：等到 t=32s 慢查询修复，C 跳恢复 2000 req/s 处理能力，但 `b_wait` 里还压着整整 600 笔存量死债。恢复首秒（t=33s）C 跳被迫先吞下 726 次僵尸执行（单秒总查询量飙到日常的 4 倍），随后才轮到新鲜请求重见天日。如果前端再叠加无界重试（参见 [VER-09](./09-metastable-retry-storm.md)），系统甚至在故障撤除后也再难脱困[[7]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)。
 
 ### 1.3 两类「队头阻塞」的物理分层与跨接口连带受波及
 
@@ -67,12 +67,12 @@ $$L_{B,\text{fault}} = 200\text{ req/s} \times 0.123\text{ s} = 24.6\text{ conne
 | 对比维度 | 传输层队头阻塞（HTTP/1.1 与 HTTP/2 over TCP） | 应用层连接池与 FIFO 队列队头阻塞（本章焦点） |
 |---|---|---|
 | 阻塞物理位置 | 内核 TCP 按序接收缓冲或 HTTP/1.1 单连接串行管道 | 应用层有限连接槽（`pool_size`）、工作线程池与前置 FIFO 等待队列（`b_wait`） |
-| 触发根因 | 底层网络单包丢失令同一 TCP 连接上全部多路复用流被迫等重传（IETF RFC 9113）[[14]](https://datatracker.ietf.org/doc/html/rfc9113) | 下游耗时膨胀令在途并发需求 $`\lambda \cdot E[T_{\text{hold}}]`$ 越过连接池上限，队列按 FIFO 老化超期 |
-| 升级 HTTP/3 / QUIC 能否根治 | 能根除跨流传输层 HoL（QUIC 为独立流提供隔离重传，IETF RFC 9114）[[15]](https://datatracker.ietf.org/doc/html/rfc9114) | 完全不能；即便数据中心机房链路零丢包、微秒级 RTT，连接池打满叠加 FIFO 仍触发 100% 僵尸吞噬 |
+| 触发根因 | 底层网络单包丢失令同一 TCP 连接上全部多路复用流被迫等重传（IETF RFC 9113）[[8]](https://datatracker.ietf.org/doc/html/rfc9113) | 下游耗时膨胀令在途并发需求 $`\lambda \cdot E[T_{\text{hold}}]`$ 越过连接池上限，队列按 FIFO 老化超期 |
+| 升级 HTTP/3 / QUIC 能否根治 | 能根除跨流传输层 HoL（QUIC 为独立流提供隔离重传，IETF RFC 9114）[[9]](https://datatracker.ietf.org/doc/html/rfc9114) | 完全不能；即便数据中心机房链路零丢包、微秒级 RTT，连接池打满叠加 FIFO 仍触发 100% 僵尸吞噬 |
 | 观测特征签名 | TCP 重传率飙升、不相关小响应同步卡顿、多连接分片即缓解 | TCP 零重传、下游数据库 CPU/QPS 持续满载、连接池 `wait_time` 飙破客户端超时线且 Goodput 归零 |
-| 真实治理原语 | QUIC / HTTP/3、多连接分片、拥塞控制调优 | 连接池水位对齐、全链路剩余 Deadline 传播、有界 Adaptive LIFO / CoDel 与快速弃载[[6]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)[[8]](https://datatracker.ietf.org/doc/html/rfc8289) |
+| 真实治理原语 | QUIC / HTTP/3、多连接分片、拥塞控制调优 | 连接池水位对齐、全链路剩余 Deadline 传播、有界 Adaptive LIFO / CoDel 与快速弃载[[10]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)[[11]](https://datatracker.ietf.org/doc/html/rfc8289) |
 
-在多接口共享同一连接池的真实服务里，这种应用层 HoL 还会引发跨接口连带受波及：只需 40 req/s 耗时 500 ms 的低频报表导出查询，就能按 Little 定律（$`40 \times 0.500 = 20`$）吞光全部 20 根连接槽，把同池里占比 90% 的健康核心交易一并堵死。这类资源池耗尽引发的连带受波及，正是 OSDI 2022 实证研究与 AWS Kinesis 2020 扩容崩塌事故（见 [PM-07｜AWS Kinesis 2020 扩容崩塌](https://zyaochen.github.io/outage-anatomy/07-aws-kinesis-2020-threads/)）反复解剖的经典放大器[[18]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)。
+在多接口共享同一连接池的真实服务里，这种应用层 HoL 还会引发跨接口连带受波及：只需 40 req/s 耗时 500 ms 的低频报表导出查询，就能按 Little 定律（$`40 \times 0.500 = 20`$）吞光全部 20 根连接槽，把同池里占比 90% 的健康核心交易一并堵死。这类资源池耗尽引发的连带受波及，正是 OSDI 2022 实证研究与 AWS Kinesis 2020 扩容崩塌事故（见 [PM-07｜AWS Kinesis 2020 扩容崩塌](https://zyaochen.github.io/outage-anatomy/07-aws-kinesis-2020-threads/)）反复解剖的经典放大器[[2]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)。
 
 ---
 
@@ -170,8 +170,8 @@ $$L_{B,\text{fault}} = 200\text{ req/s} \times 0.123\text{ s} = 24.6\text{ conne
 
 这不到 75 行代码凝练了三项极易写错的工程约定：
 
-1. **逐跳单调收窄的最小可行预算门槛（`30 ms → 25 ms → 20 ms`）**：治理路径不傻等到 `deadline - now <= 0` 才丢弃，而是在每一跳入口与出队点提前剔除剩余时间不足以穿越后续物理底噪的「必死残血请求」，把稀缺连接槽留给真正有救的请求[[2]](https://sre.google/sre-book/handling-overload/)[[4]](https://grpc.io/docs/guides/deadlines/)。
-2. **下游弃载必须原子触发上游连接槽归还**：`enter_c` 与 `c_done` 的 `while c_wait:` 循环在弃载后都立即调用 `finish_b_conn()`。生产代码若在超时取消分支漏掉释放或重建底层连接，几秒内就会酿成连接泄漏[[16]](https://pkg.go.dev/context)。
+1. **逐跳单调收窄的最小可行预算门槛（`30 ms → 25 ms → 20 ms`）**：治理路径不傻等到 `deadline - now <= 0` 才丢弃，而是在每一跳入口与出队点提前剔除剩余时间不足以穿越后续物理底噪的「必死残血请求」，把稀缺连接槽留给真正有救的请求[[12]](https://sre.google/sre-book/handling-overload/)[[13]](https://grpc.io/docs/guides/deadlines/)。
+2. **下游弃载必须原子触发上游连接槽归还**：`enter_c` 与 `c_done` 的 `while c_wait:` 循环在弃载后都立即调用 `finish_b_conn()`。生产代码若在超时取消分支漏掉释放或重建底层连接，几秒内就会酿成连接泄漏[[14]](https://pkg.go.dev/context)。
 3. **双端队列一行切换 FIFO / LIFO 与零时延清洗**：出队统一用 `b_wait.popleft()`，Buggy 的 `append` 是 FIFO，Fixed 的 `appendleft` 是 LIFO；归还连接时的 `while b_wait:` 循环单次即可洗净栈顶全部 `rem < 25 ms` 的过期请求。
 
 ### 2.2 四道止血闸门的预算边界与状态转移
@@ -203,7 +203,7 @@ $$E[S_C]^* = \frac{P_B}{\lambda} - E[S_B] = \frac{20}{200} - 0.008 = 92\text{ ms
 
 #### 方程二：FIFO 队头老化定理与「放宽超时无效论」
 
-持续过载（$`\lambda = 200 > C_{\text{chain}} = 162.60`$）时，对比 FIFO + Deadline 与 LIFO + Deadline 两种队序下请求进入 C 跳时握有的剩余预算 $`R_C`$[[5]](https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/)[[6]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)：
+持续过载（$`\lambda = 200 > C_{\text{chain}} = 162.60`$）时，对比 FIFO + Deadline 与 LIFO + Deadline 两种队序下请求进入 C 跳时握有的剩余预算 $`R_C`$[[5]](https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/)[[10]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)：
 
 - **FIFO + Deadline 陷入队头老化**：等待队列 $`Q_B`$ 持续攀升，直至队首排队时长 $`W_{q,B}`$ 顶上闸门 2 的截断线 $`D - E[S_A] - g_2`$（默认 169 ms），将队列钉死在准死常驻深度：
   $$Q_{B,\text{FIFO}}^* \approx C_{\text{chain}} \cdot \left(D - E[S_A] - g_2\right)$$
@@ -220,7 +220,7 @@ $$E[S_C]^* = \frac{P_B}{\lambda} - E[S_B] = \frac{20}{200} - 0.008 = 92\text{ ms
 
 $$\max |Q_C| = \min\!\left(P_B - P_C,\; C_C \cdot (D - E[S_A] - E[S_B] - g_3)\right)$$
 
-只要 $`P_B - P_C`$ 超过 `c_wait` 的闸门 4 截断深度（默认峰值约 54 条），上游 B 跳的 LIFO 队列就会完全空转（`max_bq → 0`），全部排队整体下沉到下游 FIFO 队列 `c_wait`，让精心设计的 LIFO + Deadline 原地退化回队头老化泥沼[[9]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)。
+只要 $`P_B - P_C`$ 超过 `c_wait` 的闸门 4 截断深度（默认峰值约 54 条），上游 B 跳的 LIFO 队列就会完全空转（`max_bq → 0`），全部排队整体下沉到下游 FIFO 队列 `c_wait`，让精心设计的 LIFO + Deadline 原地退化回队头老化泥沼[[15]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)。
 
 ---
 
@@ -354,7 +354,7 @@ t=33s 这一秒极具排障警示意义：慢查询刚在 t=32s 修复，无传�
 | 100（过扩 5.0x） | 0.00 / 581 / 80 | 64.89 req/s（-46.7%） | 61.9% | 0 | 54 |
 | 200（过扩 10.0x） | 0.00 / 321 / 180 | 64.89 req/s（-46.7%） | 61.9% | 0 | 54 |
 
-最后两列 `max_bq` 与 `max_cq` 的此消彼长，为 HikariCP 著名的 *About Pool Sizing* 论断提供了最硬的动力学证词[[9]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)：当 `b_pool_size = 20` 精准对齐 `c_workers` 时，`max_cq = 0`，全部超载被拦在支持 LIFO 的 `b_wait` 中，跑出峰值 121.83 req/s。盲目扩池至 100 后，表面上 B 服务的连接池排队告警清零了（`max_bq = 0`），实际却把排队整体推进下游默认 FIFO 的 `c_wait`（`max_cq = 54`），重燃队头老化，把有效吞吐硬生生腰斩 46.7% 至 64.89 req/s。
+最后两列 `max_bq` 与 `max_cq` 的此消彼长，为 HikariCP 著名的 *About Pool Sizing* 论断提供了最硬的动力学证词[[15]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)：当 `b_pool_size = 20` 精准对齐 `c_workers` 时，`max_cq = 0`，全部超载被拦在支持 LIFO 的 `b_wait` 中，跑出峰值 121.83 req/s。盲目扩池至 100 后，表面上 B 服务的连接池排队告警清零了（`max_bq = 0`），实际却把排队整体推进下游默认 FIFO 的 `c_wait`（`max_cq = 54`），重燃队头老化，把有效吞吐硬生生腰斩 46.7% 至 64.89 req/s。
 
 ### 3.5 四道闸门阈值敏感度检验：宽阔平原与误杀红线
 
@@ -384,26 +384,26 @@ t=33s 这一秒极具排障警示意义：慢查询刚在 t=32s 修复，无传�
 |---|---|---|
 | 重试风暴耦合 | 入口为恒定外生泊松流（200 req/s），未叠加客户端超时重试 | 叠加无界重试会令故障后无法自愈而堕入亚稳态（参见 [VER-09](./09-metastable-retry-storm.md)）；须将全链路 Deadline 与 10% 令牌桶重试预算成对落地 |
 | 多业务流量混跑与舱壁 | 单一流量类别共享 20 槽，无快慢接口区分与优先级 | 混跑慢报表与核心交易易触发跨接口连带受波及；须按延迟分档与关键度拆分舱壁连接池，限制慢查询并发占比 |
-| 同步 1:1 占坑 vs 多路复用 | 请求独占连接槽直至 C 返回，未建 HTTP/2 多流或事务级连接池 | HTTP/2 虽复用 TCP 但下游线程池与 `max_requests` 仍构成并发槽且叠加 TCP HoL[[14]](https://datatracker.ietf.org/doc/html/rfc9113)；数据库前部署 PgBouncer 事务级复用可压缩空闲会话占坑[[11]](https://www.pgbouncer.org/features.html) |
+| 同步 1:1 占坑 vs 多路复用 | 请求独占连接槽直至 C 返回，未建 HTTP/2 多流或事务级连接池 | HTTP/2 虽复用 TCP 但下游线程池与 `max_requests` 仍构成并发槽且叠加 TCP HoL[[8]](https://datatracker.ietf.org/doc/html/rfc9113)；数据库前部署 PgBouncer 事务级复用可压缩空闲会话占坑[[16]](https://www.pgbouncer.org/features.html) |
 | 执行中主动中断 | 仅在入/出队拦截，进入 `start_c` 后会跑完完整 `st` | Go `context` 触发的 gRPC `RST_STREAM` 与 PostgreSQL `statement_timeout` 可中途止损，把僵尸比压到 23% 以下；但须权衡长写事务回滚的 Undo 成本 |
-| 单机虚拟时钟 vs 跨机时钟偏置 | 单一虚拟时钟 `eng.now`，直接传递绝对时间戳 `deadline` | 真实宿主机间存在毫秒级 NTP 时钟偏置，跨跳传绝对墙钟会误杀健康请求；协议层须传「相对剩余时长」并在本跳换算单调时钟[[4]](https://grpc.io/docs/guides/deadlines/) |
+| 单机虚拟时钟 vs 跨机时钟偏置 | 单一虚拟时钟 `eng.now`，直接传递绝对时间戳 `deadline` | 真实宿主机间存在毫秒级 NTP 时钟偏置，跨跳传绝对墙钟会误杀健康请求；协议层须传「相对剩余时长」并在本跳换算单调时钟[[13]](https://grpc.io/docs/guides/deadlines/) |
 
 ### 4.2 从仿真机制映射到真实生产组件
 
 #### 1. 传输协议与运行时层：相对剩余预算与取消树
 
-- **gRPC `grpc-timeout` 与上下文取消树**：gRPC 在传输头里用相对时长（如 180m）编码剩余预算，彻底免疫跨机 NTP 偏差[[3]](https://grpc.io/blog/deadlines/)[[4]](https://grpc.io/docs/guides/deadlines/)。入口按接口 SLO 设定唯一源头 Deadline，服务内经 Go `context.WithDeadline` 向下透传并自动扣减已耗时，废除各跳各自写死 3000 ms 局部超时的做法；上游超时或断连时取消树自动广播至全部分支，杜绝孤儿占坑[[16]](https://pkg.go.dev/context)。
-- **Envoy Proxy 网关与并发上限**：统一经 `x-envoy-upstream-rq-timeout-ms` 透传总预算，约束单次尝试超时不超过总超时[[12]](https://www.envoyproxy.io/docs/envoy/latest/faq/configuration/timeouts)，并在 `circuit_breakers.thresholds` 中给上游集群设死有界的 `max_connections`、`max_pending_requests` 与 `max_requests`[[13]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)。
+- **gRPC `grpc-timeout` 与上下文取消树**：gRPC 在传输头里用相对时长（如 180m）编码剩余预算，彻底免疫跨机 NTP 偏差[[3]](https://grpc.io/blog/deadlines/)[[13]](https://grpc.io/docs/guides/deadlines/)。入口按接口 SLO 设定唯一源头 Deadline，服务内经 Go `context.WithDeadline` 向下透传并自动扣减已耗时，废除各跳各自写死 3000 ms 局部超时的做法；上游超时或断连时取消树自动广播至全部分支，杜绝孤儿占坑[[14]](https://pkg.go.dev/context)。
+- **Envoy Proxy 网关与并发上限**：统一经 `x-envoy-upstream-rq-timeout-ms` 透传总预算，约束单次尝试超时不超过总超时[[17]](https://www.envoyproxy.io/docs/envoy/latest/faq/configuration/timeouts)，并在 `circuit_breakers.thresholds` 中给上游集群设死有界的 `max_connections`、`max_pending_requests` 与 `max_requests`[[18]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)。
 
 #### 2. 队列调度层：Adaptive LIFO 与 CoDel 驻留时间判据
 
-纯静态 LIFO 在轻度突发下可能令栈底少量请求遭遇饥饿。成熟实践是将 LIFO 与 IETF RFC 8289 的 CoDel 驻留时间判据结合为 Adaptive LIFO + CoDel[[6]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)[[8]](https://datatracker.ietf.org/doc/html/rfc8289)：只要连续监测窗口（如 100 ms）内最小队列驻留时间低于目标值（如 5 ms），坚持 FIFO 保障公平；一旦最小驻留时间持续超标、确认「常驻恶队列」形成，立刻切换 LIFO 优先服务最新鲜请求，并同步清理栈底超期与预算不足的请求，杜绝内存堆积与恢复瞬间僵尸海啸。
+纯静态 LIFO 在轻度突发下可能令栈底少量请求遭遇饥饿。成熟实践是将 LIFO 与 IETF RFC 8289 的 CoDel 驻留时间判据结合为 Adaptive LIFO + CoDel[[10]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)[[11]](https://datatracker.ietf.org/doc/html/rfc8289)：只要连续监测窗口（如 100 ms）内最小队列驻留时间低于目标值（如 5 ms），坚持 FIFO 保障公平；一旦最小驻留时间持续超标、确认「常驻恶队列」形成，立刻切换 LIFO 优先服务最新鲜请求，并同步清理栈底超期与预算不足的请求，杜绝内存堆积与恢复瞬间僵尸海啸。
 
 #### 3. 连接池与存储层：集群总并发对齐、事务复用与语句超时
 
-1. **按集群总和对齐下游并发，严防 HPA 扩容乘法漂移**：若数据库最优有效并发为 `C_eff`[[9]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)，上游服务有 `N_pods` 个实例，单实例连接池上限 `P_pod` 须满足 $`N_{\text{pods}} \times P_{\text{pod}} \le \alpha \cdot C_{\text{eff}}`$（$`\alpha \in [1.0, 1.2]`$）。大促 HPA 将 Pod 从 20 扩至 80 时，总连接数会瞬间翻四倍击穿数据库 `max_connections` 或把排队压进内核 FIFO，须随实例规模联动收敛单机池大小或收敛至代理层[[10]](https://www.postgresql.org/docs/current/runtime-config-connection.html)。
-2. **部署 PgBouncer 事务级连接池代理**：在应用与 PostgreSQL 之间采用 Transaction Pooling 模式，上层维持数千长连接而后端仅在实际执行 SQL 事务的几毫秒借用物理连接槽，把应用本地处理与空闲等待彻底移出数据库并发占坑[[11]](https://www.pgbouncer.org/features.html)。
-3. **动态写入 `statement_timeout`**：发起 SQL 前将剩余 Deadline 扣去返程裕度注入 PostgreSQL `SET LOCAL statement_timeout`（或 MySQL `MAX_EXECUTION_TIME`）[[10]](https://www.postgresql.org/docs/current/runtime-config-connection.html)，确保即便应用崩溃或半开断连，慢查询也能在存储层按时自断。
+1. **按集群总和对齐下游并发，严防 HPA 扩容乘法漂移**：若数据库最优有效并发为 `C_eff`[[15]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)，上游服务有 `N_pods` 个实例，单实例连接池上限 `P_pod` 须满足 $`N_{\text{pods}} \times P_{\text{pod}} \le \alpha \cdot C_{\text{eff}}`$（$`\alpha \in [1.0, 1.2]`$）。大促 HPA 将 Pod 从 20 扩至 80 时，总连接数会瞬间翻四倍击穿数据库 `max_connections` 或把排队压进内核 FIFO，须随实例规模联动收敛单机池大小或收敛至代理层[[4]](https://www.postgresql.org/docs/current/runtime-config-connection.html)。
+2. **部署 PgBouncer 事务级连接池代理**：在应用与 PostgreSQL 之间采用 Transaction Pooling 模式，上层维持数千长连接而后端仅在实际执行 SQL 事务的几毫秒借用物理连接槽，把应用本地处理与空闲等待彻底移出数据库并发占坑[[16]](https://www.pgbouncer.org/features.html)。
+3. **动态写入 `statement_timeout`**：发起 SQL 前将剩余 Deadline 扣去返程裕度注入 PostgreSQL `SET LOCAL statement_timeout`（或 MySQL `MAX_EXECUTION_TIME`）[[4]](https://www.postgresql.org/docs/current/runtime-config-connection.html)，确保即便应用崩溃或半开断连，慢查询也能在存储层按时自断。
 
 ![多跳连接池容量、排队策略与全链路 Deadline 治理选型决策树](assets/10-connection-pool-hol-blocking/fig-06.svg)
 
@@ -431,41 +431,41 @@ t=33s 这一秒极具排障警示意义：慢查询刚在 t=32s 修复，无传�
 
 ## 参考文献
 
-[1] Mike Ulrich. *Addressing Cascading Failures*. Site Reliability Engineering, Chapter 22, Google / O'Reilly (https://sre.google/sre-book/addressing-cascading-failures/)
+[1] Mike Ulrich. *Addressing Cascading Failures*. Site Reliability Engineering, Chapter 22, Google / O'Reilly [https://sre.google/sre-book/addressing-cascading-failures/](https://sre.google/sre-book/addressing-cascading-failures/)
 
-[2] Alejandro Forero Cuervo. *Handling Overload*. Site Reliability Engineering, Chapter 21, Google / O'Reilly (https://sre.google/sre-book/handling-overload/)
+[2] Lexiang Huang, Matthew Magnusson, Abishek Bangalore Muralikrishna, Salman Estyak, Rebecca Isaacs, Abutalib Aghayev, Timothy Zhu, Aleksey Charapko. *Metastable Failures in the Wild*. USENIX OSDI 2022 [https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)
 
-[3] Eric Anderson. *gRPC and Deadlines*. gRPC Official Blog (https://grpc.io/blog/deadlines/)
+[3] Eric Anderson. *gRPC and Deadlines*. gRPC Official Blog [https://grpc.io/blog/deadlines/](https://grpc.io/blog/deadlines/)
 
-[4] gRPC Authors. *Deadlines*. gRPC Official Guides (https://grpc.io/docs/guides/deadlines/)
+[4] PostgreSQL Global Development Group. *Server Configuration — Connections and Authentication*. PostgreSQL Official Documentation [https://www.postgresql.org/docs/current/runtime-config-connection.html](https://www.postgresql.org/docs/current/runtime-config-connection.html)
 
-[5] David Yanacek. *Avoiding insurmountable queue backlogs*. Amazon Builders' Library (https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/)
+[5] David Yanacek. *Avoiding insurmountable queue backlogs*. Amazon Builders' Library [https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/](https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/)
 
-[6] David Yanacek. *Using load shedding to avoid overload*. Amazon Builders' Library (https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)
+[6] Marc Brooker. *Timeouts, retries, and backoff with jitter*. Amazon Builders' Library [https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
 
-[7] Marc Brooker. *Timeouts, retries, and backoff with jitter*. Amazon Builders' Library (https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
+[7] Nathan Bronson, Abutalib Aghayev, Aleksey Charapko, Timothy Zhu. *Metastable Failures in Distributed Systems*. ACM HotOS 2021 [https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)
 
-[8] K. Nichols, V. Jacobson, A. McGregor, J. Iyengar. *Controlled Delay Active Queue Management (CoDel)*. IETF RFC 8289, 2018 (https://datatracker.ietf.org/doc/html/rfc8289)
+[8] M. Thomson, C. Benfield. *HTTP/2*. IETF RFC 9113, 2022 [https://datatracker.ietf.org/doc/html/rfc9113](https://datatracker.ietf.org/doc/html/rfc9113)
 
-[9] Brett Wooldridge. *About Pool Sizing*. HikariCP Official Wiki (https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)
+[9] M. Bishop. *HTTP/3*. IETF RFC 9114, 2022 [https://datatracker.ietf.org/doc/html/rfc9114](https://datatracker.ietf.org/doc/html/rfc9114)
 
-[10] PostgreSQL Global Development Group. *Server Configuration — Connections and Authentication*. PostgreSQL Official Documentation (https://www.postgresql.org/docs/current/runtime-config-connection.html)
+[10] David Yanacek. *Using load shedding to avoid overload*. Amazon Builders' Library [https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)
 
-[11] PgBouncer Contributors. *PgBouncer Features — Session, Transaction and Statement Pooling*. PgBouncer Official Documentation (https://www.pgbouncer.org/features.html)
+[11] K. Nichols, V. Jacobson, A. McGregor, J. Iyengar. *Controlled Delay Active Queue Management (CoDel)*. IETF RFC 8289, 2018 [https://datatracker.ietf.org/doc/html/rfc8289](https://datatracker.ietf.org/doc/html/rfc8289)
 
-[12] Envoy Proxy Contributors. *How do I configure timeouts?*. Envoy Proxy Official FAQ (https://www.envoyproxy.io/docs/envoy/latest/faq/configuration/timeouts)
+[12] Alejandro Forero Cuervo. *Handling Overload*. Site Reliability Engineering, Chapter 21, Google / O'Reilly [https://sre.google/sre-book/handling-overload/](https://sre.google/sre-book/handling-overload/)
 
-[13] Envoy Proxy Contributors. *Circuit Breaking*. Envoy Proxy Official Documentation (https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)
+[13] gRPC Authors. *Deadlines*. gRPC Official Guides [https://grpc.io/docs/guides/deadlines/](https://grpc.io/docs/guides/deadlines/)
 
-[14] M. Thomson, C. Benfield. *HTTP/2*. IETF RFC 9113, 2022 (https://datatracker.ietf.org/doc/html/rfc9113)
+[14] Go Authors. *Package context*. Go Standard Library Documentation [https://pkg.go.dev/context](https://pkg.go.dev/context)
 
-[15] M. Bishop. *HTTP/3*. IETF RFC 9114, 2022 (https://datatracker.ietf.org/doc/html/rfc9114)
+[15] Brett Wooldridge. *About Pool Sizing*. HikariCP Official Wiki [https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)
 
-[16] Go Authors. *Package context*. Go Standard Library Documentation (https://pkg.go.dev/context)
+[16] PgBouncer Contributors. *PgBouncer Features — Session, Transaction and Statement Pooling*. PgBouncer Official Documentation [https://www.pgbouncer.org/features.html](https://www.pgbouncer.org/features.html)
 
-[17] Nathan Bronson, Abutalib Aghayev, Aleksey Charapko, Timothy Zhu. *Metastable Failures in Distributed Systems*. ACM HotOS 2021 (https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)
+[17] Envoy Proxy Contributors. *How do I configure timeouts?*. Envoy Proxy Official FAQ [https://www.envoyproxy.io/docs/envoy/latest/faq/configuration/timeouts](https://www.envoyproxy.io/docs/envoy/latest/faq/configuration/timeouts)
 
-[18] Lexiang Huang, Matthew Magnusson, Abishek Bangalore Muralikrishna, Salman Estyak, Rebecca Isaacs, Abutalib Aghayev, Timothy Zhu, Aleksey Charapko. *Metastable Failures in the Wild*. USENIX OSDI 2022 (https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)
+[18] Envoy Proxy Contributors. *Circuit Breaking*. Envoy Proxy Official Documentation [https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)
 
 ---
 

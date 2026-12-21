@@ -31,7 +31,7 @@
 
 ### 1.1 万卡同步训练的木桶放大与中断常态化
 
-在 3D 并行（数据并行 DP / 流水线并行 PP / 张量并行 TP）与专家并行（EP）大模型预训练中，每次迭代步反向传播末端都要跨越 NCCL 集合通信原语完成 All-Reduce 或 Reduce-Scatter 同步屏障[[11]](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html)。从容错拓扑看，这构成一个 $`N = 10{,}000`$ 节点的巨型串联系统：任意一张 GPU 发生 HBM 不可纠正 ECC 错误、NVLink 掉线、光模块闪断或主机挂死，其余 $`N - 1`$ 张健康卡都会在最近屏障处集体卡死直到超时，迫使整群作业中断、隔离坏机并从最近检查点回滚重算。
+在 3D 并行（数据并行 DP / 流水线并行 PP / 张量并行 TP）与专家并行（EP）大模型预训练中，每次迭代步反向传播末端都要跨越 NCCL 集合通信原语完成 All-Reduce 或 Reduce-Scatter 同步屏障[[1]](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html)。从容错拓扑看，这构成一个 $`N = 10{,}000`$ 节点的巨型串联系统：任意一张 GPU 发生 HBM 不可纠正 ECC 错误、NVLink 掉线、光模块闪断或主机挂死，其余 $`N - 1`$ 张健康卡都会在最近屏障处集体卡死直到超时，迫使整群作业中断、隔离坏机并从最近检查点回滚重算。
 
 在独立串联故障假设下，集群故障率按卡数线性放大：
 
@@ -39,7 +39,7 @@ $$\lambda_{\text{cluster}} = N \cdot \lambda_{\text{gpu}}, \qquad \text{MTBF}_{\
 
 即使单卡及其附属链路的等效无故障时间高达 $`\text{MTBF}_{\text{gpu}} = 40{,}000\text{ h}`$（约 4.56 年才触发一次致命异常），串起 10,000 张卡后，集群均值无故障间隔立即坍缩至 4.0 h（240 min），30 天内预计经历约 180 次全群中断。
 
-公开工业界数据反复印证了这一量级：Meta 在 *The Llama 3 Herd of Models* 中披露，16,384 张 H100 GPU 连续 54 天预训练期间发生 419 次意外中断（约每 3 小时一次），其中 58.7% 来自 GPU 与 HBM3 硬件故障，靠自动化隔离与高频检查点才守住 `90%+` 有效训练时间[[1]](https://arxiv.org/abs/2407.21783)；Jiang 等人与北京大学团队在 USENIX NSDI 2024 发表的 *MegaScale*（12,288 GPU 训练 175B 模型）同样指出，万卡级高频软硬件异常迫使系统将心跳诊断、快速替换与两阶段异步快照内建为主链路能力[[5]](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)；Hu 等人在 NSDI 2024 对数据中心半年期逾 70 万 GPU 作业轨迹的统计也证实，大规模预训练的检查点与恢复开销直接主导集群有效产出[[6]](https://www.usenix.org/conference/nsdi24/presentation/hu)；DeepSeek-AI 在 *DeepSeek-V3 Technical Report* 中同样强调大规模集群容错编排对数百万 GPU 小时零不可恢复回滚的决定性作用[[9]](https://arxiv.org/abs/2412.19437)。底层 GPU 故障率与 RMA 统计可参见《SRE 物理设施工程》[FAC-18｜GPU 机群硬件故障统计](https://zyaochen.github.io/sre-facility/18-gpu-fleet-hardware-failures/)。
+公开工业界数据反复印证了这一量级：Meta 在 *The Llama 3 Herd of Models* 中披露，16,384 张 H100 GPU 连续 54 天预训练期间发生 419 次意外中断（约每 3 小时一次），其中 58.7% 来自 GPU 与 HBM3 硬件故障，靠自动化隔离与高频检查点才守住 `90%+` 有效训练时间[[2]](https://arxiv.org/abs/2407.21783)；Jiang 等人与北京大学团队在 USENIX NSDI 2024 发表的 *MegaScale*（12,288 GPU 训练 175B 模型）同样指出，万卡级高频软硬件异常迫使系统将心跳诊断、快速替换与两阶段异步快照内建为主链路能力[[3]](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)；Hu 等人在 NSDI 2024 对数据中心半年期逾 70 万 GPU 作业轨迹的统计也证实，大规模预训练的检查点与恢复开销直接主导集群有效产出[[4]](https://www.usenix.org/conference/nsdi24/presentation/hu)；DeepSeek-AI 在 *DeepSeek-V3 Technical Report* 中同样强调大规模集群容错编排对数百万 GPU 小时零不可恢复回滚的决定性作用[[5]](https://arxiv.org/abs/2412.19437)。底层 GPU 故障率与 RMA 统计可参见《SRE 物理设施工程》[FAC-18｜GPU 机群硬件故障统计](https://zyaochen.github.io/sre-facility/18-gpu-fleet-hardware-failures/)。
 
 ### 1.2 静态可用性公式为何算不准万卡 ETTR
 
@@ -49,16 +49,16 @@ $$\lambda_{\text{cluster}} = N \cdot \lambda_{\text{gpu}}, \qquad \text{MTBF}_{\
 2. **未落盘进度回滚税**：指数故障随机打断训练，自上次提交以来的进度全部作废重算；若故障砸在落盘窗口 $`C`$ 内，未原子提交的新快照报废，整周期 $`\tau`$ 连同已耗时一并归零。
 3. **恢复期嵌套二次故障**：在 25 min 冷重启窗内，其余九千多张卡仍在暴露于故障流，单次恢复再次撞车的概率高达 $`1 - e^{-25/240} = 9.89\%`$，直接把恢复时钟重头拉回 25 min。
 
-即便借助 Young（1974）与 Daly（2006）的最优周期闭式公式 $`\tau^* \approx \sqrt{2CM}`$[[2]](https://doi.org/10.1016/j.future.2004.11.016)[[3]](https://inria.hal.science/hal-03830322)，仍回答不了架构师必须拍板的跨层问题：只做异步不配热备能否过 85% 红线？拿出 2% 还是 5% GPU 建热备池在扣除算力税后谁的净产出更高？集群扩至 20,000–40,000 卡时收益曲线如何漂移？这些耦合问题必须交由离散事件仿真定量求解。
+即便借助 Young（1974）与 Daly（2006）的最优周期闭式公式 $`\tau^* \approx \sqrt{2CM}`$[[6]](https://doi.org/10.1016/j.future.2004.11.016)[[7]](https://inria.hal.science/hal-03830322)，仍回答不了架构师必须拍板的跨层问题：只做异步不配热备能否过 85% 红线？拿出 2% 还是 5% GPU 建热备池在扣除算力税后谁的净产出更高？集群扩至 20,000–40,000 卡时收益曲线如何漂移？这些耦合问题必须交由离散事件仿真定量求解。
 
 ### 1.3 在线大模型推理的 Prefill–Decode 双相冲突
 
-在在线大模型推理侧，每条自回归请求在 GPU 上天然分裂为两个物理画像完全相反的计算阶段[[14]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)[[16]](https://arxiv.org/abs/2311.18677)：
+在在线大模型推理侧，每条自回归请求在 GPU 上天然分裂为两个物理画像完全相反的计算阶段[[8]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)[[9]](https://arxiv.org/abs/2311.18677)：
 
 - **Prefill（计算密集 / Compute-Bound）**：一次性并行计算完整输入 Prompt 生成首字并写入 KV Cache。单条 4K token 长 Prompt 即可打满高端 GPU 算力 300–420 ms，主导首字延迟 TTFT（Time To First Token）。
 - **Decode（显存带宽密集 / Memory-Bandwidth-Bound）**：每步仅输入 1 个新 token，却必须从 HBM 完整搬运整套权重与历史 KV Cache，单步耗时仅 18–25 ms，靠多请求合批拉高带宽利用率，主导流式阅读每词延迟 TPOT（Time Per Output Token）。
 
-OSDI 2022 的 *Orca* 提出迭代级连续批处理[[12]](https://www.usenix.org/conference/osdi22/presentation/yu)，SOSP 2023 的 *vLLM* 用 *PagedAttention* 消除 KV Cache 显存外碎片[[13]](https://arxiv.org/abs/2309.06180)，大幅提升了单卡吞吐。但当 Prefill 与 Decode 共置在同一张 GPU 的非抢占执行流上时，长短 Prompt 混布会引爆剧烈的跨相干扰[[14]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)[[15]](https://www.usenix.org/conference/osdi24/presentation/agrawal)。
+OSDI 2022 的 *Orca* 提出迭代级连续批处理[[10]](https://www.usenix.org/conference/osdi22/presentation/yu)，SOSP 2023 的 *vLLM* 用 *PagedAttention* 消除 KV Cache 显存外碎片[[11]](https://arxiv.org/abs/2309.06180)，大幅提升了单卡吞吐。但当 Prefill 与 Decode 共置在同一张 GPU 的非抢占执行流上时，长短 Prompt 混布会引爆剧烈的跨相干扰[[8]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)[[12]](https://www.usenix.org/conference/osdi24/presentation/agrawal)。
 
 静态均值评审同样在此失明：在 8 卡、到达率 12.0 req/s、45% 长 Prompt（均 360 ms）+ 55% 短 Prompt（均 26 ms）工况下，全集群每秒 Prefill 算力需求仅 $`12 \times 0.1763 = 2.116\text{ GPU-s/s}`$，平摊到 8 卡仅占 26.5% 算力，均值利用率远低于饱和。可落在毫秒级时间轴上，一旦某张正在流式吐字的卡接进一条 300–420 ms 的不可中断长 Prefill，该卡所有在线 Decode 当场冻结超 300 毫秒（远超 50 ms/token 人类阅读 SLO）；单请求生命周期被拉长又借 Little 定律推高活跃解码并发数，在突增结束后继续拖出漫长排空尾巴。推理排队与 KV 动力学详见《SRE AI 基础设施》[AI-09｜推理服务的排队论与显存动力学](https://zyaochen.github.io/sre-ai-infra/09-inference-queueing-kv-memory/) 与 [AI-10｜Prefill 与 Decode 分离部署](https://zyaochen.github.io/sre-ai-infra/10-prefill-decode-disaggregation/)。
 
@@ -138,7 +138,7 @@ OSDI 2022 的 *Orca* 提出迭代级连续批处理[[12]](https://www.usenix.org
 
 $$W_{\text{loss}}(\tau) \approx \frac{C}{\tau + C} + \frac{\tau}{2M} + \frac{R}{M}$$
 
-令 $`\frac{d}{d\tau}(C/\tau + \tau/(2M)) = 0`$，即得 Young（1974）一阶最优周期[[3]](https://inria.hal.science/hal-03830322)与 Daly（2006）含重启 $`R`$ 的高阶微扰修正[[2]](https://doi.org/10.1016/j.future.2004.11.016)[[4]](https://inria.hal.science/hal-04767137)：
+令 $`\frac{d}{d\tau}(C/\tau + \tau/(2M)) = 0`$，即得 Young（1974）一阶最优周期[[7]](https://inria.hal.science/hal-03830322)与 Daly（2006）含重启 $`R`$ 的高阶微扰修正[[6]](https://doi.org/10.1016/j.future.2004.11.016)[[13]](https://inria.hal.science/hal-04767137)：
 
 $$\tau_{\text{Young}} = \sqrt{2 C M}, \qquad \tau_{\text{Daly}} = \sqrt{2 C (M + R)}\left(1 + \frac{1}{3}\sqrt{\frac{C}{2(M + R)}} + \frac{1}{9}\cdot\frac{C}{2(M + R)}\right) - C$$
 
@@ -244,7 +244,7 @@ python3 tools/sim.py ai_training_ettr --seed 42 --export-plot figures/15-ai-clus
 
 #### 3. 20 种子稳定性与 `seed=61` 格点边界启示
 
-在 `seeds=42..61` 上，同步最优落于 69.00%–74.62%（均 71.10%，`τ* ∈ {45, 60}`）；异步 + 2% 热备落于 88.54%–90.70%（均 89.22%），净增 +16.08–20.00 pp（均 +18.12 pp），20 组全部远超 85% 线。其中 19/20 四项断言全绿，仅 `seed=61` 触发 `async_has_interior_optimum = False`——该种子随机故障略密，把连续最优点从 15.35 m 拉向左侧，使格点左端点 10 m（88.55%，净增 +18.39 pp）略高于 20 m。这提示生产部署异步内存快照后，候选周期网格应向下覆盖至 5 min 甚至步级细粒度快照[[7]](https://www.usenix.org/conference/fast21/presentation/mohan)[[8]](https://www.cs.rice.edu/~eugeneng/papers/SOSP23.pdf)。
+在 `seeds=42..61` 上，同步最优落于 69.00%–74.62%（均 71.10%，`τ* ∈ {45, 60}`）；异步 + 2% 热备落于 88.54%–90.70%（均 89.22%），净增 +16.08–20.00 pp（均 +18.12 pp），20 组全部远超 85% 线。其中 19/20 四项断言全绿，仅 `seed=61` 触发 `async_has_interior_optimum = False`——该种子随机故障略密，把连续最优点从 15.35 m 拉向左侧，使格点左端点 10 m（88.55%，净增 +18.39 pp）略高于 20 m。这提示生产部署异步内存快照后，候选周期网格应向下覆盖至 5 min 甚至步级细粒度快照[[14]](https://www.usenix.org/conference/fast21/presentation/mohan)[[15]](https://www.cs.rice.edu/~eugeneng/papers/SOSP23.pdf)。
 
 ---
 
@@ -280,7 +280,7 @@ python3 tools/sim.py ai_inference_pd --seed 42 --export-plot figures/15-ai-clust
 三处反直觉现象值得深思：
 1. **为什么 `4P + 4D` 的 TTFT 反而更低？** 共置模式下，8 张卡的 `gpu_busy_until` 同时被大量堆积的 Decode 步挤占，短 Prompt 也要苦等队列排空（TTFT P50 高达 206.49 ms）；而在 `4P + 4D` 下，4 张 P 卡摆脱了 Decode 干扰，利用率仅 56.5%，短请求连带 12 ms KV 传输总共才 ~40 ms。
 2. **「先潜伏、后爆发、久不散」的三段式拖尾**：图 4 中共置在 t=15..30s 仅蹦出两根孤立尖刺（352.02 ms / 409.96 ms），从 t=31s 起才跨过排队临界点连续冲上 587.16 ms，并因 t=38s 时仍积压着 70 条活跃解码请求，把高延迟一路拖过恢复窗并在 t=45s 冲出 708.53 ms 峰值——这也说明 10 秒短压测极易漏检共置雪崩。
-3. **有效吞吐与尾延迟双向胜出**：分离模式在 100% 守住 50 ms SLO 的同时，实际多吐出 +24.7% 的 token，印证了 DistServe 以 SLO Goodput 为核心目标的架构洞察[[14]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)。
+3. **有效吞吐与尾延迟双向胜出**：分离模式在 100% 守住 50 ms SLO 的同时，实际多吐出 +24.7% 的 token，印证了 DistServe 以 SLO Goodput 为核心目标的架构洞察[[8]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)。
 
 ### 3.4 推理侧四维敏感度扫参与 20 种子鲁棒性验证
 
@@ -296,7 +296,7 @@ python3 tools/sim.py ai_inference_pd --seed 42 --export-plot figures/15-ai-clust
 | `6P + 2D` | 37.7% | 27.95 | 403.53 | D 池单卡并发抬头 |
 | `7P + 1D` | 32.3% | 39.47 | 397.72 | 单 D 卡承压，TPOT 逼近 50 ms |
 
-突增窗 P 池需求（含 12 ms KV 占槽）为 $`12.0 \times (0.45 \times 0.360 + 0.55 \times 0.026 + 0.012) = 2.26\text{ GPU-s/s}`$，因此 `n_p ≤ 2` 必然发散。真实场景中长输出（如思维链）需偏重 D 池，长输入摘要需偏重 P 池，切忌写死静态配比[[14]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)[[16]](https://arxiv.org/abs/2311.18677)。
+突增窗 P 池需求（含 12 ms KV 占槽）为 $`12.0 \times (0.45 \times 0.360 + 0.55 \times 0.026 + 0.012) = 2.26\text{ GPU-s/s}`$，因此 `n_p ≤ 2` 必然发散。真实场景中长输出（如思维链）需偏重 D 池，长输入摘要需偏重 P 池，切忌写死静态配比[[8]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)[[9]](https://arxiv.org/abs/2311.18677)。
 
 #### 2. 长 Prompt 占比扫参（5% 到 85%）
 
@@ -320,7 +320,7 @@ python3 tools/sim.py ai_inference_pd --seed 42 --export-plot figures/15-ai-clust
 | 150 ms | 无 RDMA 跨区 | 23.18 ms | 828.81 ms | 16.0 | 2056.9 ms (0.0%) / 3206.9 ms | 25.33 ms (100%) / 563.18 ms |
 | — | — | — | — | 18.0 | 3115.3 ms (0.0%) / 4416.5 ms | 26.12 ms (100%) / 847.05 ms |
 
-左右两半表合看结论无比锋利：一方面，跨机 KV 传输必须压在 ≤ 30 ms 才能保证 TTFT 不反噬（80–150 ms 时 TTFT 相对共置基线恶化 36%–72%，相对 12 ms 档恶化 54%–95%），这正是 Splitwise 与 Mooncake 将 GPUDirect RDMA 列为前提的原因[[16]](https://arxiv.org/abs/2311.18677)[[17]](https://www.usenix.org/conference/fast25/presentation/qin)；另一方面，只要互联过关，PD 分离在 16–18 req/s 下仍保持 100% TPOT 达标，把同等 8 卡的 SLO 有效容量几乎翻倍。在 `seeds=42..61` 的 20 种子验证中，`ai_inference_pd` 达成 20/20 全绿：共置 TPOT P99 剧烈震荡于 341.24–899.42 ms（均 481.21 ms），而 PD 分离死锁在 24.07–25.21 ms（均 24.30 ms，全距仅 1.14 ms）。
+左右两半表合看结论无比锋利：一方面，跨机 KV 传输必须压在 ≤ 30 ms 才能保证 TTFT 不反噬（80–150 ms 时 TTFT 相对共置基线恶化 36%–72%，相对 12 ms 档恶化 54%–95%），这正是 Splitwise 与 Mooncake 将 GPUDirect RDMA 列为前提的原因[[9]](https://arxiv.org/abs/2311.18677)[[16]](https://www.usenix.org/conference/fast25/presentation/qin)；另一方面，只要互联过关，PD 分离在 16–18 req/s 下仍保持 100% TPOT 达标，把同等 8 卡的 SLO 有效容量几乎翻倍。在 `seeds=42..61` 的 20 种子验证中，`ai_inference_pd` 达成 20/20 全绿：共置 TPOT P99 剧烈震荡于 341.24–899.42 ms（均 481.21 ms），而 PD 分离死锁在 24.07–25.21 ms（均 24.30 ms，全距仅 1.14 ms）。
 
 ### 3.5 双仿真统一消融与拐点矩阵
 
@@ -341,25 +341,25 @@ python3 tools/sim.py ai_inference_pd --seed 42 --export-plot figures/15-ai-clust
 | 所属模型 | 模型刻意简化 | 真实生产偏差方向与工程风险 |
 |---|---|---|
 | `ai_training_ettr` | 独立指数故障到达 `Exp(1/240m)` | 真实机房存在共因故障（母线闪断、液冷 CDU 告警、ToR 固件缺陷同挂 8–72 卡）与早期浴缸效应，共因脉冲可瞬间抽干 2% 热备池退回冷重启 |
-| `ai_training_ettr` | 故障即时可见，无慢节点与静默损坏 | 降频 Straggler 借同步屏障拖慢全群；静默数据损坏（SDC）导致 Loss 缓变，数小时后才暴露并迫使跨越多个 Checkpoint 回滚[[4]](https://inria.hal.science/hal-04767137) |
-| `ai_training_ettr` | 停顿 `C` 与重启 `R` 为固定常量 | 万卡齐写或齐读数 TB Checkpoint 易引爆并行存储 I/O 恢复风暴，叠加 NCCL 建环与编译缓存重建令 `C`/`R` 呈重尾抖动[[11]](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html) |
-| `ai_inference_pd` | 固定 24 Decode tokens，无显存上限 | 真实思维链输出呈极端重尾（至 8K+ tokens），KV Cache 超出 HBM 上限会触发 vLLM 换出 CPU 或驱逐重算，引发秒级尖刺[[13]](https://arxiv.org/abs/2309.06180) |
-| `ai_inference_pd` | 未建模 Prefix Cache 与 Chunked Prefill | 开启 SGLang RadixAttention 前缀复用可砍掉大半重复长 Prefill[[18]](https://arxiv.org/abs/2312.07104)；Sarathi-Serve Chunked Prefill 可把 4K Prefill 拆块混批，显著压低共置抢占[[15]](https://www.usenix.org/conference/osdi24/presentation/agrawal) |
-| `ai_inference_pd` | KV 传输为 12 ms 常量，无网络排队 | 70B/405B 模型高并发 32K 上下文推送数十 GB/s KV 流时，若缺乏拥塞隔离易触发 RoCEv2 PFC 反压，将传输拖入 80–150 ms 退化区[[17]](https://www.usenix.org/conference/fast25/presentation/qin) |
+| `ai_training_ettr` | 故障即时可见，无慢节点与静默损坏 | 降频 Straggler 借同步屏障拖慢全群；静默数据损坏（SDC）导致 Loss 缓变，数小时后才暴露并迫使跨越多个 Checkpoint 回滚[[13]](https://inria.hal.science/hal-04767137) |
+| `ai_training_ettr` | 停顿 `C` 与重启 `R` 为固定常量 | 万卡齐写或齐读数 TB Checkpoint 易引爆并行存储 I/O 恢复风暴，叠加 NCCL 建环与编译缓存重建令 `C`/`R` 呈重尾抖动[[1]](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html) |
+| `ai_inference_pd` | 固定 24 Decode tokens，无显存上限 | 真实思维链输出呈极端重尾（至 8K+ tokens），KV Cache 超出 HBM 上限会触发 vLLM 换出 CPU 或驱逐重算，引发秒级尖刺[[11]](https://arxiv.org/abs/2309.06180) |
+| `ai_inference_pd` | 未建模 Prefix Cache 与 Chunked Prefill | 开启 SGLang RadixAttention 前缀复用可砍掉大半重复长 Prefill[[17]](https://arxiv.org/abs/2312.07104)；Sarathi-Serve Chunked Prefill 可把 4K Prefill 拆块混批，显著压低共置抢占[[12]](https://www.usenix.org/conference/osdi24/presentation/agrawal) |
+| `ai_inference_pd` | KV 传输为 12 ms 常量，无网络排队 | 70B/405B 模型高并发 32K 上下文推送数十 GB/s KV 流时，若缺乏拥塞隔离易触发 RoCEv2 PFC 反压，将传输拖入 80–150 ms 退化区[[16]](https://www.usenix.org/conference/fast25/presentation/qin) |
 
 ### 4.2 万卡训练侧的四道生产保护机制
 
-1. **两阶段异步分层 Checkpoint 取代同步刷盘**：训练步边界仅做 GPU HBM 到本机 Host DRAM 的秒级高速拷贝，随后立即恢复计算，后台线程再错峰刷入对象存储。成熟工业范式包括 FAST 2021 *CheckFreq*（`snapshot()` 与 `persist()` 流水线解耦加可恢复数据迭代器）[[7]](https://www.usenix.org/conference/fast21/presentation/mohan)、SOSP 2023 *GEMINI*（跨机 CPU 内存冗余与通信交错调度，恢复提速超 13 倍）[[8]](https://www.cs.rice.edu/~eugeneng/papers/SOSP23.pdf)、NSDI 2024 *MegaScale* 两阶段快照[[5]](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)以及 PyTorch 官方 `torch.distributed.checkpoint`（DCP）原生 `async_save`[[10]](https://pytorch.org/docs/stable/distributed.checkpoint.html)。
-2. **定量热备池 + 持续健康预检 + 自动轨道对齐隔离**：按实测 `MTBF` 与 RMA 周期经 DES 核定 1%–3% 热备池（防 ≥5% 过度扣损）；对闲置热备机周期性执行 GEMM、NVLink/RDMA 带宽与 ECC/Xid 预检，杜绝把带病备机拉入作业；配合秒级心跳定界、自动污点隔离与同轨道（Rail-Aligned）节点替换，把端到端重启锁定在 5–8 min[[1]](https://arxiv.org/abs/2407.21783)[[5]](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)。
+1. **两阶段异步分层 Checkpoint 取代同步刷盘**：训练步边界仅做 GPU HBM 到本机 Host DRAM 的秒级高速拷贝，随后立即恢复计算，后台线程再错峰刷入对象存储。成熟工业范式包括 FAST 2021 *CheckFreq*（`snapshot()` 与 `persist()` 流水线解耦加可恢复数据迭代器）[[14]](https://www.usenix.org/conference/fast21/presentation/mohan)、SOSP 2023 *GEMINI*（跨机 CPU 内存冗余与通信交错调度，恢复提速超 13 倍）[[15]](https://www.cs.rice.edu/~eugeneng/papers/SOSP23.pdf)、NSDI 2024 *MegaScale* 两阶段快照[[3]](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)以及 PyTorch 官方 `torch.distributed.checkpoint`（DCP）原生 `async_save`[[18]](https://pytorch.org/docs/stable/distributed.checkpoint.html)。
+2. **定量热备池 + 持续健康预检 + 自动轨道对齐隔离**：按实测 `MTBF` 与 RMA 周期经 DES 核定 1%–3% 热备池（防 ≥5% 过度扣损）；对闲置热备机周期性执行 GEMM、NVLink/RDMA 带宽与 ECC/Xid 预检，杜绝把带病备机拉入作业；配合秒级心跳定界、自动污点隔离与同轨道（Rail-Aligned）节点替换，把端到端重启锁定在 5–8 min[[2]](https://arxiv.org/abs/2407.21783)[[3]](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)。
 3. **内存优先与树状广播恢复，消灭存储风暴**：9,992 张存活卡优先从本机 DRAM 重载一致快照，仅新补热备节点经 RDMA 从数据并行同组副本拉取分片或由少量代理树状广播，避免万卡齐轰远端对象存储。
 4. **慢节点在线检出与多代不可变快照防 SDC**：实时采集步级集合通信尾延迟抓拍 Straggler；存储端保留多代不可变历史快照并配在线 Loss 尖刺监控与确定性 Golden Batch 校验，防静默损坏回滚无门。详见 [AI-05｜大规模分布式训练容错](https://zyaochen.github.io/sre-ai-infra/05-distributed-training-fault-tolerance/)、[AI-06｜掉队节点、降频与静默数据损坏](https://zyaochen.github.io/sre-ai-infra/06-stragglers-silent-corruption/)、[AI-07｜检查点编排与有效训练时间算术](https://zyaochen.github.io/sre-ai-infra/07-checkpoint-orchestration-ettr/) 与 [CTL-19｜训练作业控制与 Young/Daly 公式](https://zyaochen.github.io/sre-control/19-training-job-control/)。
 
 ### 4.3 在线推理侧的四道生产保护机制与统一架构选型树
 
-1. **划清 Chunked Prefill 与 PD 分离的适用分水岭**：短 Prompt 主导（长占比 < 10%）或缺乏低延迟 RDMA 时，优先采用 Sarathi-Serve 风格的 Chunked Prefill 无停顿混批[[15]](https://www.usenix.org/conference/osdi24/presentation/agrawal)，免除跨机 KV 传输与池化碎片；当长 Prompt 占比持续越过 20%–25%、TPOT SLO 刚性且互联能稳住 ≤ 30 ms KV 传输时，切换至 DistServe / Splitwise / Mooncake / vLLM Disaggregated Prefilling 范式的 PD 分离，并在大规模集群进一步探索高算力卡做 Prefill、高带宽卡做 Decode 的异构分工[[14]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)[[16]](https://arxiv.org/abs/2311.18677)[[17]](https://www.usenix.org/conference/fast25/presentation/qin)[[19]](https://docs.vllm.ai/en/latest/features/disagg_prefill.html)。
-2. **以 Prefix-Aware 路由与分布式 KV Cache 池源头减负**：入口网关按前缀哈希将共享系统提示词与多轮会话粘性路由至已缓存节点，单机配合 SGLang *RadixAttention*[[18]](https://arxiv.org/abs/2312.07104)，集群级引入 *Mooncake Store* 聚合 CPU DRAM/SSD/RDMA 以存储换算力[[17]](https://www.usenix.org/conference/fast25/presentation/qin)，并叠加模型侧 GQA / DeepSeek-V3 MLA 压缩大幅削减 KV 传输体积[[9]](https://arxiv.org/abs/2412.19437)。
+1. **划清 Chunked Prefill 与 PD 分离的适用分水岭**：短 Prompt 主导（长占比 < 10%）或缺乏低延迟 RDMA 时，优先采用 Sarathi-Serve 风格的 Chunked Prefill 无停顿混批[[12]](https://www.usenix.org/conference/osdi24/presentation/agrawal)，免除跨机 KV 传输与池化碎片；当长 Prompt 占比持续越过 20%–25%、TPOT SLO 刚性且互联能稳住 ≤ 30 ms KV 传输时，切换至 DistServe / Splitwise / Mooncake / vLLM Disaggregated Prefilling 范式的 PD 分离，并在大规模集群进一步探索高算力卡做 Prefill、高带宽卡做 Decode 的异构分工[[8]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)[[9]](https://arxiv.org/abs/2311.18677)[[16]](https://www.usenix.org/conference/fast25/presentation/qin)[[19]](https://docs.vllm.ai/en/latest/features/disagg_prefill.html)。
+2. **以 Prefix-Aware 路由与分布式 KV Cache 池源头减负**：入口网关按前缀哈希将共享系统提示词与多轮会话粘性路由至已缓存节点，单机配合 SGLang *RadixAttention*[[17]](https://arxiv.org/abs/2312.07104)，集群级引入 *Mooncake Store* 聚合 CPU DRAM/SSD/RDMA 以存储换算力[[16]](https://www.usenix.org/conference/fast25/presentation/qin)，并叠加模型侧 GQA / DeepSeek-V3 MLA 压缩大幅削减 KV 传输体积[[5]](https://arxiv.org/abs/2412.19437)。
 3. **动态 P/D 配比与同构权重驻留角色切换**：控制面按滑动窗输入/输出长度分布与 P/D 队列深度分钟级调配实例配比；同构集群在权重常驻前提下排空在途请求即可秒级完成 P ↔ D 角色切换，避免冷拉权重镜像滞后。
-4. **预测性早拒绝与显存/Token 双重背压**：借鉴 Mooncake *Conductor* 在准入前预测 TTFT/TBT 对越界请求执行早拒绝[[17]](https://www.usenix.org/conference/fast25/presentation/qin)，配合 D 池 KV 显存 85% 软水线拦截防驱逐重算，以及输入/输出加权 Token 级双桶限流防单租户打爆共享 P 池。
+4. **预测性早拒绝与显存/Token 双重背压**：借鉴 Mooncake *Conductor* 在准入前预测 TTFT/TBT 对越界请求执行早拒绝[[16]](https://www.usenix.org/conference/fast25/presentation/qin)，配合 D 池 KV 显存 85% 软水线拦截防驱逐重算，以及输入/输出加权 Token 级双桶限流防单租户打爆共享 P 池。
 
 图 6 将训练与推理两条战线的全部仿真拐点与反模式收敛为一张架构评审选型树：
 
@@ -377,43 +377,43 @@ python3 tools/sim.py ai_inference_pd --seed 42 --export-plot figures/15-ai-clust
 
 ## 参考文献
 
-[1] Llama Team, AI @ Meta. *The Llama 3 Herd of Models*. arXiv:2407.21783, 2024 (https://arxiv.org/abs/2407.21783)
+[1] NVIDIA Corporation. *NVIDIA Collective Communications Library (NCCL) User Guide*. NVIDIA Official Documentation [https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html)
 
-[2] John T. Daly. *A Higher Order Estimate of the Optimum Checkpoint Interval for Restart Dumps*. Future Generation Computer Systems, 22(3):303–312, 2006 (https://doi.org/10.1016/j.future.2004.11.016)
+[2] Llama Team, AI @ Meta. *The Llama 3 Herd of Models*. arXiv:2407.21783, 2024 [https://arxiv.org/abs/2407.21783](https://arxiv.org/abs/2407.21783)
 
-[3] Anne Benoit, Yishu Du, Thomas Herault, Loris Marchal, Guillaume Pallez, Lucas Perotin, Yves Robert, Hongyang Sun, Frédéric Vivien. *Checkpointing à la Young/Daly: An Overview*. IC3 2022, INRIA HAL hal-03830322 (https://inria.hal.science/hal-03830322)
+[3] Ziheng Jiang, Haibin Lin, Yinmin Zhong, Qi Huang, Yangrui Chen, Zhi Zhang, et al. *MegaScale: Scaling Large Language Model Training to More Than 10,000 GPUs*. USENIX NSDI 2024 [https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)
 
-[4] Leonardo Bautista-Gomez, Anne Benoit, Sheng Di, Thomas Herault, Yves Robert, Hongyang Sun. *A Survey on Checkpointing Strategies: Should We Always Checkpoint à la Young/Daly?*. Future Generation Computer Systems, 161:315–328, 2024, INRIA HAL hal-04767137 (https://inria.hal.science/hal-04767137)
+[4] Qinghao Hu, Zhisheng Ye, Zerui Wang, Guoteng Wang, Meng Zhang, Qiaoling Chen, et al. *Characterization of Large Language Model Development in the Datacenter*. USENIX NSDI 2024 [https://www.usenix.org/conference/nsdi24/presentation/hu](https://www.usenix.org/conference/nsdi24/presentation/hu)
 
-[5] Ziheng Jiang, Haibin Lin, Yinmin Zhong, Qi Huang, Yangrui Chen, Zhi Zhang, et al. *MegaScale: Scaling Large Language Model Training to More Than 10,000 GPUs*. USENIX NSDI 2024 (https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)
+[5] DeepSeek-AI. *DeepSeek-V3 Technical Report*. arXiv:2412.19437, 2024 [https://arxiv.org/abs/2412.19437](https://arxiv.org/abs/2412.19437)
 
-[6] Qinghao Hu, Zhisheng Ye, Zerui Wang, Guoteng Wang, Meng Zhang, Qiaoling Chen, et al. *Characterization of Large Language Model Development in the Datacenter*. USENIX NSDI 2024 (https://www.usenix.org/conference/nsdi24/presentation/hu)
+[6] John T. Daly. *A Higher Order Estimate of the Optimum Checkpoint Interval for Restart Dumps*. Future Generation Computer Systems, 22(3):303–312, 2006 [https://doi.org/10.1016/j.future.2004.11.016](https://doi.org/10.1016/j.future.2004.11.016)
 
-[7] Jayashree Mohan, Amar Phanishayee, Vijay Chidambaram. *CheckFreq: Frequent, Fine-Grained DNN Checkpointing*. USENIX FAST 2021 (https://www.usenix.org/conference/fast21/presentation/mohan)
+[7] Anne Benoit, Yishu Du, Thomas Herault, Loris Marchal, Guillaume Pallez, Lucas Perotin, Yves Robert, Hongyang Sun, Frédéric Vivien. *Checkpointing à la Young/Daly: An Overview*. IC3 2022, INRIA HAL hal-03830322 [https://inria.hal.science/hal-03830322](https://inria.hal.science/hal-03830322)
 
-[8] Zhuang Wang, Zhen Jia, Shuai Zheng, Zhen Zhang, Xinwei Fu, T. S. Eugene Ng, Yida Wang. *GEMINI: Fast Failure Recovery in Distributed Training with In-Memory Checkpoints*. ACM SOSP 2023 (https://www.cs.rice.edu/~eugeneng/papers/SOSP23.pdf)
+[8] Yinmin Zhong, Shengyu Liu, Junda Chen, Jianbo Hu, Yibo Zhu, Xuanzhe Liu, Xin Jin, Hao Zhang. *DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving*. USENIX OSDI 2024 [https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)
 
-[9] DeepSeek-AI. *DeepSeek-V3 Technical Report*. arXiv:2412.19437, 2024 (https://arxiv.org/abs/2412.19437)
+[9] Pratyush Patel, Esha Choukse, Chaojie Zhang, Aashaka Shah, Íñigo Goiri, Saeed Maleki, Ricardo Bianchini. *Splitwise: Efficient Generative LLM Inference Using Phase Splitting*. ACM/IEEE ISCA 2024, arXiv:2311.18677 [https://arxiv.org/abs/2311.18677](https://arxiv.org/abs/2311.18677)
 
-[10] PyTorch Contributors. *Distributed Checkpoint (DCP) — torch.distributed.checkpoint*. PyTorch Official Documentation (https://pytorch.org/docs/stable/distributed.checkpoint.html)
+[10] Gyeong-In Yu, Joo Seong Jeong, Geon-Woo Kim, Soojeong Kim, Byung-Gon Chun. *Orca: A Distributed Serving System for Transformer-Based Generative Models*. USENIX OSDI 2022 [https://www.usenix.org/conference/osdi22/presentation/yu](https://www.usenix.org/conference/osdi22/presentation/yu)
 
-[11] NVIDIA Corporation. *NVIDIA Collective Communications Library (NCCL) User Guide*. NVIDIA Official Documentation (https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html)
+[11] Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody Hao Yu, Joseph E. Gonzalez, Hao Zhang, Ion Stoica. *Efficient Memory Management for Large Language Model Serving with PagedAttention*. ACM SOSP 2023, arXiv:2309.06180 [https://arxiv.org/abs/2309.06180](https://arxiv.org/abs/2309.06180)
 
-[12] Gyeong-In Yu, Joo Seong Jeong, Geon-Woo Kim, Soojeong Kim, Byung-Gon Chun. *Orca: A Distributed Serving System for Transformer-Based Generative Models*. USENIX OSDI 2022 (https://www.usenix.org/conference/osdi22/presentation/yu)
+[12] Amey Agrawal, Nitin Kedia, Ashish Panwar, Jayashree Mohan, Nipun Kwatra, Bhargav S. Gulavani, Alexey Tumanov, Ramachandran Ramjee. *Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve*. USENIX OSDI 2024 [https://www.usenix.org/conference/osdi24/presentation/agrawal](https://www.usenix.org/conference/osdi24/presentation/agrawal)
 
-[13] Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody Hao Yu, Joseph E. Gonzalez, Hao Zhang, Ion Stoica. *Efficient Memory Management for Large Language Model Serving with PagedAttention*. ACM SOSP 2023, arXiv:2309.06180 (https://arxiv.org/abs/2309.06180)
+[13] Leonardo Bautista-Gomez, Anne Benoit, Sheng Di, Thomas Herault, Yves Robert, Hongyang Sun. *A Survey on Checkpointing Strategies: Should We Always Checkpoint à la Young/Daly?*. Future Generation Computer Systems, 161:315–328, 2024, INRIA HAL hal-04767137 [https://inria.hal.science/hal-04767137](https://inria.hal.science/hal-04767137)
 
-[14] Yinmin Zhong, Shengyu Liu, Junda Chen, Jianbo Hu, Yibo Zhu, Xuanzhe Liu, Xin Jin, Hao Zhang. *DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving*. USENIX OSDI 2024 (https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)
+[14] Jayashree Mohan, Amar Phanishayee, Vijay Chidambaram. *CheckFreq: Frequent, Fine-Grained DNN Checkpointing*. USENIX FAST 2021 [https://www.usenix.org/conference/fast21/presentation/mohan](https://www.usenix.org/conference/fast21/presentation/mohan)
 
-[15] Amey Agrawal, Nitin Kedia, Ashish Panwar, Jayashree Mohan, Nipun Kwatra, Bhargav S. Gulavani, Alexey Tumanov, Ramachandran Ramjee. *Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve*. USENIX OSDI 2024 (https://www.usenix.org/conference/osdi24/presentation/agrawal)
+[15] Zhuang Wang, Zhen Jia, Shuai Zheng, Zhen Zhang, Xinwei Fu, T. S. Eugene Ng, Yida Wang. *GEMINI: Fast Failure Recovery in Distributed Training with In-Memory Checkpoints*. ACM SOSP 2023 [https://www.cs.rice.edu/~eugeneng/papers/SOSP23.pdf](https://www.cs.rice.edu/~eugeneng/papers/SOSP23.pdf)
 
-[16] Pratyush Patel, Esha Choukse, Chaojie Zhang, Aashaka Shah, Íñigo Goiri, Saeed Maleki, Ricardo Bianchini. *Splitwise: Efficient Generative LLM Inference Using Phase Splitting*. ACM/IEEE ISCA 2024, arXiv:2311.18677 (https://arxiv.org/abs/2311.18677)
+[16] Ruoyu Qin, Zheming Li, Weiran He, Jialei Cui, Feng Ren, Mingxing Zhang, Yongwei Wu, Weimin Zheng, Xinran Xu. *Mooncake: Trading More Storage for Less Computation — A KVCache-centric Architecture for Serving LLM Chatbot*. USENIX FAST 2025 [https://www.usenix.org/conference/fast25/presentation/qin](https://www.usenix.org/conference/fast25/presentation/qin)
 
-[17] Ruoyu Qin, Zheming Li, Weiran He, Jialei Cui, Feng Ren, Mingxing Zhang, Yongwei Wu, Weimin Zheng, Xinran Xu. *Mooncake: Trading More Storage for Less Computation — A KVCache-centric Architecture for Serving LLM Chatbot*. USENIX FAST 2025 (https://www.usenix.org/conference/fast25/presentation/qin)
+[17] Lianmin Zheng, Liangsheng Yin, Zhiqiang Xie, Chuyue Sun, Jeff Huang, Cody Hao Yu, et al. *SGLang: Efficient Execution of Structured Language Model Programs*. NeurIPS 2024, arXiv:2312.07104 [https://arxiv.org/abs/2312.07104](https://arxiv.org/abs/2312.07104)
 
-[18] Lianmin Zheng, Liangsheng Yin, Zhiqiang Xie, Chuyue Sun, Jeff Huang, Cody Hao Yu, et al. *SGLang: Efficient Execution of Structured Language Model Programs*. NeurIPS 2024, arXiv:2312.07104 (https://arxiv.org/abs/2312.07104)
+[18] PyTorch Contributors. *Distributed Checkpoint (DCP) — torch.distributed.checkpoint*. PyTorch Official Documentation [https://pytorch.org/docs/stable/distributed.checkpoint.html](https://pytorch.org/docs/stable/distributed.checkpoint.html)
 
-[19] vLLM Contributors. *Disaggregated Prefilling*. vLLM Official Documentation (https://docs.vllm.ai/en/latest/features/disagg_prefill.html)
+[19] vLLM Contributors. *Disaggregated Prefilling*. vLLM Official Documentation [https://docs.vllm.ai/en/latest/features/disagg_prefill.html](https://docs.vllm.ai/en/latest/features/disagg_prefill.html)
 
 ---
 

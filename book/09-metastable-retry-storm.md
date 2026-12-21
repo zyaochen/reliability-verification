@@ -47,7 +47,7 @@ $$\rho_0 = \frac{\lambda_{\text{fresh}}}{C_{\text{healthy}}} = \frac{500}{833.33
 
 - **功能单测只看单请求路径**：Mock 下游第一次返回超时、第二次返回 200 OK，测试断言「客户端在 130 ms 内成功拿回结果」，重试机制漂亮地提升了单请求的局部可用性。
 - **稳态压测只看无故障工况**：在 500 req/s 的稳态流量下持续压测半小时，队列几乎为空，极少触发超时，重试比率趋近于零，压测报告得出「系统余量充足，支持 1.6 倍突发」的乐观结论。
-- **静态排队模型假设到达率与系统状态无关**：经典 M/M/c 模型默认到达过程 $`\lambda`$ 是独立于队列长度 $`L`$ 的外生泊松流，且服务完成即贡献有效吞吐。它完全忽略了两个在真实工程里普遍存在的耦合项——一是超时后由客户端注入的内生重试流 $`\lambda_{\text{retry}}(W_q)`$，二是服务端仍在消耗算力处理已超时请求的僵尸工作（Zombie Work）[[8]](https://sre.google/sre-book/addressing-cascading-failures/)。
+- **静态排队模型假设到达率与系统状态无关**：经典 M/M/c 模型默认到达过程 $`\lambda`$ 是独立于队列长度 $`L`$ 的外生泊松流，且服务完成即贡献有效吞吐。它完全忽略了两个在真实工程里普遍存在的耦合项——一是超时后由客户端注入的内生重试流 $`\lambda_{\text{retry}}(W_q)`$，二是服务端仍在消耗算力处理已超时请求的僵尸工作（Zombie Work）[[3]](https://sre.google/sre-book/addressing-cascading-failures/)。
 
 ### 1.2 触发效应与维持效应的完整完整链路
 
@@ -65,7 +65,7 @@ $$C_{\text{fault}} = \frac{10}{0.036\text{ s}} \approx 277.78\text{ req/s} < 500
 
 $$W_{q,\text{full}} = \frac{Q_{\max}}{C_{\text{healthy}}} = \frac{280}{833.33\text{ req/s}} = 336\text{ ms}$$
 
-这个数字是客户端 120 ms 单次超时阈值的 2.8 倍。更糟糕的是，客户端在 120 ms 时虽然单方面放弃等待并立即发起重试，服务端队列里的旧请求却没有被同步摘除。它们继续排满 336 ms 后进入 10 个业务工作槽，消耗掉宝贵的 CPU 与 I/O，最后把一份客户端早已丢弃的僵尸响应发回空网络[[3]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)。
+这个数字是客户端 120 ms 单次超时阈值的 2.8 倍。更糟糕的是，客户端在 120 ms 时虽然单方面放弃等待并立即发起重试，服务端队列里的旧请求却没有被同步摘除。它们继续排满 336 ms 后进入 10 个业务工作槽，消耗掉宝贵的 CPU 与 I/O，最后把一份客户端早已丢弃的僵尸响应发回空网络[[4]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)。
 
 于是，整个系统陷入了自持死循环：
 
@@ -74,9 +74,9 @@ $$W_{q,\text{full}} = \frac{Q_{\max}}{C_{\text{healthy}}} = \frac{280}{833.33\te
 3. 有效到达率被放大为 $`\lambda_{\text{eff}} = (1 + 3) \times 500 = 2000\text{ req/s}`$，是健康容量 833.33 req/s 的 2.4 倍。
 4. 哪怕超出 280 队长的多余请求被服务端当场丢弃，每秒涌入的 2000 次尝试也绰绰有余地把队列持续灌满到 280，使排队时延永远停留在 336 ms，无法降回 120 ms 超时线以下。
 
-这就构成了亚稳态故障最反直觉的物理特征：在同一套系统参数、同一组健康硬件和同一水平 500 req/s 业务流量下，系统同时存在两个稳定平衡点（Bistability）——一个是排队接近于零、P99 约 55 ms、有效吞吐 100% 的健康平衡点；另一个是队列锁死在 280、P99 锁死在 495 ms、有效吞吐 0% 的故障平衡点[[6]](https://brooker.co.za/blog/2021/05/24/metastable.html)。两个平衡点之间横亘着一道势垒，一次短暂的 20 秒扰动就能把系统推过山脊滚进故障深坑；而一旦落坑，撤除最初的扰动并不会让它自动爬回山脊。
+这就构成了亚稳态故障最反直觉的物理特征：在同一套系统参数、同一组健康硬件和同一水平 500 req/s 业务流量下，系统同时存在两个稳定平衡点（Bistability）——一个是排队接近于零、P99 约 55 ms、有效吞吐 100% 的健康平衡点；另一个是队列锁死在 280、P99 锁死在 495 ms、有效吞吐 0% 的故障平衡点[[5]](https://brooker.co.za/blog/2021/05/24/metastable.html)。两个平衡点之间横亘着一道势垒，一次短暂的 20 秒扰动就能把系统推过山脊滚进故障深坑；而一旦落坑，撤除最初的扰动并不会让它自动爬回山脊。
 
-在真实工业界事故里，这种滞回锁死并不罕见。2021 年 1 月 4 日 Slack 复工日瘫痪事故中，云厂商 Transit Gateway 的短暂丢包先充当了触发器，引发健康检查失败与客户端重连重试放大，随后资源供给与负载均衡控制环路的滞后又构成维持效应，即便底层网络丢包早已消除，系统仍在亚稳态里持续挣扎了数小时[[17]](https://slack.engineering/slacks-outage-on-january-4th-2021/)。这类问题在《世界级生产事故解剖录》的 [PM-13｜Slack 2021 复工瘫痪与资源供给亚稳态](https://zyaochen.github.io/outage-anatomy/13-slack-2021-tgw-metastable/) 与《SRE 控制工程》的 [CTL-03｜亚稳态故障：触发与维持效应、迟滞环与降载深度](https://zyaochen.github.io/sre-control/03-metastable-failures/) 中都有从事故复盘与控制论视角的剖析；本章其余部分将把这套动力学翻译成逐行可执行的离散事件代码，亲手把相变曲线与临界阈值跑出来。
+在真实工业界事故里，这种滞回锁死并不罕见。2021 年 1 月 4 日 Slack 复工日瘫痪事故中，云厂商 Transit Gateway 的短暂丢包先充当了触发器，引发健康检查失败与客户端重连重试放大，随后资源供给与负载均衡控制环路的滞后又构成维持效应，即便底层网络丢包早已消除，系统仍在亚稳态里持续挣扎了数小时[[6]](https://slack.engineering/slacks-outage-on-january-4th-2021/)。这类问题在《世界级生产事故解剖录》的 [PM-13｜Slack 2021 复工瘫痪与资源供给亚稳态](https://zyaochen.github.io/outage-anatomy/13-slack-2021-tgw-metastable/) 与《SRE 控制工程》的 [CTL-03｜亚稳态故障：触发与维持效应、迟滞环与降载深度](https://zyaochen.github.io/sre-control/03-metastable-failures/) 中都有从事故复盘与控制论视角的剖析；本章其余部分将把这套动力学翻译成逐行可执行的离散事件代码，亲手把相变曲线与临界阈值跑出来。
 
 ---
 
@@ -143,7 +143,7 @@ class DESEngine:
 - **队列满时的静默丢弃（Tail Drop）**：在 `send_attempt` 中，当 10 个服务端槽位全忙且 `len(wait_q) >= max_queue`（280）时，新尝试既不入队也不立刻返回快速失败错误，而是被队列丢弃，客户端必须傻等到 120 ms 后由 `on_timeout` 感知失败（对应真实网络中 TCP `somaxconn` 溢出静默丢 SYN 或代理层连接超时）。
 - **已超时请求照样吃干抹净算力（Zombie Work）**：只要某次尝试挤进了 280 长度的 FIFO 队列，即便它在队列里苦等了 336 ms（早就超过了 120 ms 超时线），当它终于排到队首被 `wait_q.popleft()` 弹出时，`start_attempt` 仍然会把它放进业务槽位，消耗完整的指数随机服务时间 `st`；直到处理完毕调用 `finish()` 时，才发现 `eng.now - attempt_start > timeout_s`（或该请求已因更早的重试完成或全部超时而被标记 `req["done"] = True`），于是本次宝贵的计算成果被静默作废，Goodput 计数不加一。
 
-这种「付出 100% 服务端算力，产出 0% 有效业务吞吐」的机制，正是 Google SRE 书籍与 AWS Builders' Library 反复警告的过载放大器[[3]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)[[7]](https://sre.google/sre-book/handling-overload/)。
+这种「付出 100% 服务端算力，产出 0% 有效业务吞吐」的机制，正是 Google SRE 书籍与 AWS Builders' Library 反复警告的过载放大器[[4]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)[[7]](https://sre.google/sre-book/handling-overload/)。
 
 ### 2.3 重试倍率方程、Full Jitter 退避与 10% 令牌桶预算
 
@@ -194,7 +194,7 @@ $$\lambda_{\text{eff}} = \lambda_{\text{fresh}} \cdot M(p, k)$$
 
 #### 2. 指数退避与 Full Jitter 的时间轴作用
 
-在 Fixed 路径中，第 $`j`$ 次重试（$`j = \text{attempt\_no} \in \{0, 1, 2\}`$）采用 AWS 架构博客经典推荐的 Full Jitter 指数退避公式[[4]](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)：
+在 Fixed 路径中，第 $`j`$ 次重试（$`j = \text{attempt\_no} \in \{0, 1, 2\}`$）采用 AWS 架构博客经典推荐的 Full Jitter 指数退避公式[[8]](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)：
 
 $$d_{\text{backoff}}(j) \sim \text{Uniform}\!\left(0,\; \min\!\left(T_{\text{cap}},\; T_{\text{base}} \cdot 2^{j}\right)\right)$$
 
@@ -208,7 +208,7 @@ $$\lambda_{\text{retry, steady}} = \lambda_{\text{fresh}} \cdot \sum_{j=1}^{k} p
 
 #### 3. 10% 令牌桶重试预算的增益截断方程
 
-要从根本上摧毁亚稳态不动点，必须把放大因子 $`M`$ 的上界锁死在系统健康容量的安全余量之内。`tools/sim.py` 实现的令牌桶重试预算本质上等价于 Google SRE Book 第 21 章与 gRPC gRFC A6 规范的令牌桶限流思想[[7]](https://sre.google/sre-book/handling-overload/)[[12]](https://github.com/grpc/proposal/blob/master/A6-client-retries.md)：
+要从根本上摧毁亚稳态不动点，必须把放大因子 $`M`$ 的上界锁死在系统健康容量的安全余量之内。`tools/sim.py` 实现的令牌桶重试预算本质上等价于 Google SRE Book 第 21 章与 gRPC gRFC A6 规范的令牌桶限流思想[[7]](https://sre.google/sre-book/handling-overload/)[[9]](https://github.com/grpc/proposal/blob/master/A6-client-retries.md)：
 
 - 令牌桶状态变量 $`B(t) \in [0, B_{\max}]`$，初始值为 15.0，桶深上限 $`B_{\max} = 20.0`$。
 - 每到达一笔新鲜请求，桶内补充 $`b = 0.10`$ 枚令牌（受 $`B_{\max}`$ 截断），即每 10 笔新鲜请求最多换取 1 次重试额度。
@@ -230,7 +230,7 @@ $$(1 + b)\,\lambda_{\text{fresh}} < C_{\text{healthy}} \iff b < b_{\text{crit}} 
 
 ![亚稳态重试风暴的四态动力学与 10% 重试预算截断机制](assets/09-metastable-retry-storm/fig-02.svg)
 
-图 2 将上述四态转移关系与三条核心安全保护收敛在一张状态机视图中。请注意这里隐藏着一个极具工程价值的推论：稳态利用率 $`\rho_0`$ 越高，系统能承受的临界重试预算 $`b_{\text{crit}}`$ 就越窄。当 $`\rho_0 = 0.60`$ 时，$`b_{\text{crit}} = 66.7\%`$；当晚高峰把利用率推高到 $`\rho_0 = 0.80`$，$`b_{\text{crit}}`$ 急剧收缩到 25.0%；而如果峰值利用率触及 $`\rho_0 = 0.85`$，即便是许多代理组件默认的 20% 重试预算也会跨过 17.6% 的悬崖失灵[[9]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)。这正是为什么行业最佳实践往往把默认重试预算定在 10%（可覆盖高达 $`\rho_0 \approx 90.9\%`$ 的稳态负载）的数学根源。
+图 2 将上述四态转移关系与三条核心安全保护收敛在一张状态机视图中。请注意这里隐藏着一个极具工程价值的推论：稳态利用率 $`\rho_0`$ 越高，系统能承受的临界重试预算 $`b_{\text{crit}}`$ 就越窄。当 $`\rho_0 = 0.60`$ 时，$`b_{\text{crit}} = 66.7\%`$；当晚高峰把利用率推高到 $`\rho_0 = 0.80`$，$`b_{\text{crit}}`$ 急剧收缩到 25.0%；而如果峰值利用率触及 $`\rho_0 = 0.85`$，即便是许多代理组件默认的 20% 重试预算也会跨过 17.6% 的悬崖失灵[[10]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)。这正是为什么行业最佳实践往往把默认重试预算定在 10%（可覆盖高达 $`\rho_0 \approx 90.9\%`$ 的稳态负载）的数学根源。
 
 ---
 
@@ -300,13 +300,13 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 
 ### 3.2 四组消融实验与 20 种子稳定性检验：戳破「退避抖动万能论」
 
-工程团队初次遭遇重试风暴后，常见第一反应是把固定 5 ms 重试改成指数退避加 Full Jitter[[4]](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)。为了剥离退避抖动与重试预算各自的真实贡献，我们在相同的 `retry_storm` 离散事件模型与 `seed=42` 下执行了 2×2 四组消融实验，并对 `tools/sim.py` 的官方双方案加跑了 `seeds=42..61` 共 20 组独立随机种子扫描。
+工程团队初次遭遇重试风暴后，常见第一反应是把固定 5 ms 重试改成指数退避加 Full Jitter[[8]](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)。为了剥离退避抖动与重试预算各自的真实贡献，我们在相同的 `retry_storm` 离散事件模型与 `seed=42` 下执行了 2×2 四组消融实验，并对 `tools/sim.py` 的官方双方案加跑了 `seeds=42..61` 共 20 组独立随机种子扫描。
 
 ![四组消融与 20 种子实跑对照：为何单靠退避抖动挡不住亚稳态](assets/09-metastable-retry-storm/fig-04.svg)
 
 图 4 的对照矩阵给出了直接可复现的机器结论：
 
-- **消融组 A（仅指数退避 + Full Jitter，无重试预算）彻底失败**：恢复后期（t=50..80s）Goodput 依然是 0.0%，总重试次数高达 103,462 次（仅比无界固定基线的 104,507 次少了 1%），恢复后期仍制造 44,704 次无效重试；由于每次失败请求在 3 次重试之间平均多等了 $`25 + 50 + 100 = 175\text{ ms}`$ 的抖动退避时间（尾部最大接近 350 ms），端到端失败 P99 反而从 495.00 ms 恶化到了 788.82 ms。这直接验证了 Marc Brooker 在 2022 年复盘文章 *Fixing Retries with Token Buckets and Circuit Breakers* 中的核心洞见：退避抖动解决的是多客户端在同一毫秒齐射的相位同步问题，对持续性稳态过载没有任何降载作用[[5]](https://brooker.co.za/blog/2022/02/28/retries.html)。
+- **消融组 A（仅指数退避 + Full Jitter，无重试预算）彻底失败**：恢复后期（t=50..80s）Goodput 依然是 0.0%，总重试次数高达 103,462 次（仅比无界固定基线的 104,507 次少了 1%），恢复后期仍制造 44,704 次无效重试；由于每次失败请求在 3 次重试之间平均多等了 $`25 + 50 + 100 = 175\text{ ms}`$ 的抖动退避时间（尾部最大接近 350 ms），端到端失败 P99 反而从 495.00 ms 恶化到了 788.82 ms。这直接验证了 Marc Brooker 在 2022 年复盘文章 *Fixing Retries with Token Buckets and Circuit Breakers* 中的核心洞见：退避抖动解决的是多客户端在同一毫秒齐射的相位同步问题，对持续性稳态过载没有任何降载作用[[11]](https://brooker.co.za/blog/2022/02/28/retries.html)。
 - **消融组 B（仅 10% 重试预算，固定 5 ms 无抖动）能够自愈**：恢复后期 P99 降至 55.54 ms，Goodput 回到 100.0%，全周期总重试骤降至 1,062 次（恢复后期仅 1 次）。可见，切断正反馈增益的必要控制变量是重试预算，而非退避时长。
 - **完整方案仍须同时保留 Full Jitter 与 10% 重试预算**：在持续过载里，固定 5 ms + 10% 预算已能排空队列；但在生产环境的短暂毛刺（如 50 ms 主从切换或单次 GC 停顿）里，若无 Full Jitter，桶内积攒的 `max_retry_tokens = 20` 枚令牌会在超时瞬间齐刷刷在 5 ms 后打向刚恢复的下游。二者正交分工：重试预算守住一阶流量天花板（防亚稳态滞回），Full Jitter 抚平二阶瞬时方差（防瞬断惊群）。
 - **20 种子鲁棒性扫描（`seeds=42..61`）**：连续 20 个随机种子下，`tools/sim.py retry_storm` 全部 20/20 通过 4 项相变断言。无界基线恢复后期 P99 在全部 20 组中零偏差钉死在 495.00 ms、Goodput 恒为 0.0%、总重试 103,108–105,801 次（均值 104,332.0 次）；10% 预算 + Full Jitter 恢复后期 P99 收敛于 52.94–56.13 ms（均值 54.63 ms）、Goodput 恒为 100.0%、总重试 1,035–1,078 次（均值 1,055.0 次），排除了随机种子巧合。
@@ -386,9 +386,9 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 |---|---|---|
 | 到达过程与服务分布 | 平稳泊松到达 + 指数无记忆服务时间（健康 12 ms / 故障 36 ms） | 真实业务存在突发脉冲与重尾服务时间（参见 `VER-08`），重尾服务会令同一平均利用率下的队列膨胀速度更快、触发滞回的故障窗口更短（无需 20 秒，几秒即可点火） |
 | 令牌桶部署粒度 | 全局共享的单一客户端令牌桶（`max_retry_tokens=20`，`+0.10/req`） | 真实微服务往往有数百个上游客户端 Pod 各自维护本地令牌桶；若 `min_retry_concurrency` 或本地桶深设得过大，百个实例并发突发仍可能合力击穿下游，且低 QPS 客户端容易因桶补充过慢而误伤单次偶发故障 |
-| 调用链拓扑深度 | 单跳调用（Client → Server），放大上限为 $`1 + k = 4`$ | 真实微服务链路往往有 $`d = 3\text{–}5`$ 跳；如果每一跳都独立配置 3 次重试，最坏放大系数呈指数爆炸为 $`(1+k)^d = 4^3 = 64`$ 甚至 $`4^5 = 1024`$[[3]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)，逃逸所需的降载深度趋近于 99% |
+| 调用链拓扑深度 | 单跳调用（Client → Server），放大上限为 $`1 + k = 4`$ | 真实微服务链路往往有 $`d = 3\text{–}5`$ 跳；如果每一跳都独立配置 3 次重试，最坏放大系数呈指数爆炸为 $`(1+k)^d = 4^3 = 64`$ 甚至 $`4^5 = 1024`$[[4]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)，逃逸所需的降载深度趋近于 99% |
 | 服务端排队与取消语义 | 纯 FIFO 有界队列（280），无服务端 Deadline 主动取消、无连接池占坑耦合 | 一方面，若服务端升级为 LIFO/CoDel 队列并支持 gRPC Context 取消，可以大幅削减僵尸工作，使实际逃逸门槛更宽松；另一方面，若叠加有限数据库连接池或同步线程阻塞（参见 `VER-10`），慢重试会锁死池槽位引发跨接口连带受波及 |
-| 客户端连接与请求成本 | 仅模拟业务处理耗时，未计入 TLS/TCP 建连开销与非幂等写副作用 | 真实弱网或网关 502 重试往往伴随冷连接重建与 TLS 握手放大；对非幂等写接口盲目开启重试还会直接制造重复扣款、脏数据与业务对账灾难[[15]](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/) |
+| 客户端连接与请求成本 | 仅模拟业务处理耗时，未计入 TLS/TCP 建连开销与非幂等写副作用 | 真实弱网或网关 502 重试往往伴随冷连接重建与 TLS 握手放大；对非幂等写接口盲目开启重试还会直接制造重复扣款、脏数据与业务对账灾难[[12]](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/) |
 
 ### 4.2 从仿真机制映射到真实生产组件
 
@@ -397,8 +397,8 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 #### 1. 重试预算的工业标准实现对照
 
 - **Twitter Finagle（2016，滑动时间窗比例预算）**：最早推广重试预算概念，在 10s 滑动窗内限定额外重试不超过总请求的 20%（`percentCanRetry = 0.2`），配 `minRetriesPerSec = 10` 保底照顾低流量接口[[13]](https://finagle.github.io/blog/2016/02/08/retry-budgets/)。
-- **Envoy Proxy（`retry_budget`）**：在集群 `circuit_breakers.thresholds` 中以动态 `retry_budget` 取代静态并发上限，默认 `budget_percent = 20%`、`min_retry_concurrency = 3`[[9]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)[[10]](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/router_filter)。对照第 3.3 节扫参，若大促峰值利用率可能触及 80%–85%，应将 `budget_percent` 收紧至 10%，并核对上游 Pod 数与 `min_retry_concurrency` 的乘积，防数百 Sidecar 保底额度拼出隐蔽风暴。
-- **gRPC（gRFC A6 `retryThrottling` 令牌桶）**：按上游维度维护令牌桶（`maxTokens ≤ 1000`，成功补 `tokenRatio`、失败扣 1），余额跌破半桶（$`\text{tokenCount} \le \text{maxTokens} / 2`$）即停发全部重试与对冲请求[[11]](https://grpc.io/docs/guides/retry/)[[12]](https://github.com/grpc/proposal/blob/master/A6-client-retries.md)[[16]](https://research.google/pubs/the-tail-at-scale/)。取 `tokenRatio = 0.1` 时，下游失败率持续超 9.1% 便快速抽干至半桶线并关停重试。
+- **Envoy Proxy（`retry_budget`）**：在集群 `circuit_breakers.thresholds` 中以动态 `retry_budget` 取代静态并发上限，默认 `budget_percent = 20%`、`min_retry_concurrency = 3`[[10]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)[[14]](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/router_filter)。对照第 3.3 节扫参，若大促峰值利用率可能触及 80%–85%，应将 `budget_percent` 收紧至 10%，并核对上游 Pod 数与 `min_retry_concurrency` 的乘积，防数百 Sidecar 保底额度拼出隐蔽风暴。
+- **gRPC（gRFC A6 `retryThrottling` 令牌桶）**：按上游维度维护令牌桶（`maxTokens ≤ 1000`，成功补 `tokenRatio`、失败扣 1），余额跌破半桶（$`\text{tokenCount} \le \text{maxTokens} / 2`$）即停发全部重试与对冲请求[[15]](https://grpc.io/docs/guides/retry/)[[9]](https://github.com/grpc/proposal/blob/master/A6-client-retries.md)[[16]](https://research.google/pubs/the-tail-at-scale/)。取 `tokenRatio = 0.1` 时，下游失败率持续超 9.1% 便快速抽干至半桶线并关停重试。
 - **Google SRE 客户端自适应限流（Adaptive Throttling）**：每个客户端统计近 2 分钟请求数 `requests` 与下游接受数 `accepts`，按拒绝概率
   $$P_{\text{reject}} = \max\!\left(0,\; \frac{\text{requests} - K \cdot \text{accepts}}{\text{requests} + 1}\right)$$
   主动在本地弃载（通常取 $`K = 2`$，严苛场景 $`K = 1.1`$），把「过载时主动收缩发送速率」写进客户端传输层[[7]](https://sre.google/sre-book/handling-overload/)。
@@ -407,10 +407,10 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 
 除客户端预算外，生产架构还须补齐四道协同保护机制：
 
-1. **严守幂等边界**：IETF RFC 9110 第 9.2.2 节区分了幂等 HTTP 方法（`GET`/`HEAD`/`PUT`/`DELETE`）与非幂等方法（`POST`/`PATCH`）[[18]](https://datatracker.ietf.org/doc/html/rfc9110)。支付、扣库存等非幂等写操作，只有在协议层强制全局唯一幂等键并完成服务端持久化去重后，才允许有限重试[[15]](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/)。
+1. **严守幂等边界**：IETF RFC 9110 第 9.2.2 节区分了幂等 HTTP 方法（`GET`/`HEAD`/`PUT`/`DELETE`）与非幂等方法（`POST`/`PATCH`）[[17]](https://datatracker.ietf.org/doc/html/rfc9110)。支付、扣库存等非幂等写操作，只有在协议层强制全局唯一幂等键并完成服务端持久化去重后，才允许有限重试[[12]](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/)。
 2. **多层链路收口为单层重试**：在 $`d = 4`$ 跳微服务链路里，严禁每层独立开启重试；只在最外层业务边界或幂等叶子层保留受预算约束的重试，中间层仅透传剩余 Deadline 与快速向上传递错误（见下一篇 `VER-10` 与 [CTL-07｜重试预算与截止时间传播](https://zyaochen.github.io/sre-control/07-retry-budget-deadline/)）。
-3. **服务端以 LIFO/CoDel 与 `Retry-After` 反向破局**：队列积压时由 FIFO 切为受控 LIFO + CoDel，优先服务最新鲜请求以挽救 Goodput[[14]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)；服务端返回 429/503 时附带标准 `Retry-After` 响应头，且严禁将过载拒绝码放进客户端无脑重试白名单[[18]](https://datatracker.ietf.org/doc/html/rfc9110)。
-4. **对冲请求（Hedged Requests）共享重试预算池**：Dean 与 Barroso 提出的对冲请求同样属于按延迟触发的二次流量注入[[16]](https://research.google/pubs/the-tail-at-scale/)，必须与重试共扣同一令牌桶以防过载期演变为第二条维持效应通道[[12]](https://github.com/grpc/proposal/blob/master/A6-client-retries.md)。
+3. **服务端以 LIFO/CoDel 与 `Retry-After` 反向破局**：队列积压时由 FIFO 切为受控 LIFO + CoDel，优先服务最新鲜请求以挽救 Goodput[[18]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)；服务端返回 429/503 时附带标准 `Retry-After` 响应头，且严禁将过载拒绝码放进客户端无脑重试白名单[[17]](https://datatracker.ietf.org/doc/html/rfc9110)。
+4. **对冲请求（Hedged Requests）共享重试预算池**：Dean 与 Barroso 提出的对冲请求同样属于按延迟触发的二次流量注入[[16]](https://research.google/pubs/the-tail-at-scale/)，必须与重试共扣同一令牌桶以防过载期演变为第二条维持效应通道[[9]](https://github.com/grpc/proposal/blob/master/A6-client-retries.md)。
 
 ![生产环境重试保护机制设计与亚稳态逃逸选型决策树](assets/09-metastable-retry-storm/fig-06.svg)
 
@@ -431,41 +431,41 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 
 ## 参考文献
 
-[1] Nathan Bronson, Abutalib Aghayev, Aleksey Charapko, Timothy Zhu. *Metastable Failures in Distributed Systems*. ACM HotOS 2021 (https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)
+[1] Nathan Bronson, Abutalib Aghayev, Aleksey Charapko, Timothy Zhu. *Metastable Failures in Distributed Systems*. ACM HotOS 2021 [https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)
 
-[2] Lexiang Huang, Matthew Magnusson, Abishek Bangalore Muralikrishna, Salman Estyak, Rebecca Isaacs, Abutalib Aghayev, Timothy Zhu, Aleksey Charapko. *Metastable Failures in the Wild*. USENIX OSDI 2022 (https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)
+[2] Lexiang Huang, Matthew Magnusson, Abishek Bangalore Muralikrishna, Salman Estyak, Rebecca Isaacs, Abutalib Aghayev, Timothy Zhu, Aleksey Charapko. *Metastable Failures in the Wild*. USENIX OSDI 2022 [https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)
 
-[3] Marc Brooker. *Timeouts, retries, and backoff with jitter*. Amazon Builders' Library (https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
+[3] Mike Ulrich. *Addressing Cascading Failures*. Site Reliability Engineering, Chapter 22, Google / O'Reilly [https://sre.google/sre-book/addressing-cascading-failures/](https://sre.google/sre-book/addressing-cascading-failures/)
 
-[4] Marc Brooker. *Exponential Backoff And Jitter*. AWS Architecture Blog, 2015 (https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)
+[4] Marc Brooker. *Timeouts, retries, and backoff with jitter*. Amazon Builders' Library [https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
 
-[5] Marc Brooker. *Fixing Retries with Token Buckets and Circuit Breakers*. Brooker's Blog, 2022 (https://brooker.co.za/blog/2022/02/28/retries.html)
+[5] Marc Brooker. *Metastability and Distributed Systems*. Brooker's Blog, 2021 [https://brooker.co.za/blog/2021/05/24/metastable.html](https://brooker.co.za/blog/2021/05/24/metastable.html)
 
-[6] Marc Brooker. *Metastability and Distributed Systems*. Brooker's Blog, 2021 (https://brooker.co.za/blog/2021/05/24/metastable.html)
+[6] Slack Engineering. *Slack's Outage on January 4th 2021*. Slack Engineering Blog, 2021 [https://slack.engineering/slacks-outage-on-january-4th-2021/](https://slack.engineering/slacks-outage-on-january-4th-2021/)
 
-[7] Alejandro Forero Cuervo. *Handling Overload*. Site Reliability Engineering, Chapter 21, Google / O'Reilly (https://sre.google/sre-book/handling-overload/)
+[7] Alejandro Forero Cuervo. *Handling Overload*. Site Reliability Engineering, Chapter 21, Google / O'Reilly [https://sre.google/sre-book/handling-overload/](https://sre.google/sre-book/handling-overload/)
 
-[8] Mike Ulrich. *Addressing Cascading Failures*. Site Reliability Engineering, Chapter 22, Google / O'Reilly (https://sre.google/sre-book/addressing-cascading-failures/)
+[8] Marc Brooker. *Exponential Backoff And Jitter*. AWS Architecture Blog, 2015 [https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)
 
-[9] Envoy Proxy Contributors. *Circuit Breaking — Retry Budgets*. Envoy Proxy Official Documentation (https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)
+[9] gRPC Authors. *gRFC A6: Client Retries*. gRPC Proposal Repository [https://github.com/grpc/proposal/blob/master/A6-client-retries.md](https://github.com/grpc/proposal/blob/master/A6-client-retries.md)
 
-[10] Envoy Proxy Contributors. *HTTP Router Filter — Retry Policy Configuration*. Envoy Proxy Official Documentation (https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/router_filter)
+[10] Envoy Proxy Contributors. *Circuit Breaking — Retry Budgets*. Envoy Proxy Official Documentation [https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)
 
-[11] gRPC Authors. *gRPC Retries — Retry Policy and Retry Throttling*. gRPC Official Guides (https://grpc.io/docs/guides/retry/)
+[11] Marc Brooker. *Fixing Retries with Token Buckets and Circuit Breakers*. Brooker's Blog, 2022 [https://brooker.co.za/blog/2022/02/28/retries.html](https://brooker.co.za/blog/2022/02/28/retries.html)
 
-[12] gRPC Authors. *gRFC A6: Client Retries*. gRPC Proposal Repository (https://github.com/grpc/proposal/blob/master/A6-client-retries.md)
+[12] Malcolm Featonby. *Making retries safe with idempotent APIs*. Amazon Builders' Library [https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/)
 
-[13] Twitter Finagle Team. *Retry Budgets: Preventing Retry Storms*. Finagle Engineering Blog, 2016 (https://finagle.github.io/blog/2016/02/08/retry-budgets/)
+[13] Twitter Finagle Team. *Retry Budgets: Preventing Retry Storms*. Finagle Engineering Blog, 2016 [https://finagle.github.io/blog/2016/02/08/retry-budgets/](https://finagle.github.io/blog/2016/02/08/retry-budgets/)
 
-[14] David Yanacek. *Using load shedding to avoid overload*. Amazon Builders' Library (https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)
+[14] Envoy Proxy Contributors. *HTTP Router Filter — Retry Policy Configuration*. Envoy Proxy Official Documentation [https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/router_filter](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/router_filter)
 
-[15] Malcolm Featonby. *Making retries safe with idempotent APIs*. Amazon Builders' Library (https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/)
+[15] gRPC Authors. *gRPC Retries — Retry Policy and Retry Throttling*. gRPC Official Guides [https://grpc.io/docs/guides/retry/](https://grpc.io/docs/guides/retry/)
 
-[16] Jeffrey Dean, Luiz André Barroso. *The Tail at Scale*. Communications of the ACM, Vol. 56 No. 2, 2013 (https://research.google/pubs/the-tail-at-scale/)
+[16] Jeffrey Dean, Luiz André Barroso. *The Tail at Scale*. Communications of the ACM, Vol. 56 No. 2, 2013 [https://research.google/pubs/the-tail-at-scale/](https://research.google/pubs/the-tail-at-scale/)
 
-[17] Slack Engineering. *Slack's Outage on January 4th 2021*. Slack Engineering Blog, 2021 (https://slack.engineering/slacks-outage-on-january-4th-2021/)
+[17] R. Fielding, M. Nottingham, J. Reschke. *HTTP Semantics*. IETF RFC 9110, 2022 [https://datatracker.ietf.org/doc/html/rfc9110](https://datatracker.ietf.org/doc/html/rfc9110)
 
-[18] R. Fielding, M. Nottingham, J. Reschke. *HTTP Semantics*. IETF RFC 9110, 2022 (https://datatracker.ietf.org/doc/html/rfc9110)
+[18] David Yanacek. *Using load shedding to avoid overload*. Amazon Builders' Library [https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)
 
 ---
 
