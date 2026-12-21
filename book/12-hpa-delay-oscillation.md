@@ -43,21 +43,21 @@ $$R_{\text{steady}} = \left\lceil 4 \times \frac{2.00}{0.70} \right\rceil = \lef
 
 | 滞后链路 | 物理环节 | 典型延迟 | 成因与相移贡献 |
 |---|---|---|---|
-| Metrics Server 传感 | cgroup → cAdvisor → Metrics Server 抓取 | 25–75 s | 默认 60s 抓取，调优后仍需 15s[[5]](https://github.com/kubernetes-sigs/metrics-server) |
-| Prometheus 自定义 | `scrape_interval` + `rate([W])` + Adapter 缓存 | 30–90 s | `rate()` 窗引入约 $`W/2`$ 群延迟[[6]](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)[[7]](https://prometheus.io/docs/prometheus/latest/querying/functions/)[[8]](https://github.com/kubernetes-sigs/prometheus-adapter) |
+| Metrics Server 传感 | cgroup → cAdvisor → Metrics Server 抓取 | 25–75 s | 默认 60s 抓取，调优后仍需 15s[[2]](https://github.com/kubernetes-sigs/metrics-server) |
+| Prometheus 自定义 | `scrape_interval` + `rate([W])` + Adapter 缓存 | 30–90 s | `rate()` 窗引入约 $`W/2`$ 群延迟[[3]](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)[[4]](https://prometheus.io/docs/prometheus/latest/querying/functions/)[[5]](https://github.com/kubernetes-sigs/prometheus-adapter) |
 | HPA 同步量化 | `kube-controller-manager` 轮询 | 0–15 s | 默认 `sync-period=15s`，随机相位对齐[[1]](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/) |
-| 容器冷启动 | 调度 + 拉镜像 + 初始化 + `startup/readinessProbe` | 25–105 s | 大镜像与探针阈值延后 EndpointSlice 接入[[11]](https://kubernetes.io/docs/concepts/workloads/pods/probes/) |
-| 二级节点扩容 | Cluster Autoscaler / Karpenter 申请节点 | 60–300 s | 节点池耗尽时冷启动跳升至分钟级[[12]](https://github.com/kubernetes/autoscaler/tree/master/cluster-autoscaler)[[13]](https://karpenter.sh/docs/concepts/nodepools/) |
+| 容器冷启动 | 调度 + 拉镜像 + 初始化 + `startup/readinessProbe` | 25–105 s | 大镜像与探针阈值延后 EndpointSlice 接入[[6]](https://kubernetes.io/docs/concepts/workloads/pods/probes/) |
+| 二级节点扩容 | Cluster Autoscaler / Karpenter 申请节点 | 60–300 s | 节点池耗尽时冷启动跳升至分钟级[[7]](https://github.com/kubernetes/autoscaler/tree/master/cluster-autoscaler)[[8]](https://karpenter.sh/docs/concepts/nodepools/) |
 
 即便已做基础调优且节点池留有空槽，标准集群的端到端滞后仍落在 30s 传感 + 45s 冷启动 = 75 s。控制器看着「30 秒前的旧照片」，指令却在「45 秒后」生效；把无记忆比例控制器挂在 75 s 纯滞后环路上，纠偏必然精准打在反相波峰上。
 
 ### 1.2 控制论解剖：纯滞后、相位反转与跨历元错配
 
-Hellerstein 等人在 *Feedback Control of Computing Systems* 中将自动扩缩抽象为带纯时间延迟（Dead Time）的负反馈完整链路[[15]](https://www.wiley.com/en-us/shop/general-introductory-electrical-electronics-engineering/feedback-control-of-computing-systems-p-9780471266372)。总滞后 $`\tau = \tau_{\text{lag}} + \tau_{\text{cold}}`$ 的纯延时环节拉普拉斯传递函数为：
+Hellerstein 等人在 *Feedback Control of Computing Systems* 中将自动扩缩抽象为带纯时间延迟（Dead Time）的负反馈完整链路[[9]](https://www.wiley.com/en-us/shop/general-introductory-electrical-electronics-engineering/feedback-control-of-computing-systems-p-9780471266372)。总滞后 $`\tau = \tau_{\text{lag}} + \tau_{\text{cold}}`$ 的纯延时环节拉普拉斯传递函数为：
 
 $$D(s) = e^{-s\tau}$$
 
-它在全频段幅值增益恒为 1（不衰减任何振荡能量），却线性叠加滞后相角 $`\Delta\phi(\omega) = -\omega\tau`$[[16]](https://www.cds.caltech.edu/~murray/books/AM08/pdf/fbs-public_24Jul2020.pdf)。一旦滞后在系统增益穿越频率 $`\omega_c`$ 处引入额外 $`180^\circ`$（$`\pi`$ 弧度）相移，负反馈便在该频率翻转为正反馈，相位裕度归零并自激出周期约 $`2\tau`$ 至 $`3\tau`$ 的持续振荡：
+它在全频段幅值增益恒为 1（不衰减任何振荡能量），却线性叠加滞后相角 $`\Delta\phi(\omega) = -\omega\tau`$[[10]](https://www.cds.caltech.edu/~murray/books/AM08/pdf/fbs-public_24Jul2020.pdf)。一旦滞后在系统增益穿越频率 $`\omega_c`$ 处引入额外 $`180^\circ`$（$`\pi`$ 弧度）相移，负反馈便在该频率翻转为正反馈，相位裕度归零并自激出周期约 $`2\tau`$ 至 $`3\tau`$ 的持续振荡：
 
 $$\omega_c (\tau_{\text{lag}} + \tau_{\text{cold}}) \ge \pi \implies T_{\text{osc}} = \frac{2\pi}{\omega_c} \approx 2(\tau_{\text{lag}} + \tau_{\text{cold}})$$
 
@@ -72,7 +72,7 @@ $$\omega_c (\tau_{\text{lag}} + \tau_{\text{cold}}) \ge \pi \implies T_{\text{os
 
 ### 1.3 工业界真实镜像：反向缩容与自动扩缩风暴
 
-真实生产事故多次印证了这种控制环失稳。2021 年 1 月 4 日 Slack 复工日停机复盘中，云厂商 Transit Gateway 短暂丢包先阻塞了前端流量，导致后端应用收到的请求量骤降；自动扩缩环路读到滞后且失真的低载信号后触发了反向缩容，待网络恢复、重连潮反扑时，缩瘪后的集群根本跨不过分钟级冷启动门槛，陷入长时间供给亚稳态[[17]](https://slack.engineering/slacks-outage-on-january-4th-2021/)。同年底 AWS `us-east-1` 内部网络拥塞同样暴露了多路自动扩缩控制器在监控滞后下的级联风暴（两起事故的完整时间线剖析见 [PM-13｜Slack 2021 复工瘫痪](https://zyaochen.github.io/outage-anatomy/13-slack-2021-tgw-metastable/) 与 [PM-08｜AWS us-east-1 2021 内部网络拥塞](https://zyaochen.github.io/outage-anatomy/08-aws-useast1-2021-network-auto/)）。单元测试只验证静态公式取整，稳态压测通常提前扩好副本，二者天然看不见双滞后交错；唯有把控制环写进离散事件仿真器，才能在上线前亲眼捕获并标定稳态边界。
+真实生产事故多次印证了这种控制环失稳。2021 年 1 月 4 日 Slack 复工日停机复盘中，云厂商 Transit Gateway 短暂丢包先阻塞了前端流量，导致后端应用收到的请求量骤降；自动扩缩环路读到滞后且失真的低载信号后触发了反向缩容，待网络恢复、重连潮反扑时，缩瘪后的集群根本跨不过分钟级冷启动门槛，陷入长时间供给亚稳态[[11]](https://slack.engineering/slacks-outage-on-january-4th-2021/)。同年底 AWS `us-east-1` 内部网络拥塞同样暴露了多路自动扩缩控制器在监控滞后下的级联风暴（两起事故的完整时间线剖析见 [PM-13｜Slack 2021 复工瘫痪](https://zyaochen.github.io/outage-anatomy/13-slack-2021-tgw-metastable/) 与 [PM-08｜AWS us-east-1 2021 内部网络拥塞](https://zyaochen.github.io/outage-anatomy/08-aws-useast1-2021-network-auto/)）。单元测试只验证静态公式取整，稳态压测通常提前扩好副本，二者天然看不见双滞后交错；唯有把控制环写进离散事件仿真器，才能在上线前亲眼捕获并标定稳态边界。
 
 ---
 
@@ -188,13 +188,13 @@ $$R_{\text{est},k} = \left\lceil R_{k-L} \cdot \frac{\bar{\lambda}_{k-L}}{R_{k-L
 
 | 代码机制 | 控制原语 | 消除病灶 | 真实云原生对应 |
 |---|---|---|---|
-| `obs_pods * (obs_util / target_util)` | 同历元对齐（$`\gamma_k \equiv 1`$） | 斩断冲顶 30 与连环腰斩至 3 | 绝对流量/队列指标（KEDA/KPA）或同窗基数对齐[[1]](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)[[9]](https://keda.sh/docs/latest/concepts/) |
-| `planned = ready_pods + starting_pods` | 离散 Smith 预估器 | 消除 45s 冷启窗内 `3×(+8)` 重单 | `spec.replicas` 计在途 + AWS `DefaultInstanceWarmup`[[18]](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html) |
+| `obs_pods * (obs_util / target_util)` | 同历元对齐（$`\gamma_k \equiv 1`$） | 斩断冲顶 30 与连环腰斩至 3 | 绝对流量/队列指标（KEDA/KPA）或同窗基数对齐[[1]](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)[[12]](https://keda.sh/docs/latest/concepts/) |
+| `planned = ready_pods + starting_pods` | 离散 Smith 预估器 | 消除 45s 冷启窗内 `3×(+8)` 重单 | `spec.replicas` 计在途 + AWS `DefaultInstanceWarmup`[[13]](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html) |
 | `abs(est - planned) <= max(1, 0.1*planned)` | `±10%` 死区滤波 | 滤除 `±4%` 噪声在 5/6 边界微抖 | HPA 默认 `--horizontal-pod-autoscaler-tolerance=0.1`[[1]](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/) |
-| `delta = min(4, rec - planned)` | 扩容速率限幅 | 防采集尖刺一次冲爆下游与节点配额 | HPA v2 `behavior.scaleUp.policies`[[2]](https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/)[[4]](https://github.com/kubernetes/enhancements/tree/master/keps/sig-autoscaling/853-configurable-hpa-scale-velocity) |
-| `max(recent 180s)` 且 `starting == 0` | 非对称滞回 + 缩容互锁 | 抵消「扩慢缩快」，防短谷误裁与在途反向缩容 | `scaleDown.stabilizationWindowSeconds` 与 Autopilot 峰值记忆[[2]](https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/)[[14]](https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/) |
+| `delta = min(4, rec - planned)` | 扩容速率限幅 | 防采集尖刺一次冲爆下游与节点配额 | HPA v2 `behavior.scaleUp.policies`[[14]](https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/)[[15]](https://github.com/kubernetes/enhancements/tree/master/keps/sig-autoscaling/853-configurable-hpa-scale-velocity) |
+| `max(recent 180s)` 且 `starting == 0` | 非对称滞回 + 缩容互锁 | 抵消「扩慢缩快」，防短谷误裁与在途反向缩容 | `scaleDown.stabilizationWindowSeconds` 与 Autopilot 峰值记忆[[14]](https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/)[[16]](https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/) |
 
-其中 `planned = ready_pods + starting_pods` 在控制论上即离散版 Smith 预估器（Otto Smith, 1957）：控制器维护在途控制指令清单，把已承诺但未显影的容量提前记入预期输出，将纯冷启延时 $`e^{-s\tau_{\text{cold}}}`$ 移出完整链路特征方程分母，使冷启动只表现为开环线性平移[[16]](https://www.cds.caltech.edu/~murray/books/AM08/pdf/fbs-public_24Jul2020.pdf)。
+其中 `planned = ready_pods + starting_pods` 在控制论上即离散版 Smith 预估器（Otto Smith, 1957）：控制器维护在途控制指令清单，把已承诺但未显影的容量提前记入预期输出，将纯冷启延时 $`e^{-s\tau_{\text{cold}}}`$ 移出完整链路特征方程分母，使冷启动只表现为开环线性平移[[10]](https://www.cds.caltech.edu/~murray/books/AM08/pdf/fbs-public_24Jul2020.pdf)。
 
 ![HPA 控制环离散状态机：从激进盲扩到四重阻尼稳态收敛](assets/12-hpa-delay-oscillation/fig-02.svg)
 
@@ -319,7 +319,7 @@ python3 tools/sim.py hpa_oscillation --seed 42 \
 | 180 s（基线） | `24 / 38 / 1 / 105 s` | `105 s / 8 / 0` | 9.67 / 5,232 | 抵御 3 分钟短谷，兼顾稳态与释放 |
 | 300 s（K8s 默认） | `24 / 26 / 1 / 105 s` | `105 s / 8 / 0` | 9.67 / 5,232 | 强抗回弹，退潮算力释放延后 5 分钟 |
 
-在完成历元对齐与在途计数的稳定窗 HPA 下，只要 $`W_{\text{down}}`$ 跨过短谷宽度 $`T_{\text{lull}} = 60\text{ s}`$，双峰二次过载即断崖归零；生产落地则建议按保守上界 $`\max(T_{\text{lull}},\, 2(\tau_{\text{lag}} + \tau_{\text{cold}})) = 150\text{ s}`$（默认 180 s）留足非对齐振荡裕量，继续拉长只增加退潮算力滞留——这与 Google Autopilot（EuroSys 2020）以滑动峰值记忆与非对称缓慢缩容、将生产 Slack 从 46% 压至 23% 的实践完全一致[[14]](https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/)。
+在完成历元对齐与在途计数的稳定窗 HPA 下，只要 $`W_{\text{down}}`$ 跨过短谷宽度 $`T_{\text{lull}} = 60\text{ s}`$，双峰二次过载即断崖归零；生产落地则建议按保守上界 $`\max(T_{\text{lull}},\, 2(\tau_{\text{lag}} + \tau_{\text{cold}})) = 150\text{ s}`$（默认 180 s）留足非对齐振荡裕量，继续拉长只增加退潮算力滞留——这与 Google Autopilot（EuroSys 2020）以滑动峰值记忆与非对称缓慢缩容、将生产 Slack 从 46% 压至 23% 的实践完全一致[[16]](https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/)。
 
 ### 3.5 反直觉的 FinOps 陷阱：为何振荡失控的 HPA 看起来更「省钱」
 
@@ -336,16 +336,16 @@ python3 tools/sim.py hpa_oscillation --seed 42 \
 | 抽象维度 | 模型简化 | 生产环境偏差与放大风险 |
 |---|---|---|
 | 单 Pod 过载曲线 | 线性容量，过载不降低有效吞吐 | 利用率越过 90%–100% 会触发线程争用、Full GC 与重试放大（见 `VER-09`），扩齐后仍可能锁死亚稳态 |
-| 冷启动时延分布 | 定长 45 s，假设节点池随时有空槽 | 超出节点池触发 Cluster Autoscaler / Karpenter 买机，$`\tau_{\text{cold}}`$ 跳至 120–300 s[[12]](https://github.com/kubernetes/autoscaler/tree/master/cluster-autoscaler)[[13]](https://karpenter.sh/docs/concepts/nodepools/)，并发拉镜易拖慢制品库 |
+| 冷启动时延分布 | 定长 45 s，假设节点池随时有空槽 | 超出节点池触发 Cluster Autoscaler / Karpenter 买机，$`\tau_{\text{cold}}`$ 跳至 120–300 s[[7]](https://github.com/kubernetes/autoscaler/tree/master/cluster-autoscaler)[[8]](https://karpenter.sh/docs/concepts/nodepools/)，并发拉镜易拖慢制品库 |
 | 缩容停机与预热 | 缩容瞬时生效，未计优雅排空与预热损失 | 受 `preStop` / `terminationGracePeriodSeconds` 约束，缩掉「熟 Pod」后反弹新扩「生 Pod」前 60s 吞吐仅剩 30%–50%（见 [RT-17](https://zyaochen.github.io/sre-runtime/17-graceful-shutdown-startup-probes/)） |
-| 指标真值失真 | 假设 `util_history` 忠实反映负载 | 上游丢包、网关 502 或下游死锁致后端 CPU 暴跌，裸 CPU 驱动 HPA 误判低峰反向缩容[[17]](https://slack.engineering/slacks-outage-on-january-4th-2021/) |
+| 指标真值失真 | 假设 `util_history` 忠实反映负载 | 上游丢包、网关 502 或下游死锁致后端 CPU 暴跌，裸 CPU 驱动 HPA 误判低峰反向缩容[[11]](https://slack.engineering/slacks-outage-on-january-4th-2021/) |
 | 单控制器孤立 | 仅建模单一 HPA 环路 | 与 VPA、Cluster Autoscaler、网格异常摘除共享指标或在相近频段争夺副本会诱发跨控制器共振[[1]](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/) |
 
 ### 4.2 从仿真机制映射到真实生产组件与配置保护机制
 
 #### 1. 在 Kubernetes HPA v2 中固化非对称 `behavior` 保护机制
 
-Kubernetes `autoscaling/v2` 与 KEP-853 原生提供 `behavior.scaleUp` / `scaleDown` 策略[[2]](https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/)[[4]](https://github.com/kubernetes/enhancements/tree/master/keps/sig-autoscaling/853-configurable-hpa-scale-velocity)。在线核心服务应显式声明非对称阻尼配置：
+Kubernetes `autoscaling/v2` 与 KEP-853 原生提供 `behavior.scaleUp` / `scaleDown` 策略[[14]](https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/)[[15]](https://github.com/kubernetes/enhancements/tree/master/keps/sig-autoscaling/853-configurable-hpa-scale-velocity)。在线核心服务应显式声明非对称阻尼配置：
 
 ```yaml
 apiVersion: autoscaling/v2
@@ -379,20 +379,20 @@ spec:
           periodSeconds: 60
 ```
 
-上述配置与仿真治理支路逐一对应：`scaleUp` 保持 0s 响应窗口并限速每 15s 至多 +4 pods；`scaleDown` 锁定 180s（剧烈波动业务保留默认 300s）滑动最大值窗口并配 `selectPolicy: Min`（每分钟最多缩 20%），彻底杜绝单拍暴砍。同时应配合 HPA 的 `--horizontal-pod-autoscaler-cpu-initialization-period`（默认 5m）、`--horizontal-pod-autoscaler-initial-readiness-delay`（默认 30s）[[1]](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)[[3]](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/) 以及云主机组的 AWS `DefaultInstanceWarmup`[[18]](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html)，把热身中的新实例隔离在指标决策分母之外。
+上述配置与仿真治理支路逐一对应：`scaleUp` 保持 0s 响应窗口并限速每 15s 至多 +4 pods；`scaleDown` 锁定 180s（剧烈波动业务保留默认 300s）滑动最大值窗口并配 `selectPolicy: Min`（每分钟最多缩 20%），彻底杜绝单拍暴砍。同时应配合 HPA 的 `--horizontal-pod-autoscaler-cpu-initialization-period`（默认 5m）、`--horizontal-pod-autoscaler-initial-readiness-delay`（默认 30s）[[1]](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)[[17]](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/) 以及云主机组的 AWS `DefaultInstanceWarmup`[[13]](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html)，把热身中的新实例隔离在指标决策分母之外。
 
 #### 2. 压缩传感滞后并升级为前馈绝对负荷信号
 
-切忌把 HPA `sync-period` 调得远小于指标采集滞后——这只会空耗 API Server 配额并放大相位错配。正确路径是缩短基础采集链路（如将 Metrics Server `--metric-resolution` 设为 15s[[5]](https://github.com/kubernetes-sigs/metrics-server)，核对 Prometheus `scrape_interval`、`rate()` 窗口群延迟与 Prometheus Adapter 缓存之和[[6]](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)[[7]](https://prometheus.io/docs/prometheus/latest/querying/functions/)[[8]](https://github.com/kubernetes-sigs/prometheus-adapter)，绝不拿 `rate([5m])` 喂给 15s 周期 HPA），并尽量按消融组 C 的启示切向绝对负荷前馈信号：异步消费侧用 KEDA 按 Kafka Lag / 队列深度扩缩[[9]](https://keda.sh/docs/latest/concepts/)；同步在线服务侧借鉴 Knative KPA 的并发度驱动与 60s Stable / 6s Panic 双窗切换，兼得抗锯齿与突发快扩[[10]](https://knative.dev/docs/serving/autoscaling/kpa-specific/)。
+切忌把 HPA `sync-period` 调得远小于指标采集滞后——这只会空耗 API Server 配额并放大相位错配。正确路径是缩短基础采集链路（如将 Metrics Server `--metric-resolution` 设为 15s[[2]](https://github.com/kubernetes-sigs/metrics-server)，核对 Prometheus `scrape_interval`、`rate()` 窗口群延迟与 Prometheus Adapter 缓存之和[[3]](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)[[4]](https://prometheus.io/docs/prometheus/latest/querying/functions/)[[5]](https://github.com/kubernetes-sigs/prometheus-adapter)，绝不拿 `rate([5m])` 喂给 15s 周期 HPA），并尽量按消融组 C 的启示切向绝对负荷前馈信号：异步消费侧用 KEDA 按 Kafka Lag / 队列深度扩缩[[12]](https://keda.sh/docs/latest/concepts/)；同步在线服务侧借鉴 Knative KPA 的并发度驱动与 60s Stable / 6s Panic 双窗切换，兼得抗锯齿与突发快扩[[18]](https://knative.dev/docs/serving/autoscaling/kpa-specific/)。
 
 #### 3. 压缩冷启动黑箱与多控制器解耦
 
-- **容器与节点双层降冷启**：配置独立 `startupProbe` 与 `readinessProbe` 在摘流期完成连接池与本地缓存预热[[11]](https://kubernetes.io/docs/concepts/workloads/pods/probes/)；用低优先级 Pause 占位 Pod 保留热节点缓冲池，或以 Karpenter 替代传统 Cluster Autoscaler 压缩买机时延，并配置 `consolidateAfter` 防止节点级反复震荡[[12]](https://github.com/kubernetes/autoscaler/tree/master/cluster-autoscaler)[[13]](https://karpenter.sh/docs/concepts/nodepools/)。
-- **跨控制器正交隔离与时间尺度分离**：严禁 HPA 与 VPA 共享同一 CPU/内存指标互相拔河[[1]](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)；外环稳定时间至少设为内环的 3–5 倍（毫秒级入口限流 → 180–300s Pod 缩容稳定窗 → 5–15m 节点回收窗）；核心链路设稳妥的 `minReplicas` 地板并叠加「高 5xx 错误率时冻结缩容」防线，封死 Slack 2021 类反向缩容风险[[17]](https://slack.engineering/slacks-outage-on-january-4th-2021/)。
+- **容器与节点双层降冷启**：配置独立 `startupProbe` 与 `readinessProbe` 在摘流期完成连接池与本地缓存预热[[6]](https://kubernetes.io/docs/concepts/workloads/pods/probes/)；用低优先级 Pause 占位 Pod 保留热节点缓冲池，或以 Karpenter 替代传统 Cluster Autoscaler 压缩买机时延，并配置 `consolidateAfter` 防止节点级反复震荡[[7]](https://github.com/kubernetes/autoscaler/tree/master/cluster-autoscaler)[[8]](https://karpenter.sh/docs/concepts/nodepools/)。
+- **跨控制器正交隔离与时间尺度分离**：严禁 HPA 与 VPA 共享同一 CPU/内存指标互相拔河[[1]](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)；外环稳定时间至少设为内环的 3–5 倍（毫秒级入口限流 → 180–300s Pod 缩容稳定窗 → 5–15m 节点回收窗）；核心链路设稳妥的 `minReplicas` 地板并叠加「高 5xx 错误率时冻结缩容」防线，封死 Slack 2021 类反向缩容风险[[11]](https://slack.engineering/slacks-outage-on-january-4th-2021/)。
 
 #### 4. 承认反应式极限：三层跨时间尺度协同备用保护
 
-面对快于物理下界 $`\tau_{\text{lag}} + \tau_{\text{cold}}`$ 的整点秒杀或切流洪峰，任何纯反应式 HPA 都不可能在前 90 s 保住 SLO，必须由三层防线分工承接：分钟至小时尺度靠定时预热与预测扩缩（如 Google Autopilot 历史周期预置[[14]](https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/)，见 [CTL-10｜预测式扩缩与容量缓冲](https://zyaochen.github.io/sre-control/10-predictive-scaling-headroom/)）；秒至分钟尺度由本章四重阻尼 HPA 稳态追踪，并在大促前将实测滞后与历史流量代入 `tools/sim.py hpa_oscillation` 同构模型做离线扫参校验机制；毫秒至秒尺度则由静态 `headroom` 与入口自适应并发限制（见下一篇 `VER-13`）兜住有效吞吐，为冷启动赢得宝贵的 60–120 s 缓冲窗。
+面对快于物理下界 $`\tau_{\text{lag}} + \tau_{\text{cold}}`$ 的整点秒杀或切流洪峰，任何纯反应式 HPA 都不可能在前 90 s 保住 SLO，必须由三层防线分工承接：分钟至小时尺度靠定时预热与预测扩缩（如 Google Autopilot 历史周期预置[[16]](https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/)，见 [CTL-10｜预测式扩缩与容量缓冲](https://zyaochen.github.io/sre-control/10-predictive-scaling-headroom/)）；秒至分钟尺度由本章四重阻尼 HPA 稳态追踪，并在大促前将实测滞后与历史流量代入 `tools/sim.py hpa_oscillation` 同构模型做离线扫参校验机制；毫秒至秒尺度则由静态 `headroom` 与入口自适应并发限制（见下一篇 `VER-13`）兜住有效吞吐，为冷启动赢得宝贵的 60–120 s 缓冲窗。
 
 ![生产环境自动扩缩防振荡选型与调参决策树](assets/12-hpa-delay-oscillation/fig-06.svg)
 
@@ -408,24 +408,41 @@ spec:
 
 ## 参考文献
 
-[1] Kubernetes Documentation — Horizontal Pod Autoscaling: Algorithm Details, Tolerance, and Scaling Policies (https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)
-[2] Kubernetes API Reference — HorizontalPodAutoscaler v2 (`autoscaling/v2`), `behavior` & `stabilizationWindowSeconds` (https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/)
-[3] Kubernetes Documentation — HorizontalPodAutoscaler Walkthrough (https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/)
-[4] Kubernetes SIG Autoscaling — KEP-853: Configurable HPA Scale Velocity (https://github.com/kubernetes/enhancements/tree/master/keps/sig-autoscaling/853-configurable-hpa-scale-velocity)
-[5] Kubernetes SIG Instrumentation — Metrics Server Repository & Scraping Resolution (https://github.com/kubernetes-sigs/metrics-server)
-[6] Prometheus Documentation — Configuration (`scrape_interval` & `evaluation_interval`) (https://prometheus.io/docs/prometheus/latest/configuration/configuration/)
-[7] Prometheus Documentation — Querying Functions (`rate()` & `irate()` Window Smoothing) (https://prometheus.io/docs/prometheus/latest/querying/functions/)
-[8] Kubernetes SIG Instrumentation — Prometheus Adapter for Kubernetes Metrics APIs (https://github.com/kubernetes-sigs/prometheus-adapter)
-[9] KEDA Documentation — Kubernetes Event-driven Autoscaling Concepts & Architecture (https://keda.sh/docs/latest/concepts/)
-[10] Knative Documentation — Configuring the Knative Pod Autoscaler (KPA Stable/Panic Windows) (https://knative.dev/docs/serving/autoscaling/kpa-specific/)
-[11] Kubernetes Documentation — Liveness, Readiness, and Startup Probes (https://kubernetes.io/docs/concepts/workloads/pods/probes/)
-[12] Kubernetes Autoscaler — Cluster Autoscaler Repository & Node Provisioning Latency (https://github.com/kubernetes/autoscaler/tree/master/cluster-autoscaler)
-[13] Karpenter Documentation — NodePools Provisioning & Consolidation Controls (https://karpenter.sh/docs/concepts/nodepools/)
-[14] Rzadca, K., Findeisen, P., Świderski, J., et al. — *Autopilot: Workload Autoscaling at Google*, EuroSys 2020 (https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/)
-[15] Hellerstein, J. L., Diao, Y., Parekh, S., & Tilbury, D. M. — *Feedback Control of Computing Systems*, Wiley-IEEE Press, 2004 (https://www.wiley.com/en-us/shop/general-introductory-electrical-electronics-engineering/feedback-control-of-computing-systems-p-9780471266372)
-[16] Åström, K. J., & Murray, R. M. — *Feedback Systems: An Introduction for Scientists and Engineers*, Princeton University Press (https://www.cds.caltech.edu/~murray/books/AM08/pdf/fbs-public_24Jul2020.pdf)
-[17] Slack Engineering — *Slack's Outage on January 4th 2021* (https://slack.engineering/slacks-outage-on-january-4th-2021/)
-[18] AWS Documentation — Amazon EC2 Auto Scaling Default Instance Warmup (https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html)
+[1] Kubernetes Documentation — Horizontal Pod Autoscaling: Algorithm Details, Tolerance, and Scaling Policies [https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)
+
+[2] Kubernetes SIG Instrumentation — Metrics Server Repository & Scraping Resolution [https://github.com/kubernetes-sigs/metrics-server](https://github.com/kubernetes-sigs/metrics-server)
+
+[3] Prometheus Documentation — Configuration (`scrape_interval` & `evaluation_interval`) [https://prometheus.io/docs/prometheus/latest/configuration/configuration/](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)
+
+[4] Prometheus Documentation — Querying Functions (`rate()` & `irate()` Window Smoothing) [https://prometheus.io/docs/prometheus/latest/querying/functions/](https://prometheus.io/docs/prometheus/latest/querying/functions/)
+
+[5] Kubernetes SIG Instrumentation — Prometheus Adapter for Kubernetes Metrics APIs [https://github.com/kubernetes-sigs/prometheus-adapter](https://github.com/kubernetes-sigs/prometheus-adapter)
+
+[6] Kubernetes Documentation — Liveness, Readiness, and Startup Probes [https://kubernetes.io/docs/concepts/workloads/pods/probes/](https://kubernetes.io/docs/concepts/workloads/pods/probes/)
+
+[7] Kubernetes Autoscaler — Cluster Autoscaler Repository & Node Provisioning Latency [https://github.com/kubernetes/autoscaler/tree/master/cluster-autoscaler](https://github.com/kubernetes/autoscaler/tree/master/cluster-autoscaler)
+
+[8] Karpenter Documentation — NodePools Provisioning & Consolidation Controls [https://karpenter.sh/docs/concepts/nodepools/](https://karpenter.sh/docs/concepts/nodepools/)
+
+[9] Hellerstein, J. L., Diao, Y., Parekh, S., & Tilbury, D. M. — *Feedback Control of Computing Systems*, Wiley-IEEE Press, 2004 [https://www.wiley.com/en-us/shop/general-introductory-electrical-electronics-engineering/feedback-control-of-computing-systems-p-9780471266372](https://www.wiley.com/en-us/shop/general-introductory-electrical-electronics-engineering/feedback-control-of-computing-systems-p-9780471266372)
+
+[10] Åström, K. J., & Murray, R. M. — *Feedback Systems: An Introduction for Scientists and Engineers*, Princeton University Press [https://www.cds.caltech.edu/~murray/books/AM08/pdf/fbs-public_24Jul2020.pdf](https://www.cds.caltech.edu/~murray/books/AM08/pdf/fbs-public_24Jul2020.pdf)
+
+[11] Slack Engineering — *Slack's Outage on January 4th 2021* [https://slack.engineering/slacks-outage-on-january-4th-2021/](https://slack.engineering/slacks-outage-on-january-4th-2021/)
+
+[12] KEDA Documentation — Kubernetes Event-driven Autoscaling Concepts & Architecture [https://keda.sh/docs/latest/concepts/](https://keda.sh/docs/latest/concepts/)
+
+[13] AWS Documentation — Amazon EC2 Auto Scaling Default Instance Warmup [https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html)
+
+[14] Kubernetes API Reference — HorizontalPodAutoscaler v2 (`autoscaling/v2`), `behavior` & `stabilizationWindowSeconds` [https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/](https://kubernetes.io/docs/reference/kubernetes-api/autoscaling/horizontal-pod-autoscaler-v2/)
+
+[15] Kubernetes SIG Autoscaling — KEP-853: Configurable HPA Scale Velocity [https://github.com/kubernetes/enhancements/tree/master/keps/sig-autoscaling/853-configurable-hpa-scale-velocity](https://github.com/kubernetes/enhancements/tree/master/keps/sig-autoscaling/853-configurable-hpa-scale-velocity)
+
+[16] Rzadca, K., Findeisen, P., Świderski, J., et al. — *Autopilot: Workload Autoscaling at Google*, EuroSys 2020 [https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/](https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/)
+
+[17] Kubernetes Documentation — HorizontalPodAutoscaler Walkthrough [https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/)
+
+[18] Knative Documentation — Configuring the Knative Pod Autoscaler (KPA Stable/Panic Windows) [https://knative.dev/docs/serving/autoscaling/kpa-specific/](https://knative.dev/docs/serving/autoscaling/kpa-specific/)
 
 ---
 

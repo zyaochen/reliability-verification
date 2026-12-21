@@ -76,7 +76,7 @@ $$E[W_q^{\text{M/G/c}}] \approx \frac{C_a^2 + C_s^2}{2} \cdot E[W_q^{\text{M/M/c
 
 ### 1.3 盲区三：完整链路压测的协同遗漏与固定步长仿真的量化畸变
 
-工程团队常尝试用压测或固定时间步进脚本补位，却易陷入另两个误区。其一是混淆开环与完整链路负载：Schroeder 等人在 USENIX NSDI 2006 证明，完整链路压测（固定并发协程等响应回来再发下一笔）会在服务变慢时自动降速，将排队雪崩掩盖在客户端之外，与真实用户外生到达的开环系统响应时间相差可达一个数量级[[3]](https://www.usenix.org/legacy/event/nsdi06/tech/full_papers/schroeder/schroeder.pdf)[[4]](https://people.csail.mit.edu/sanchez/papers/2016.tailbench.iiswc.pdf)，即 HdrHistogram 反复警示的协同遗漏（Coordinated Omission）[[13]](https://github.com/HdrHistogram/HdrHistogram)，叠加粗粒度直方图分桶误差会进一步失真[[14]](https://prometheus.io/docs/practices/histograms/)。其二是固定时间步进（Time-Stepping）的网格量化畸变：按节拍 $`\Delta t`$ 扫描完工槽位时，每笔在节拍中间完工的请求平均令槽位空转 $`\Delta t/2`$。对 20 ms 服务取 `Δt = 10 ms` 等效削掉约 20% 容量，把 M/M/8 突发峰值 P99 扭曲 +174.0%（4588.08 ms）；若将步长压至 0.1 ms 又会引发 460,000 轮空转，慢上近 6 倍。
+工程团队常尝试用压测或固定时间步进脚本补位，却易陷入另两个误区。其一是混淆开环与完整链路负载：Schroeder 等人在 USENIX NSDI 2006 证明，完整链路压测（固定并发协程等响应回来再发下一笔）会在服务变慢时自动降速，将排队雪崩掩盖在客户端之外，与真实用户外生到达的开环系统响应时间相差可达一个数量级[[3]](https://www.usenix.org/legacy/event/nsdi06/tech/full_papers/schroeder/schroeder.pdf)[[4]](https://people.csail.mit.edu/sanchez/papers/2016.tailbench.iiswc.pdf)，即 HdrHistogram 反复警示的协同遗漏（Coordinated Omission）[[5]](https://github.com/HdrHistogram/HdrHistogram)，叠加粗粒度直方图分桶误差会进一步失真[[6]](https://prometheus.io/docs/practices/histograms/)。其二是固定时间步进（Time-Stepping）的网格量化畸变：按节拍 $`\Delta t`$ 扫描完工槽位时，每笔在节拍中间完工的请求平均令槽位空转 $`\Delta t/2`$。对 20 ms 服务取 `Δt = 10 ms` 等效削掉约 20% 容量，把 M/M/8 突发峰值 P99 扭曲 +174.0%（4588.08 ms）；若将步长压至 0.1 ms 又会引发 460,000 轮空转，慢上近 6 倍。
 
 ![从均值容量估算到纯标准库 DES 内核：为什么传统模型抓不住重尾突发](assets/08-des-engine-tail-latency/fig-01.svg)
 
@@ -86,9 +86,9 @@ $$E[W_q^{\text{M/G/c}}] \approx \frac{C_a^2 + C_s^2}{2} \cdot E[W_q^{\text{M/M/c
 
 ## 第 2 章 · 纯标准库离散事件仿真内核设计与数学建模
 
-走进代码层面，一个能够同时支撑排队突发、重试风暴、连接池耗尽、缓存惊群、HPA 锯齿、熔断限流、单元化分片与万卡 AI 集群仿真的内核，需要多复杂？很多人第一反应是引入 SimPy 这类基于 Python 生成器协程的第三方仿真框架[[9]](https://simpy.readthedocs.io/en/latest/)。但第三方框架在工程验证流水线里往往带来三个隐形包袱：环境依赖漂移、生成器挂起栈追踪晦涩，以及在 CI 跨 Python 版本（如 3.9 与 3.12）复现同一组随机数轨迹时的不可控差异。
+走进代码层面，一个能够同时支撑排队突发、重试风暴、连接池耗尽、缓存惊群、HPA 锯齿、熔断限流、单元化分片与万卡 AI 集群仿真的内核，需要多复杂？很多人第一反应是引入 SimPy 这类基于 Python 生成器协程的第三方仿真框架[[7]](https://simpy.readthedocs.io/en/latest/)。但第三方框架在工程验证流水线里往往带来三个隐形包袱：环境依赖漂移、生成器挂起栈追踪晦涩，以及在 CI 跨 Python 版本（如 3.9 与 3.12）复现同一组随机数轨迹时的不可控差异。
 
-本仓库 `tools/sim.py` 选择了截然不同的极简路线：零第三方依赖，仅用 Python 标准库的 `heapq`[[5]](https://docs.python.org/3/library/heapq.html)、`random`[[6]](https://docs.python.org/3/library/random.html)、`collections.deque`[[8]](https://docs.python.org/3/library/collections.html) 与 `math`，用不到 60 行核心代码构建确定性事件引擎 `DESEngine`。这种单线程优先队列事件循环搭配确定性时钟与可控伪随机源的设计理念，与 FoundationDB 在工业界验证分布式存储核心所采用的确定性仿真思想一脉相承[[10]](https://www.foundationdb.org/files/fdb-paper.pdf)——把现实世界里不可控的墙钟抖动和线程抢占，全部折叠进一条单一、可回放、可断言的因果事件流里。
+本仓库 `tools/sim.py` 选择了截然不同的极简路线：零第三方依赖，仅用 Python 标准库的 `heapq`[[8]](https://docs.python.org/3/library/heapq.html)、`random`[[9]](https://docs.python.org/3/library/random.html)、`collections.deque`[[10]](https://docs.python.org/3/library/collections.html) 与 `math`，用不到 60 行核心代码构建确定性事件引擎 `DESEngine`。这种单线程优先队列事件循环搭配确定性时钟与可控伪随机源的设计理念，与 FoundationDB 在工业界验证分布式存储核心所采用的确定性仿真思想一脉相承[[11]](https://www.foundationdb.org/files/fdb-paper.pdf)——把现实世界里不可控的墙钟抖动和线程抢占，全部折叠进一条单一、可回放、可断言的因果事件流里。
 
 ### 2.1 `DESEngine`：不到 60 行纯标准库代码如何做到跨版本比特级确定性
 
@@ -148,9 +148,9 @@ class DESEngine:
 
 这段精炼的内核藏着四处决定成败的底层约定：
 
-1. **未来事件表（FEL）的 $`O(\log N)`$ 二叉最小堆与 `_seq` 平局打破器**：`heapq` 维护待触发事件，入堆与出堆均为 $`O(\log N)`$[[5]](https://docs.python.org/3/library/heapq.html)。事件以 `(t, self._seq, fn)` 存储：当双峰确定性间隔（10 ms / 210 ms）或整秒定时器制造出同时间戳事件时，单调 `_seq` 保证严格 FIFO 次序，既防止 Python 3 比较函数对象抛出 `TypeError`，也杜绝 ASLR 地址随机化破坏确定性。
+1. **未来事件表（FEL）的 $`O(\log N)`$ 二叉最小堆与 `_seq` 平局打破器**：`heapq` 维护待触发事件，入堆与出堆均为 $`O(\log N)`$[[8]](https://docs.python.org/3/library/heapq.html)。事件以 `(t, self._seq, fn)` 存储：当双峰确定性间隔（10 ms / 210 ms）或整秒定时器制造出同时间戳事件时，单调 `_seq` 保证严格 FIFO 次序，既防止 Python 3 比较函数对象抛出 `TypeError`，也杜绝 ASLR 地址随机化破坏确定性。
 2. **虚拟时钟单调钳位与「先窥探再弹出」终止边界**：`schedule_at` 以 `max(time, self.now)` 防止负浮点误差令因果倒流；`run(until=horizon)` 先窥探堆顶，遇 `t > until` 时推进时钟至 `until` 并退出，不丢失边界后的挂起事件，支持分段续跑。
-3. **仅由 MT19937 53 位 `rng.random()` 派生分布，锁死跨版本确定性**：Python `random.Random` 底层实现梅森旋转算法 MT19937（周期 $`2^{19937}-1`$，623 维等分布），其 53 位浮点序列 `random()` 跨小版本严格稳定[[6]](https://docs.python.org/3/library/random.html)[[7]](https://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/ARTICLES/mt.pdf)。为规避标准库高阶分布函数在版本演进中的细微差异，`DESEngine` 手工以逆变换法派生指数采样：
+3. **仅由 MT19937 53 位 `rng.random()` 派生分布，锁死跨版本确定性**：Python `random.Random` 底层实现梅森旋转算法 MT19937（周期 $`2^{19937}-1`$，623 维等分布），其 53 位浮点序列 `random()` 跨小版本严格稳定[[9]](https://docs.python.org/3/library/random.html)[[12]](https://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/ARTICLES/mt.pdf)。为规避标准库高阶分布函数在版本演进中的细微差异，`DESEngine` 手工以逆变换法派生指数采样：
    $$X = -\frac{\ln(\max(1 - U,\; 10^{-12}))}{\lambda},\qquad U \sim \text{Uniform}[0, 1)$$
    用 `1.0 - U` 避开 `log(0)` 奇点，使 Python 3.9 与 3.12 在同一种子下产出比特级一致的轨迹。
 4. **独立实例隔离随机流**：引擎持有私有 `self.rng`，不碰全局 `random` 状态，确保 M/M/8 与 M/G/8 对照及多参数扫参互不污染。
@@ -203,7 +203,7 @@ class DESEngine:
 把这段代码的运行轨迹映射到离散事件状态机，整个系统只有两个核心状态变量与一条事件自举链：
 
 - **忙槽位计数 `busy`**（取值区间 $`[0, c]`$，默认 $`c = 8`$）：记录当前正在并行执行服务的槽位数。
-- **先进先出等待队列 `wait_q`**（`collections.deque[float]`）：仅存储等待请求的到达时间戳 `arr_t`，尾部入队 `append()` 与头部出队 `popleft()` 均为严格 $`O(1)`$[[8]](https://docs.python.org/3/library/collections.html)，且无须为每笔排队请求分配沉重对象。
+- **先进先出等待队列 `wait_q`**（`collections.deque[float]`）：仅存储等待请求的到达时间戳 `arr_t`，尾部入队 `append()` 与头部出队 `popleft()` 均为严格 $`O(1)`$[[10]](https://docs.python.org/3/library/collections.html)，且无须为每笔排队请求分配沉重对象。
 - **开环泊松到达自举链 `on_arrival()`**：事件触发时，若存在空闲槽位（`busy < servers`）则立即调用 `start_job(arr_t)` 占用槽位并在 `st` 秒后调度 `finish()`；若 8 个槽位全忙则把 `arr_t` 压入 `wait_q` 并刷新本秒最大队长 `bin_max_q[b]`。随后根据当前时钟是否落在突发窗口 `[10.0, 18.0)` 选择分段常数速率 $`\lambda(t)`$，抽取下一次到达间隔 `eng.exp(rate)` 并重新把自己排回 FEL。
 - **工作守恒接力 `finish()`**：服务完成释放槽位（`busy -= 1`），计算端到端总延迟 $`W = (\text{eng.now} - \text{arr\_t}) \times 1000\text{ ms}`$（自然包含排队等待时间 $`W_q`$ 与真实服务耗时 $`S`$），按完成时刻所在整数秒归桶记录。只要等待队列非空，就在同一仿真微秒内立即 `popleft()` 拉起队首请求进入槽位，严格保持工作守恒（Work-Conserving），杜绝时间步进模型中的节拍空窗浪费。
 
@@ -215,7 +215,7 @@ class DESEngine:
 
 `tools/sim.py` 对 `des_queue` 设定了四项无歧义统计口径：
 
-1. **线性插值精确分位 `percentile(values, p)`**：对内存保留的全部精确毫秒样本排序后，在位置 $`r = \frac{p}{100}(n-1)`$ 线性插值，彻底规避静态分桶直方图偏差[[14]](https://prometheus.io/docs/practices/histograms/)。
+1. **线性插值精确分位 `percentile(values, p)`**：对内存保留的全部精确毫秒样本排序后，在位置 $`r = \frac{p}{100}(n-1)`$ 线性插值，彻底规避静态分桶直方图偏差[[6]](https://prometheus.io/docs/practices/histograms/)。
 2. **去冷启动预热的基线 P99（`baseline_p99_ms`）**：跳过冷启动前 2 秒（`sec=0, 1`），取 `sec=2..9`（曲线横轴 t=3..10s）共 8 个秒级窗口 P99 的算术均值。
 3. **跨突发与滞后排空期的峰值 P99（`peak_p99_ms`）**：搜索区间延展至 `sec=10..25`（突发结束后加 8 秒），以捕获压线入队请求在 t=19..20s 完工形成的延迟顶峰。
 4. **超 SLO 红线持续恢复时间（`drain_above_200ms_s`）**：在突发后 28 秒观察窗（`sec=18..45`）内取最后一个 P99 高于 200.0 ms 的秒桶减去 18。该指标同时捕获暂态积压排空与稳态破红线——一旦重尾稳态已超 200 ms，指标直接触顶 28.0 s。
@@ -387,7 +387,7 @@ $$\sigma\!\left(\frac{W_{\text{total}}}{c}\right) = \frac{\sqrt{N_b \cdot (E[S])
 | `c = 16`（640 req/s） | 93.49 | 215.10 | 1675.16 | 1703.60 |
 | `c = 32`（1280 req/s） | 89.33 | 214.43 | 1615.29 | 1708.04 |
 
-共享大池化在稳态下收益显著（`c=1 → 32` 使 M/M/c 基线砍半至 89.33 ms，重尾收敛至 214.43 ms；多机环境下可用 P2C 负载均衡把最大队深从 $`\Theta(\ln n / \ln\ln n)`$ 压至 $`\Theta(\ln\ln n)`$ 逼近池化红利[[11]](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf)），但在 1.5x 超临界突发下依然挡不住每槽 1600 ms 的确定性流体积压。
+共享大池化在稳态下收益显著（`c=1 → 32` 使 M/M/c 基线砍半至 89.33 ms，重尾收敛至 214.43 ms；多机环境下可用 P2C 负载均衡把最大队深从 $`\Theta(\ln n / \ln\ln n)`$ 压至 $`\Theta(\ln\ln n)`$ 逼近池化红利[[13]](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf)），但在 1.5x 超临界突发下依然挡不住每槽 1600 ms 的确定性流体积压。
 
 ---
 
@@ -401,9 +401,9 @@ $$\sigma\!\left(\frac{W_{\text{total}}}{c}\right) = \frac{\sqrt{N_b \cdot (E[S])
 |---|---|---|
 | 队列边界与客户端超时 | 无界 FIFO `wait_q`，请求不设超时、无客户端重试、无入口丢弃 | 现实服务必然存在客户端超时与内存上限；一旦 2078 ms 排队超过客户端超时线（如 200 ms），无预算重试会把短暂突发升级为永久亚稳态锁死（见下一篇 `VER-09`），而有界队列 + 快速失败则可牺牲部分成功率换取健康延迟 |
 | 到达相关性与服务独立性 | 分段平稳泊松到达 + 彼此独立的 i.i.d. 服务时间 | 真实生产流量常存在自相似微突发（如整点定时任务惊群）与相关性慢查询（如共享数据库行锁、JVM Full GC STW 同步冻结全部 8 个工作槽），真实尾延迟往往比独立双峰更恶劣 |
-| 负载均衡与多机拓扑 | 理想单一全局共享队列喂给 8 个槽位 | 分布式集群里请求经由 L4/L7 网关分发至各自独立的本地队列，轮询（Round-Robin）或连接粘性失衡会削弱池化收益，需配合 P2C 或最少活跃请求调度[[11]](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf) |
+| 负载均衡与多机拓扑 | 理想单一全局共享队列喂给 8 个槽位 | 分布式集群里请求经由 L4/L7 网关分发至各自独立的本地队列，轮询（Round-Robin）或连接粘性失衡会削弱池化收益，需配合 P2C 或最少活跃请求调度[[13]](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf) |
 | 资源竞争与上下文切换 | 8 个槽位服务耗时恒定，不随排队深度或并发度劣化 | 真实操作系统与运行时在高并发堆积下会触发线程上下文切换抖动、CPU L3 缓存失效、内存页回收与磁盘队列饱和，导致有效容量 $`C`$ 在过载时反向下跌（吞吐回折） |
-| 延迟观测与采集口径 | 内存保留全部精确毫秒值，按 1 秒完成窗直接算线性插值 P99 | 线上监控通常依赖 Prometheus 直方图分桶或客户端抽样，粗分桶与完整链路压测协同遗漏会系统性低估 P99/P999；生产埋点需采用 HdrHistogram 或 Native Histogram 对齐真实尾部[[13]](https://github.com/HdrHistogram/HdrHistogram)[[14]](https://prometheus.io/docs/practices/histograms/) |
+| 延迟观测与采集口径 | 内存保留全部精确毫秒值，按 1 秒完成窗直接算线性插值 P99 | 线上监控通常依赖 Prometheus 直方图分桶或客户端抽样，粗分桶与完整链路压测协同遗漏会系统性低估 P99/P999；生产埋点需采用 HdrHistogram 或 Native Histogram 对齐真实尾部[[5]](https://github.com/HdrHistogram/HdrHistogram)[[6]](https://prometheus.io/docs/practices/histograms/) |
 
 ### 4.2 从仿真结论映射到生产级尾延迟保护机制
 
@@ -411,8 +411,8 @@ $$\sigma\!\left(\frac{W_{\text{total}}}{c}\right) = \frac{\sqrt{N_b \cdot (E[S])
 
 1. **按突发倍率 $`K`$ 倒排稳态利用率红线（$`\rho_0 < 1/K`$）**：需吸收 1.5x 脉冲时稳态水位压在 65% 以下；需扛同城双活单区切流（2.0x）时日常水位不得超 50%，留足排空余量防止 $`T_{\text{drain}}`$ 爆炸。
 2. **用舱壁隔离与短任务优先消灭重尾队头阻塞**：将 5% 慢查询、大载荷或长上下文推理隔离到独立线程池 / Pod 舱壁，或在耗时可预估时以 SRPT / 多级反馈队列替代 FIFO——Harchol-Balter 证明重尾负载下 SRPT 可大幅压缩快请求延迟而极少伤及慢请求[[2]](https://www.cs.cmu.edu/~harchol/PerformanceModeling/book.html)。
-3. **封死无界队列，落地 LIFO + CoDel 主动排队管理**：过载时由 FIFO 切为受控 LIFO 优先服务最新鲜请求[[15]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)，配合基于队列驻留时间的 CoDel（IETF RFC 8289）[[12]](https://datatracker.ietf.org/doc/html/rfc8289) 与 Envoy Overload Manager 分层弃载保住 Goodput[[17]](https://sre.google/sre-book/handling-overload/)[[18]](https://www.envoyproxy.io/docs/envoy/latest/configuration/operations/overload_manager/overload_manager)。
-4. **受控对冲请求与重试预算联动**：对偶发硬件/GC 重尾可采用等待超过 `P95` 触发的幂等对冲请求[[1]](https://research.google/pubs/the-tail-at-scale/)，但须与客户端重试共扣同一 10% 令牌桶预算[[16]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)，防止过载期演变为 `VER-09` 的维持效应放大器。
+3. **封死无界队列，落地 LIFO + CoDel 主动排队管理**：过载时由 FIFO 切为受控 LIFO 优先服务最新鲜请求[[14]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)，配合基于队列驻留时间的 CoDel（IETF RFC 8289）[[15]](https://datatracker.ietf.org/doc/html/rfc8289) 与 Envoy Overload Manager 分层弃载保住 Goodput[[16]](https://sre.google/sre-book/handling-overload/)[[17]](https://www.envoyproxy.io/docs/envoy/latest/configuration/operations/overload_manager/overload_manager)。
+4. **受控对冲请求与重试预算联动**：对偶发硬件/GC 重尾可采用等待超过 `P95` 触发的幂等对冲请求[[1]](https://research.google/pubs/the-tail-at-scale/)，但须与客户端重试共扣同一 10% 令牌桶预算[[18]](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)，防止过载期演变为 `VER-09` 的维持效应放大器。
 5. **将纯标准库 DES 接入容量评审与 CI 回归**：从线上 HdrHistogram 导出真实服务时间经验分布，在发布前跑 20–50 颗种子的突发仿真（总耗时不足 2 秒），提前拦下均值不变但 P99 翻倍或排空超时的隐蔽回归。
 
 ![尾延迟诊断与容量验证决策树：何时用解析公式，何时必须跑 DES](assets/08-des-engine-tail-latency/fig-06.svg)
@@ -435,41 +435,41 @@ $$\sigma\!\left(\frac{W_{\text{total}}}{c}\right) = \frac{\sqrt{N_b \cdot (E[S])
 
 ## 参考文献
 
-[1] Jeffrey Dean, Luiz André Barroso. *The Tail at Scale*. Communications of the ACM, Vol. 56 No. 2, 2013 (https://research.google/pubs/the-tail-at-scale/)
+[1] Jeffrey Dean, Luiz André Barroso. *The Tail at Scale*. Communications of the ACM, Vol. 56 No. 2, 2013 [https://research.google/pubs/the-tail-at-scale/](https://research.google/pubs/the-tail-at-scale/)
 
-[2] Mor Harchol-Balter. *Performance Modeling and Design of Computer Systems: Queueing Theory in Action*. Cambridge University Press, 2013 (https://www.cs.cmu.edu/~harchol/PerformanceModeling/book.html)
+[2] Mor Harchol-Balter. *Performance Modeling and Design of Computer Systems: Queueing Theory in Action*. Cambridge University Press, 2013 [https://www.cs.cmu.edu/~harchol/PerformanceModeling/book.html](https://www.cs.cmu.edu/~harchol/PerformanceModeling/book.html)
 
-[3] Bianca Schroeder, Adam Wierman, Mor Harchol-Balter. *Open Versus Closed: A Cautionary Tale*. USENIX NSDI 2006 (https://www.usenix.org/legacy/event/nsdi06/tech/full_papers/schroeder/schroeder.pdf)
+[3] Bianca Schroeder, Adam Wierman, Mor Harchol-Balter. *Open Versus Closed: A Cautionary Tale*. USENIX NSDI 2006 [https://www.usenix.org/legacy/event/nsdi06/tech/full_papers/schroeder/schroeder.pdf](https://www.usenix.org/legacy/event/nsdi06/tech/full_papers/schroeder/schroeder.pdf)
 
-[4] Harshad Kasture, Daniel Sanchez. *TailBench: A Benchmark Suite and Evaluation Methodology for Latency-Critical Applications*. IEEE IISWC 2016 (https://people.csail.mit.edu/sanchez/papers/2016.tailbench.iiswc.pdf)
+[4] Harshad Kasture, Daniel Sanchez. *TailBench: A Benchmark Suite and Evaluation Methodology for Latency-Critical Applications*. IEEE IISWC 2016 [https://people.csail.mit.edu/sanchez/papers/2016.tailbench.iiswc.pdf](https://people.csail.mit.edu/sanchez/papers/2016.tailbench.iiswc.pdf)
 
-[5] Python Software Foundation. *heapq — Heap queue algorithm*. Python 3 Standard Library Documentation (https://docs.python.org/3/library/heapq.html)
+[5] Gil Tene et al. *HdrHistogram: A High Dynamic Range Histogram*. GitHub Repository [https://github.com/HdrHistogram/HdrHistogram](https://github.com/HdrHistogram/HdrHistogram)
 
-[6] Python Software Foundation. *random — Generate pseudo-random numbers*. Python 3 Standard Library Documentation (https://docs.python.org/3/library/random.html)
+[6] Prometheus Authors. *Histograms and Summaries — Best Practices*. Prometheus Official Documentation [https://prometheus.io/docs/practices/histograms/](https://prometheus.io/docs/practices/histograms/)
 
-[7] Makoto Matsumoto, Takuji Nishimura. *Mersenne Twister: A 623-Dimensionally Equidistributed Uniform Pseudo-Random Number Generator*. ACM Transactions on Modeling and Computer Simulation (TOMACS), Vol. 8 No. 1, 1998 (https://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/ARTICLES/mt.pdf)
+[7] Team SimPy. *SimPy: Discrete event simulation for Python*. Official Documentation [https://simpy.readthedocs.io/en/latest/](https://simpy.readthedocs.io/en/latest/)
 
-[8] Python Software Foundation. *collections — Container datatypes*. Python 3 Standard Library Documentation (https://docs.python.org/3/library/collections.html)
+[8] Python Software Foundation. *heapq — Heap queue algorithm*. Python 3 Standard Library Documentation [https://docs.python.org/3/library/heapq.html](https://docs.python.org/3/library/heapq.html)
 
-[9] Team SimPy. *SimPy: Discrete event simulation for Python*. Official Documentation (https://simpy.readthedocs.io/en/latest/)
+[9] Python Software Foundation. *random — Generate pseudo-random numbers*. Python 3 Standard Library Documentation [https://docs.python.org/3/library/random.html](https://docs.python.org/3/library/random.html)
 
-[10] Jingyu Zhou, Meng Xu, Alexander Shraer, et al. *FoundationDB: A Distributed Unbundled Transactional Key Value Store*. ACM SIGMOD 2021 (https://www.foundationdb.org/files/fdb-paper.pdf)
+[10] Python Software Foundation. *collections — Container datatypes*. Python 3 Standard Library Documentation [https://docs.python.org/3/library/collections.html](https://docs.python.org/3/library/collections.html)
 
-[11] Michael Mitzenmacher. *The Power of Two Choices in Randomized Load Balancing*. IEEE Transactions on Parallel and Distributed Systems, Vol. 12 No. 10, 2001 (https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf)
+[11] Jingyu Zhou, Meng Xu, Alexander Shraer, et al. *FoundationDB: A Distributed Unbundled Transactional Key Value Store*. ACM SIGMOD 2021 [https://www.foundationdb.org/files/fdb-paper.pdf](https://www.foundationdb.org/files/fdb-paper.pdf)
 
-[12] K. Nichols, V. Jacobson, A. McGregor, J. Iyengar. *Controlled Delay Active Queue Management*. IETF RFC 8289, 2018 (https://datatracker.ietf.org/doc/html/rfc8289)
+[12] Makoto Matsumoto, Takuji Nishimura. *Mersenne Twister: A 623-Dimensionally Equidistributed Uniform Pseudo-Random Number Generator*. ACM Transactions on Modeling and Computer Simulation (TOMACS), Vol. 8 No. 1, 1998 [https://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/ARTICLES/mt.pdf](https://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/ARTICLES/mt.pdf)
 
-[13] Gil Tene et al. *HdrHistogram: A High Dynamic Range Histogram*. GitHub Repository (https://github.com/HdrHistogram/HdrHistogram)
+[13] Michael Mitzenmacher. *The Power of Two Choices in Randomized Load Balancing*. IEEE Transactions on Parallel and Distributed Systems, Vol. 12 No. 10, 2001 [https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf)
 
-[14] Prometheus Authors. *Histograms and Summaries — Best Practices*. Prometheus Official Documentation (https://prometheus.io/docs/practices/histograms/)
+[14] David Yanacek. *Using load shedding to avoid overload*. Amazon Builders' Library [https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)
 
-[15] David Yanacek. *Using load shedding to avoid overload*. Amazon Builders' Library (https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)
+[15] K. Nichols, V. Jacobson, A. McGregor, J. Iyengar. *Controlled Delay Active Queue Management*. IETF RFC 8289, 2018 [https://datatracker.ietf.org/doc/html/rfc8289](https://datatracker.ietf.org/doc/html/rfc8289)
 
-[16] Marc Brooker. *Timeouts, retries, and backoff with jitter*. Amazon Builders' Library (https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
+[16] Alejandro Forero Cuervo. *Handling Overload*. Site Reliability Engineering, Chapter 21, Google / O'Reilly [https://sre.google/sre-book/handling-overload/](https://sre.google/sre-book/handling-overload/)
 
-[17] Alejandro Forero Cuervo. *Handling Overload*. Site Reliability Engineering, Chapter 21, Google / O'Reilly (https://sre.google/sre-book/handling-overload/)
+[17] Envoy Proxy Contributors. *Overload Manager*. Envoy Proxy Official Documentation [https://www.envoyproxy.io/docs/envoy/latest/configuration/operations/overload_manager/overload_manager](https://www.envoyproxy.io/docs/envoy/latest/configuration/operations/overload_manager/overload_manager)
 
-[18] Envoy Proxy Contributors. *Overload Manager*. Envoy Proxy Official Documentation (https://www.envoyproxy.io/docs/envoy/latest/configuration/operations/overload_manager/overload_manager)
+[18] Marc Brooker. *Timeouts, retries, and backoff with jitter*. Amazon Builders' Library [https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
 
 ---
 

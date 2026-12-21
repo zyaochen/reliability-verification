@@ -28,9 +28,9 @@
 
 ## 第 1 章 · 问题背景与「98.4% 命中率」的监控盲区
 
-在大型互联网系统的读加速体系中，内存缓存承担着把高并发读流量挡在数据库之外的第一道屏障。Twitter 在 OSDI 2020 发表的大规模生产缓存分析 *A large scale analysis of hundreds of in-memory cache clusters at Twitter* 对数百个线上集群做了全量画像：生产 Key 访问频度高度服从偏斜的 Zipf 分布，少数超级热 Key（如爆款商品详情、首页全局配置、实时汇率或大促元数据）集中了数成乃至过半的读流量，且出于业务新鲜度要求，大量核心集群为其设置了数秒至数分钟的短 TTL[[14]](https://www.usenix.org/conference/osdi20/presentation/yang)。
+在大型互联网系统的读加速体系中，内存缓存承担着把高并发读流量挡在数据库之外的第一道屏障。Twitter 在 OSDI 2020 发表的大规模生产缓存分析 *A large scale analysis of hundreds of in-memory cache clusters at Twitter* 对数百个线上集群做了全量画像：生产 Key 访问频度高度服从偏斜的 Zipf 分布，少数超级热 Key（如爆款商品详情、首页全局配置、实时汇率或大促元数据）集中了数成乃至过半的读流量，且出于业务新鲜度要求，大量核心集群为其设置了数秒至数分钟的短 TTL[[1]](https://www.usenix.org/conference/osdi20/presentation/yang)。
 
-在这类偏斜负载下，缓存击穿（Cache Breakdown / Stampede）反复出现在重大事故复盘中：单个超级热 Key 到期那一毫秒，海量并发读请求同时扑空并穿透到后端数据库，瞬间打满连接池与 CPU；一旦后端慢查询反过来拉宽缓存空窗，就会迅速演化为级联雪崩甚至不可自愈的亚稳态故障[[15]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)[[16]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)。
+在这类偏斜负载下，缓存击穿（Cache Breakdown / Stampede）反复出现在重大事故复盘中：单个超级热 Key 到期那一毫秒，海量并发读请求同时扑空并穿透到后端数据库，瞬间打满连接池与 CPU；一旦后端慢查询反过来拉宽缓存空窗，就会迅速演化为级联雪崩甚至不可自愈的亚稳态故障[[2]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)[[3]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)。
 
 ### 1.1 为什么 98.4% 命中率与 1.0 ms P95 会集体掩盖周期性惊群
 
@@ -45,7 +45,7 @@ $$C_{\text{db}} = \frac{c}{\Delta} = \frac{10}{0.120\text{ s}} \approx 83.33\tex
 
 从 5 秒平均看，热 Key 理论上每 5 秒仅需刷新 1 次，等价平均回源负载仅 0.2 req/s（不到数据库容量的四百分之一）。哪怕把系统推上线，在 1 分钟窗口聚合的监控看板里看到的依然是一片祥和：缓存命中率 98.4%（34 秒 27,292 笔请求里仅 446 笔未命中），`P50` 与 `P95` 稳稳钉在 1.0 ms，数据库平均 QPS 仅 13.1 req/s。
 
-单元测试验证的是单线程「先未命中回源、再写入命中」的逻辑正确性，均值公式假设负载在时间轴上均匀摊平。二者共同忽略了决定生死的微观瞬态事实：数据库峰值压力由缓存失效到首笔结果回填这一短短几十毫秒空窗内的并发涌入量决定，与长期平均刷新率无关[[7]](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/)。
+单元测试验证的是单线程「先未命中回源、再写入命中」的逻辑正确性，均值公式假设负载在时间轴上均匀摊平。二者共同忽略了决定生死的微观瞬态事实：数据库峰值压力由缓存失效到首笔结果回填这一短短几十毫秒空窗内的并发涌入量决定，与长期平均刷新率无关[[4]](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/)。
 
 ### 1.2 空窗期的秩序统计量算术：83.4 ms 如何引爆 81 笔并发穿透
 
@@ -73,7 +73,7 @@ $$E[N_{\text{herd}}] \approx \lambda \cdot E[T_{\text{open}}] \approx 800 \times
 
 - **缓存雪崩（Cache Avalanche）**：成千上万个不同 Key 因批量定时写入相同固定 TTL 或整机重启而在同一时刻集中失效，根因是跨 Key 相位同步。
 - **缓存击穿 / 热 Key 惊群（Cache Breakdown / Stampede）**：单个或少数超级热 Key 过期后在短暂空窗内承受高并发穿透（$`\lambda \cdot T_{\text{open}} \gg 1`$）。
-- **缓存穿透（Cache Penetration）**：大量请求查询根本不存在的 Key，缓存永远无法命中，需以负缓存（空值短 TTL）与布隆过滤器拦截[[7]](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/)。
+- **缓存穿透（Cache Penetration）**：大量请求查询根本不存在的 Key，缓存永远无法命中，需以负缓存（空值短 TTL）与布隆过滤器拦截[[4]](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/)。
 
 业界常流传「给 TTL 加随机抖动（Jitter）即可解决惊群」。我们在与 `tools/sim.py cache_stampede` 同构的仿真器（`seed=42`，800 req/s，34 秒）中，把单热 Key 每次回填的固定 5.0 s 改为均匀抖动 $`[4.0\text{ s}, 6.0\text{ s}]`$（`±20% TTL Jitter`），实跑对照如下：
 
@@ -84,11 +84,11 @@ $$E[N_{\text{herd}}] \approx \lambda \cdot E[T_{\text{open}}] \approx 800 \times
 | 单热 Key Singleflight（`N=1`） | 1 | 6 | 42.77 | 99.74 | 护住 DB，留存同步尾刺 |
 | 单热 Key XFetch（$`\beta = 1.8`$） | 1 | 8 | 1.00 | 1.00 | 护住 DB 且零尾延迟脉冲 |
 
-原因直截了当：单个热 Key 在每轮生命周期内永远只有一个到期时刻。把到期点从 5.00 s 抖动到 4.37 s 或 5.82 s，只改变了爆发在哪一秒发生，丝毫不减少该时刻之后 85 ms 空窗内的并发涌入量。随机 TTL 抖动只治跨 Key 批量过期的缓存雪崩；面对单热 Key 击穿或 Redis 惰性/定期淘汰与内存驱逐导致的突发热点丢失[[12]](https://redis.io/docs/latest/commands/expire/)[[13]](https://redis.io/docs/latest/develop/reference/eviction/)，必须依靠并发合并（Singleflight / Lease）或概率早刷新（XFetch / `stale-while-revalidate`）。
+原因直截了当：单个热 Key 在每轮生命周期内永远只有一个到期时刻。把到期点从 5.00 s 抖动到 4.37 s 或 5.82 s，只改变了爆发在哪一秒发生，丝毫不减少该时刻之后 85 ms 空窗内的并发涌入量。随机 TTL 抖动只治跨 Key 批量过期的缓存雪崩；面对单热 Key 击穿或 Redis 惰性/定期淘汰与内存驱逐导致的突发热点丢失[[5]](https://redis.io/docs/latest/commands/expire/)[[6]](https://redis.io/docs/latest/develop/reference/eviction/)，必须依靠并发合并（Singleflight / Lease）或概率早刷新（XFetch / `stale-while-revalidate`）。
 
 ### 1.4 从微观惊群到宏观亚稳态的二次点火
 
-在纯基线模型里，DB 单次耗时固定且客户端不重试，残余队列约 1 秒后仍可排空。真实线上事故之所以常被一次热 Key 过期直接打瘫半小时，是因为存在两条正反馈点火通道[[15]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)[[16]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)：其一是 DB 锁争用与 Buffer Pool 争抢使查询耗时随并发恶化（$`\Delta(N)`$ 正斜率），直接拉宽回填空窗 $`T_{\text{open}}`$ 并放进数倍穿透流量[[17]](https://brooker.co.za/blog/2021/05/24/metastable.html)；其二是上游客户端对 350–982 ms 的队尾请求触发超时重试（参见 `VER-09`），将瞬态脉冲锁死为故障撤除后仍无法自愈的亚稳态死锁[[18]](https://sre.google/sre-book/addressing-cascading-failures/)（控制论分析详见《SRE 控制工程》[CTL-03｜亚稳态故障](https://zyaochen.github.io/sre-control/03-metastable-failures/)）。
+在纯基线模型里，DB 单次耗时固定且客户端不重试，残余队列约 1 秒后仍可排空。真实线上事故之所以常被一次热 Key 过期直接打瘫半小时，是因为存在两条正反馈点火通道[[2]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)[[3]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)：其一是 DB 锁争用与 Buffer Pool 争抢使查询耗时随并发恶化（$`\Delta(N)`$ 正斜率），直接拉宽回填空窗 $`T_{\text{open}}`$ 并放进数倍穿透流量[[7]](https://brooker.co.za/blog/2021/05/24/metastable.html)；其二是上游客户端对 350–982 ms 的队尾请求触发超时重试（参见 `VER-09`），将瞬态脉冲锁死为故障撤除后仍无法自愈的亚稳态死锁[[8]](https://sre.google/sre-book/addressing-cascading-failures/)（控制论分析详见《SRE 控制工程》[CTL-03｜亚稳态故障](https://zyaochen.github.io/sre-control/03-metastable-failures/)）。
 
 ---
 
@@ -137,7 +137,7 @@ def query_db(on_done: Callable[[], None]) -> None:
 
 在 `on_arrival()` 回调中，同步 TTL（`naive`）遇到 `eng.now >= cache_expiry` 时对每笔未命中无锁放行 `query_db`，仅由最早完成的一笔在 `if eng.now >= cache_expiry` 保护下将 `cache_expiry` 推进 5 秒。
 
-Singleflight（`singleflight`）则在首次未命中时创建等待列表 `sf_waiters = [arr_t]` 并仅派出 1 个领航请求；领航返回前到达的所有同期请求只追加进 `sf_waiters` 挂起等待，领航完成时统一更新缓存并唤醒全部等待者[[3]](https://pkg.go.dev/golang.org/x/sync/singleflight)[[4]](https://github.com/golang/sync/blob/master/singleflight/singleflight.go)：
+Singleflight（`singleflight`）则在首次未命中时创建等待列表 `sf_waiters = [arr_t]` 并仅派出 1 个领航请求；领航返回前到达的所有同期请求只追加进 `sf_waiters` 挂起等待，领航完成时统一更新缓存并唤醒全部等待者[[9]](https://pkg.go.dev/golang.org/x/sync/singleflight)[[10]](https://github.com/golang/sync/blob/master/singleflight/singleflight.go)：
 
 ```python
 elif mode == "singleflight":
@@ -168,7 +168,7 @@ elif mode == "singleflight":
 
 ### 2.3 XFetch 概率早刷新定理与无状态分布式抑制机理
 
-固定提前阈值（例如统一在到期前 1 秒刷新）只是把同步惊群从 t = 5.0 s 搬到 t = 4.0 s。Vattani、Chierichetti 与 Lowenstein 在 VLDB 2015 提出的 XFetch 算法用一条无状态概率不等式打破了相位同步[[1]](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)：缓存条目同时存储值、硬过期时刻 $`t_{\text{expiry}}`$ 与重算耗时估计 $`\Delta`$；每次缓存命中时在本地抽取 $`u \sim U(0, 1]`$，当且仅当满足
+固定提前阈值（例如统一在到期前 1 秒刷新）只是把同步惊群从 t = 5.0 s 搬到 t = 4.0 s。Vattani、Chierichetti 与 Lowenstein 在 VLDB 2015 提出的 XFetch 算法用一条无状态概率不等式打破了相位同步[[11]](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)：缓存条目同时存储值、硬过期时刻 $`t_{\text{expiry}}`$ 与重算耗时估计 $`\Delta`$；每次缓存命中时在本地抽取 $`u \sim U(0, 1]`$，当且仅当满足
 
 $$t_{\text{now}} - \Delta \cdot \beta \cdot \ln(u) \ge t_{\text{expiry}}$$
 
@@ -188,7 +188,7 @@ $$E[K_{\text{dup}}] = \int_{r^* - \Delta}^{r^*} \lambda \, e^{-x / (\Delta \beta
 
 在首次触发点附近 $`\Lambda(r^*) \sim O(1)`$，代入 $`\beta = 1.8`$ 得 $`e^{1/1.8} - 1 \approx 0.74`$。无论扩容到多少台节点，无锁 XFetch 每轮的期望总刷新次数始终被钳制在 $`O(1)`$ 量级（约 1.74 次），绝不随节点数 $`N`$ 线性爆炸。
 
-在 `tools/sim.py` 中，XFetch 叠加了借鉴 RFC 5861 的异步请求合并解耦[[5]](https://datatracker.ietf.org/doc/html/rfc5861)：命中时前台始终以 1.0 ms 立即返回未过期旧值，仅由中奖请求在后台派发 1 笔异步续期；若极低频 Key 意外撞上硬过期，则落入 `else` 分支同步查库：
+在 `tools/sim.py` 中，XFetch 叠加了借鉴 RFC 5861 的异步请求合并解耦[[12]](https://datatracker.ietf.org/doc/html/rfc5861)：命中时前台始终以 1.0 ms 立即返回未过期旧值，仅由中奖请求在后台派发 1 笔异步续期；若极低频 Key 意外撞上硬过期，则落入 `else` 分支同步查库：
 
 ```python
 elif mode == "xfetch":
@@ -370,15 +370,15 @@ python3 tools/sim.py cache_stampede --export-plot figures/11-cache-stampede-coal
 | 1. 共享资源池耦合 | 单热 Key 独占 10 槽 DB | 真实库被数千 Key 共享；单热 Key 的 81 笔穿透会挤爆共享连接池，引发全库低频核心写接口超时连带受波及（参见 `VER-10`） |
 | 2. $`\Delta`$ 动态漂移 | DB 耗时恒定，XFetch 精准已知 $`\Delta = 120\text{ ms}`$ | 真实 DB 耗时随表锁与慢查询漂移；若真实耗时涨至 800 ms 而旧 $`\Delta`$ 仍记 120 ms，XFetch 会提前量不足。生产须以 EWMA 动态估计 $`\Delta`$ 并设安全下限 |
 | 3. 进程内状态边界 | `sf_waiters` 与 `xfetch_inflight` 均为单进程变量 | 多 Pod 集群下本地 Singleflight 随节点数 $`N`$ 线性退化；无锁 XFetch 虽受 $`e^{1/\beta}`$ 约束，在超万 QPS 热点仍建议配 Redis 原子 `SET NX` 刷新锁进一步收敛 |
-| 4. 回源报错与取消传染 | 假设每次 DB 查询最终必成功 | 真实回源存在超时、5xx 与客户端断连取消；Go `singleflight.Do` 若直接复用首个调用方 `ctx`，一人断连会掐断领航导致整批等待者集体失败[[4]](https://github.com/golang/sync/blob/master/singleflight/singleflight.go) |
-| 5. 陈旧度与 Stale Set | 不涉及强一致读要求与并发写冲突 | XFetch 与 SWR 引入秒级软陈旧，禁用于余额/库存强一致读；Cache-Aside 慢回源迟到写回还会覆盖更新后的新值（Stale Set），须以租约校验阻断[[2]](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf) |
-| 6. 驱逐与穿透攻击 | 缓存永不提前逐出且所有 Key 均存在 | Redis 内存触顶时 `allkeys-lru`/`lfu` 可能误逐热 Key[[13]](https://redis.io/docs/latest/develop/reference/eviction/)；不存在 Key 的穿透攻击无法被 Singleflight 或 XFetch 化解，须配负缓存与布隆过滤器 |
+| 4. 回源报错与取消传染 | 假设每次 DB 查询最终必成功 | 真实回源存在超时、5xx 与客户端断连取消；Go `singleflight.Do` 若直接复用首个调用方 `ctx`，一人断连会掐断领航导致整批等待者集体失败[[10]](https://github.com/golang/sync/blob/master/singleflight/singleflight.go) |
+| 5. 陈旧度与 Stale Set | 不涉及强一致读要求与并发写冲突 | XFetch 与 SWR 引入秒级软陈旧，禁用于余额/库存强一致读；Cache-Aside 慢回源迟到写回还会覆盖更新后的新值（Stale Set），须以租约校验阻断[[13]](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf) |
+| 6. 驱逐与穿透攻击 | 缓存永不提前逐出且所有 Key 均存在 | Redis 内存触顶时 `allkeys-lru`/`lfu` 可能误逐热 Key[[6]](https://redis.io/docs/latest/develop/reference/eviction/)；不存在 Key 的穿透攻击无法被 Singleflight 或 XFetch 化解，须配负缓存与布隆过滤器 |
 
 ### 4.2 工业界五大成熟防线原语与组合架构
 
 #### 1. 应用层进程内请求合并：Go `x/sync/singleflight` 防连带受波及范式
 
-使用 `golang.org/x/sync/singleflight` 时[[3]](https://pkg.go.dev/golang.org/x/sync/singleflight)，领航查询必须以 `context.WithoutCancel(ctx)` 剥离首个前端调用方的取消信号并设置独立后端超时，等待者改用 `DoChan` 各自严守自身 Deadline：
+使用 `golang.org/x/sync/singleflight` 时[[9]](https://pkg.go.dev/golang.org/x/sync/singleflight)，领航查询必须以 `context.WithoutCancel(ctx)` 剥离首个前端调用方的取消信号并设置独立后端超时，等待者改用 `DoChan` 各自严守自身 Deadline：
 
 ```go
 func FetchWithCoalescing(ctx context.Context, g *singleflight.Group, key string) ([]byte, error) {
@@ -408,11 +408,11 @@ func FetchWithCoalescing(ctx context.Context, g *singleflight.Group, key string)
 
 #### 2. 分布式缓存层租约：Facebook Memcache Lease（NSDI 2013）
 
-Nishtala 等人提出的 Lease 机制以一枚 64 位单调令牌同时化解跨机惊群与 Stale Set 脏写[[2]](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf)：多台无状态客户端同时读到缓存缺失时，Memcache 按 Key 限速只向第一台客户端颁发有效 Lease，通知其余客户端退避数毫秒后重读缓存，把集群级并发回源压回严格 1 次；期间若有写操作触发 `delete`，对应未决 Lease 立即作废，迟到的旧回源携过期令牌执行 `set` 时被直接拒写（详见《SRE 数据系统》[DATA-15｜缓存与数据库一致性与 Lease 租约保护机制](https://zyaochen.github.io/sre-data/15-cache-db-consistency/)）。
+Nishtala 等人提出的 Lease 机制以一枚 64 位单调令牌同时化解跨机惊群与 Stale Set 脏写[[13]](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf)：多台无状态客户端同时读到缓存缺失时，Memcache 按 Key 限速只向第一台客户端颁发有效 Lease，通知其余客户端退避数毫秒后重读缓存，把集群级并发回源压回严格 1 次；期间若有写操作触发 `delete`，对应未决 Lease 立即作废，迟到的旧回源携过期令牌执行 `set` 时被直接拒写（详见《SRE 数据系统》[DATA-15｜缓存与数据库一致性与 Lease 租约保护机制](https://zyaochen.github.io/sre-data/15-cache-db-consistency/)）。
 
 #### 3. 协议与网关层标准：RFC 5861、NGINX、Varnish 与边缘代理
 
-IETF RFC 5861 配合 RFC 9111 标准化了 `stale-while-revalidate`（宽限期内立即返旧值并后台异步请求合并续期）与 `stale-if-error`（源站 5xx/超时期间降级返旧快照，切断故障惊群）[[5]](https://datatracker.ietf.org/doc/html/rfc5861)[[6]](https://datatracker.ietf.org/doc/html/rfc9111)。以 NGINX `ngx_http_proxy_module` 为例[[8]](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)，显式开启三件套即可在网关层实现等效于 XFetch + Singleflight 的联合保护机制：
+IETF RFC 5861 配合 RFC 9111 标准化了 `stale-while-revalidate`（宽限期内立即返旧值并后台异步请求合并续期）与 `stale-if-error`（源站 5xx/超时期间降级返旧快照，切断故障惊群）[[12]](https://datatracker.ietf.org/doc/html/rfc5861)[[14]](https://datatracker.ietf.org/doc/html/rfc9111)。以 NGINX `ngx_http_proxy_module` 为例[[15]](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)，显式开启三件套即可在网关层实现等效于 XFetch + Singleflight 的联合保护机制：
 
 ```nginx
 proxy_cache_lock on;
@@ -422,7 +422,7 @@ proxy_cache_use_stale updating error timeout invalid_header http_500 http_502 ht
 proxy_cache_background_update on;
 ```
 
-同理，Varnish Cache 通过 VCL `beresp.grace` 后台异步请求合并 Fetch 抹平尾延迟脉冲[[9]](https://www.varnish.org/docs/users-guide/vcl-grace/)；Fastly Request Collapsing 与 Cloudflare Pingora 在全球 CDN POP 与 Origin Shield 上实现海量并发合并，并配套 Hit-for-Pass 自动放行 `private` / `Set-Cookie` 等不可缓存对象以防次生队头串行阻塞[[10]](https://www.fastly.com/documentation/guides/concepts/cache/request-collapsing/)[[11]](https://blog.cloudflare.com/pingora-open-source/)（详见《SRE 边缘与端侧可靠性》[EDGE-07｜请求合并与回源惊群治理](https://zyaochen.github.io/sre-edge/07-request-coalescing-thundering-herd/)）。
+同理，Varnish Cache 通过 VCL `beresp.grace` 后台异步请求合并 Fetch 抹平尾延迟脉冲[[16]](https://www.varnish.org/docs/users-guide/vcl-grace/)；Fastly Request Collapsing 与 Cloudflare Pingora 在全球 CDN POP 与 Origin Shield 上实现海量并发合并，并配套 Hit-for-Pass 自动放行 `private` / `Set-Cookie` 等不可缓存对象以防次生队头串行阻塞[[17]](https://www.fastly.com/documentation/guides/concepts/cache/request-collapsing/)[[18]](https://blog.cloudflare.com/pingora-open-source/)（详见《SRE 边缘与端侧可靠性》[EDGE-07｜请求合并与回源惊群治理](https://zyaochen.github.io/sre-edge/07-request-coalescing-thundering-herd/)）。
 
 #### 4. Redis 应用层双过期时间（逻辑 TTL + 物理硬 TTL）封装
 
@@ -432,7 +432,7 @@ proxy_cache_background_update on;
 
 ![生产级缓存防惊群架构选型决策树：从多 Key 雪崩到单热 Key 零尾延迟](assets/11-cache-stampede-coalescing/fig-06.svg)
 
-图 6 将工程选型收敛为四条实操原则：多 Key 批量同步失效靠 `±15%–25%` TTL 抖动与预热；可容忍秒级软陈旧的超级热 Key 首选双 TTL XFetch（$`\beta \in [1.0, 1.8]`$）或代理层 SWR + `updating` 配合 Singleflight 备用保护冷 Key；不允许返旧值的强一致多实例读链路必须升级为一致性哈希路由、Origin Shield 或分布式 Lease；发生整群冷启动或跨区切流时（详见《SRE 控制工程》[CTL-20｜全局切流作为控制器](https://zyaochen.github.io/sre-control/20-global-traffic-shift-control/)），必须同步叠加渐进式切流、负缓存、布隆过滤器与数据库并发限流舱壁[[18]](https://sre.google/sre-book/addressing-cascading-failures/)。
+图 6 将工程选型收敛为四条实操原则：多 Key 批量同步失效靠 `±15%–25%` TTL 抖动与预热；可容忍秒级软陈旧的超级热 Key 首选双 TTL XFetch（$`\beta \in [1.0, 1.8]`$）或代理层 SWR + `updating` 配合 Singleflight 备用保护冷 Key；不允许返旧值的强一致多实例读链路必须升级为一致性哈希路由、Origin Shield 或分布式 Lease；发生整群冷启动或跨区切流时（详见《SRE 控制工程》[CTL-20｜全局切流作为控制器](https://zyaochen.github.io/sre-control/20-global-traffic-shift-control/)），必须同步叠加渐进式切流、负缓存、布隆过滤器与数据库并发限流舱壁[[8]](https://sre.google/sre-book/addressing-cascading-failures/)。
 
 ### 4.3 延伸阅读与跨书索引
 
@@ -445,41 +445,41 @@ proxy_cache_background_update on;
 
 ## 参考文献
 
-[1] Andrea Vattani, Flavio Chierichetti, Keegan Lowenstein. *Optimal Probabilistic Cache Stampede Prevention*. Proceedings of the VLDB Endowment, Vol. 8 No. 8, 2015 (https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)
+[1] Juncheng Yang, Yao Yue, K. V. Rashmi. *A large scale analysis of hundreds of in-memory cache clusters at Twitter*. USENIX OSDI 2020 [https://www.usenix.org/conference/osdi20/presentation/yang](https://www.usenix.org/conference/osdi20/presentation/yang)
 
-[2] Rajesh Nishtala, Hans Fugal, Steven Grimm, Marc Kwiatkowski, Herman Lee, Harry C. Li, Ryan McElroy, Mike Paleczny, Daniel Peek, Paul Saab, David Stafford, Tony Tung, Venkateshwaran Venkataramani. *Scaling Memcache at Facebook*. USENIX NSDI 2013 (https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf)
+[2] Nathan Bronson, Abutalib Aghayev, Aleksey Charapko, Timothy Zhu. *Metastable Failures in Distributed Systems*. ACM HotOS 2021 [https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)
 
-[3] The Go Authors. *Package singleflight — golang.org/x/sync/singleflight*. Go Package Documentation (https://pkg.go.dev/golang.org/x/sync/singleflight)
+[3] Lexiang Huang, Matthew Magnusson, Abishek Bangalore Muralikrishna, Salman Estyak, Rebecca Isaacs, Abutalib Aghayev, Timothy Zhu, Aleksey Charapko. *Metastable Failures in the Wild*. USENIX OSDI 2022 [https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)
 
-[4] The Go Authors. *singleflight.go — Duplicate Function Call Suppression Implementation*. golang/sync Repository (https://github.com/golang/sync/blob/master/singleflight/singleflight.go)
+[4] Brian Wiens. *Caching challenges and strategies*. Amazon Builders' Library [https://aws.amazon.com/builders-library/caching-challenges-and-strategies/](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/)
 
-[5] M. Nottingham. *HTTP Cache-Control Extensions for Stale Content*. IETF RFC 5861, 2010 (https://datatracker.ietf.org/doc/html/rfc5861)
+[5] Redis Ltd. *EXPIRE — Key Expiration Semantics*. Redis Official Documentation [https://redis.io/docs/latest/commands/expire/](https://redis.io/docs/latest/commands/expire/)
 
-[6] R. Fielding, M. Nottingham, J. Reschke. *HTTP Caching*. IETF RFC 9111, 2022 (https://datatracker.ietf.org/doc/html/rfc9111)
+[6] Redis Ltd. *Key Eviction — Policies and Approximate LRU/LFU Algorithms*. Redis Official Documentation [https://redis.io/docs/latest/develop/reference/eviction/](https://redis.io/docs/latest/develop/reference/eviction/)
 
-[7] Brian Wiens. *Caching challenges and strategies*. Amazon Builders' Library (https://aws.amazon.com/builders-library/caching-challenges-and-strategies/)
+[7] Marc Brooker. *Metastability and Distributed Systems*. Brooker's Blog, 2021 [https://brooker.co.za/blog/2021/05/24/metastable.html](https://brooker.co.za/blog/2021/05/24/metastable.html)
 
-[8] NGINX Contributors. *Module ngx_http_proxy_module — proxy_cache_lock & proxy_cache_use_stale*. NGINX Official Documentation (https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+[8] Mike Ulrich. *Addressing Cascading Failures*. Site Reliability Engineering, Chapter 22, Google / O'Reilly [https://sre.google/sre-book/addressing-cascading-failures/](https://sre.google/sre-book/addressing-cascading-failures/)
 
-[9] Varnish Software. *Grace mode and keep — Varnish HTTP Cache User's Guide*. Varnish Cache Official Documentation (https://www.varnish.org/docs/users-guide/vcl-grace/)
+[9] The Go Authors. *Package singleflight — golang.org/x/sync/singleflight*. Go Package Documentation [https://pkg.go.dev/golang.org/x/sync/singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight)
 
-[10] Fastly Contributors. *Request Collapsing — Edge State & Cache Concepts*. Fastly Official Documentation (https://www.fastly.com/documentation/guides/concepts/cache/request-collapsing/)
+[10] The Go Authors. *singleflight.go — Duplicate Function Call Suppression Implementation*. golang/sync Repository [https://github.com/golang/sync/blob/master/singleflight/singleflight.go](https://github.com/golang/sync/blob/master/singleflight/singleflight.go)
 
-[11] Yuchen Wu, Andrew Hauck. *Open sourcing Pingora: our Rust framework for building programmable network services*. Cloudflare Blog, 2024 (https://blog.cloudflare.com/pingora-open-source/)
+[11] Andrea Vattani, Flavio Chierichetti, Keegan Lowenstein. *Optimal Probabilistic Cache Stampede Prevention*. Proceedings of the VLDB Endowment, Vol. 8 No. 8, 2015 [https://www.vldb.org/pvldb/vol8/p886-vattani.pdf](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)
 
-[12] Redis Ltd. *EXPIRE — Key Expiration Semantics*. Redis Official Documentation (https://redis.io/docs/latest/commands/expire/)
+[12] M. Nottingham. *HTTP Cache-Control Extensions for Stale Content*. IETF RFC 5861, 2010 [https://datatracker.ietf.org/doc/html/rfc5861](https://datatracker.ietf.org/doc/html/rfc5861)
 
-[13] Redis Ltd. *Key Eviction — Policies and Approximate LRU/LFU Algorithms*. Redis Official Documentation (https://redis.io/docs/latest/develop/reference/eviction/)
+[13] Rajesh Nishtala, Hans Fugal, Steven Grimm, Marc Kwiatkowski, Herman Lee, Harry C. Li, Ryan McElroy, Mike Paleczny, Daniel Peek, Paul Saab, David Stafford, Tony Tung, Venkateshwaran Venkataramani. *Scaling Memcache at Facebook*. USENIX NSDI 2013 [https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf)
 
-[14] Juncheng Yang, Yao Yue, K. V. Rashmi. *A large scale analysis of hundreds of in-memory cache clusters at Twitter*. USENIX OSDI 2020 (https://www.usenix.org/conference/osdi20/presentation/yang)
+[14] R. Fielding, M. Nottingham, J. Reschke. *HTTP Caching*. IETF RFC 9111, 2022 [https://datatracker.ietf.org/doc/html/rfc9111](https://datatracker.ietf.org/doc/html/rfc9111)
 
-[15] Nathan Bronson, Abutalib Aghayev, Aleksey Charapko, Timothy Zhu. *Metastable Failures in Distributed Systems*. ACM HotOS 2021 (https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)
+[15] NGINX Contributors. *Module ngx_http_proxy_module — proxy_cache_lock & proxy_cache_use_stale*. NGINX Official Documentation [https://nginx.org/en/docs/http/ngx_http_proxy_module.html](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
 
-[16] Lexiang Huang, Matthew Magnusson, Abishek Bangalore Muralikrishna, Salman Estyak, Rebecca Isaacs, Abutalib Aghayev, Timothy Zhu, Aleksey Charapko. *Metastable Failures in the Wild*. USENIX OSDI 2022 (https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)
+[16] Varnish Software. *Grace mode and keep — Varnish HTTP Cache User's Guide*. Varnish Cache Official Documentation [https://www.varnish.org/docs/users-guide/vcl-grace/](https://www.varnish.org/docs/users-guide/vcl-grace/)
 
-[17] Marc Brooker. *Metastability and Distributed Systems*. Brooker's Blog, 2021 (https://brooker.co.za/blog/2021/05/24/metastable.html)
+[17] Fastly Contributors. *Request Collapsing — Edge State & Cache Concepts*. Fastly Official Documentation [https://www.fastly.com/documentation/guides/concepts/cache/request-collapsing/](https://www.fastly.com/documentation/guides/concepts/cache/request-collapsing/)
 
-[18] Mike Ulrich. *Addressing Cascading Failures*. Site Reliability Engineering, Chapter 22, Google / O'Reilly (https://sre.google/sre-book/addressing-cascading-failures/)
+[18] Yuchen Wu, Andrew Hauck. *Open sourcing Pingora: our Rust framework for building programmable network services*. Cloudflare Blog, 2024 [https://blog.cloudflare.com/pingora-open-source/](https://blog.cloudflare.com/pingora-open-source/)
 
 ---
 

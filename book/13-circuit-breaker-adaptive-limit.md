@@ -27,11 +27,11 @@
 
 ## 第 1 章 · 问题背景与传统测试的盲区
 
-过去十余年里，微服务架构评审清单上最常被勾选的一条高可用防线，就是「给下游调用加上熔断器（Circuit Breaker）」。从早期 Michael Nygard 提出的经典模式、Martin Fowler 的三态状态机总结[[15]](https://martinfowler.com/bliki/CircuitBreaker.html)，到 Hystrix、Resilience4j[[16]](https://resilience4j.readme.io/docs/circuitbreaker) 以及服务网格 Envoy 的上游熔断与异常摘除[[7]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)，工程师早已习惯把熔断器视为防雪崩的万能安全阀：正常时处于闭合态（CLOSED）全量放行；一旦滑动窗口内的失败率或超时率越过阈值（例如 25% 或 50%），立刻跳闸进入断开态（OPEN）快速失败，给下游留出几秒到几十秒的喘息冷却期；冷却到期后切入半开态（HALF_OPEN）放行探活流量，成功则闭合恢复，失败则再次断开。
+过去十余年里，微服务架构评审清单上最常被勾选的一条高可用防线，就是「给下游调用加上熔断器（Circuit Breaker）」。从早期 Michael Nygard 提出的经典模式、Martin Fowler 的三态状态机总结[[1]](https://martinfowler.com/bliki/CircuitBreaker.html)，到 Hystrix、Resilience4j[[2]](https://resilience4j.readme.io/docs/circuitbreaker) 以及服务网格 Envoy 的上游熔断与异常摘除[[3]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)，工程师早已习惯把熔断器视为防雪崩的万能安全阀：正常时处于闭合态（CLOSED）全量放行；一旦滑动窗口内的失败率或超时率越过阈值（例如 25% 或 50%），立刻跳闸进入断开态（OPEN）快速失败，给下游留出几秒到几十秒的喘息冷却期；冷却到期后切入半开态（HALF_OPEN）放行探活流量，成功则闭合恢复，失败则再次断开。
 
-这套设计对「彻底断联（Blackout）」类的故障非常有效——当下游数据库彻底宕机、网络分区让 100% 请求卡死到超时才返回时，熔断器能够迅速切断上游线程池的无谓阻塞，避免调用方资源被拖垮[[13]](https://sre.google/sre-book/addressing-cascading-failures/)。然而，真实生产环境里发生频率更高、持续时间更长、也最折磨值班团队的故障，往往属于「部分降级（Brownout）」：一次机房局部供电波动让下游集群损失了一半可用区实例，或者后台大索引重建与垃圾回收拖慢了存储节点，导致集群的总处理能力从 500 req/s 腰斩到 250 req/s，而入口业务流量依然维持在 320 req/s。
+这套设计对「彻底断联（Blackout）」类的故障非常有效——当下游数据库彻底宕机、网络分区让 100% 请求卡死到超时才返回时，熔断器能够迅速切断上游线程池的无谓阻塞，避免调用方资源被拖垮[[4]](https://sre.google/sre-book/addressing-cascading-failures/)。然而，真实生产环境里发生频率更高、持续时间更长、也最折磨值班团队的故障，往往属于「部分降级（Brownout）」：一次机房局部供电波动让下游集群损失了一半可用区实例，或者后台大索引重建与垃圾回收拖慢了存储节点，导致集群的总处理能力从 500 req/s 腰斩到 250 req/s，而入口业务流量依然维持在 320 req/s。
 
-在这类 Brownout 工况下，下游并没有彻底死亡——它依然能够以健康延迟稳定消化 250 req/s 的合法业务请求，只是承接不了全部 320 req/s。理想中的过载保护机制应当精准放行约 240–250 req/s 的有效流量并优雅丢弃超出容量的那 70–80 req/s（约 22% 流量），从而保住近八成核心业务在线可用[[12]](https://sre.google/sre-book/handling-overload/)。可一旦线上挂着的是高静态并发上限加传统熔断器，系统表现出的行为却与直觉背道而驰。
+在这类 Brownout 工况下，下游并没有彻底死亡——它依然能够以健康延迟稳定消化 250 req/s 的合法业务请求，只是承接不了全部 320 req/s。理想中的过载保护机制应当精准放行约 240–250 req/s 的有效流量并优雅丢弃超出容量的那 70–80 req/s（约 22% 流量），从而保住近八成核心业务在线可用[[5]](https://sre.google/sre-book/handling-overload/)。可一旦线上挂着的是高静态并发上限加传统熔断器，系统表现出的行为却与直觉背道而驰。
 
 ### 1.1 为什么静态并发上限与三态熔断器会在部分降级时集体翻车
 
@@ -53,7 +53,7 @@ $$C_{\text{degraded}} = 10 \times 25 = 250\text{ req/s} < 320\text{ req/s}$$
 
 $$E[\text{RTT}_{\text{full}}] = \frac{110}{250\text{ req/s}} + 0.040\text{ s} = 440\text{ ms} + 40\text{ ms} = 480\text{ ms} \gg 180\text{ ms}$$
 
-也就是说，每一笔排进队列的请求在轮到工作槽执行之前，客户端 180 ms 超时定时器早已响起；下游 10 个完好无损的工作槽拼尽全力每秒处理 250 笔请求，换来的却是 100% 已被上游丢弃的超时僵尸响应，有效吞吐（Goodput）彻底归零。这就是过载控制中最经典的「有效吞吐塌方（Goodput Collapse）」现象[[14]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)。
+也就是说，每一笔排进队列的请求在轮到工作槽执行之前，客户端 180 ms 超时定时器早已响起；下游 10 个完好无损的工作槽拼尽全力每秒处理 250 笔请求，换来的却是 100% 已被上游丢弃的超时僵尸响应，有效吞吐（Goodput）彻底归零。这就是过载控制中最经典的「有效吞吐塌方（Goodput Collapse）」现象[[6]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)。
 
 ![下游容量腰斩后，半开惊群如何制造 4 秒周期的震荡黑洞](assets/13-circuit-breaker-adaptive-limit/fig-01.svg)
 
@@ -68,9 +68,9 @@ $$E[\text{RTT}_{\text{full}}] = \frac{110}{250\text{ req/s}} + 0.040\text{ s} = 
 
 当评审会上有人质疑朴素半开会引发惊群时，最常见的回应是把 Resilience4j 的 `permittedNumberOfCallsInHalfOpenState` 设为 5 或 10，先放几笔探测试试水。但单元测试只验证下游 100% 报错回退 `OPEN` 或 100% 正常切回 `CLOSED`，从不模拟「5 并发下完全健康、320 req/s 下超时崩盘」的中间态。
 
-Marc Brooker 指出，二值开关式熔断器本质是增益无穷大的继电器控制器，只有 0% 和 100% 两档[[17]](https://brooker.co.za/blog/2022/02/28/retries.html)。部分降级时，`OPEN` 态排空队列后转入 `HALF_OPEN` 放行 5 笔探测面对 10 个空闲工作槽，全部在 40 ms 左右成功返回，熔断器立刻误判痊愈并全量放行 320 req/s，不到 1 秒再度跳闸。第 3 章消融实验实证：加上 5 请求半开探测后，降级期 Goodput 反降至 40.52 req/s，跳闸仍为 8 次。
+Marc Brooker 指出，二值开关式熔断器本质是增益无穷大的继电器控制器，只有 0% 和 100% 两档[[7]](https://brooker.co.za/blog/2022/02/28/retries.html)。部分降级时，`OPEN` 态排空队列后转入 `HALF_OPEN` 放行 5 笔探测面对 10 个空闲工作槽，全部在 40 ms 左右成功返回，熔断器立刻误判痊愈并全量放行 320 req/s，不到 1 秒再度跳闸。第 3 章消融实验实证：加上 5 请求半开探测后，降级期 Goodput 反降至 40.52 req/s，跳闸仍为 8 次。
 
-同样失效的还有静态 QPS 或静态并发限流。正如 Google SRE Book 第 21 章与 Netflix Concurrency Limits 强调的[[12]](https://sre.google/sre-book/handling-overload/)[[2]](https://github.com/Netflix/concurrency-limits)，后端真实产能会随发版 SQL、缓存命中率、CPU 降频或可用区缩水而实时漂移：静态上限配高了降级期队列溢出归零，配低了日常高峰期错杀正常流量。要想在不预知剩余容量的前提下精准贴合黄金工作点，必须引入基于排队论的连续负反馈控制。
+同样失效的还有静态 QPS 或静态并发限流。正如 Google SRE Book 第 21 章与 Netflix Concurrency Limits 强调的[[5]](https://sre.google/sre-book/handling-overload/)[[8]](https://github.com/Netflix/concurrency-limits)，后端真实产能会随发版 SQL、缓存命中率、CPU 降频或可用区缩水而实时漂移：静态上限配高了降级期队列溢出归零，配低了日常高峰期错杀正常流量。要想在不预知剩余容量的前提下精准贴合黄金工作点，必须引入基于排队论的连续负反馈控制。
 
 ---
 
@@ -78,7 +78,7 @@ Marc Brooker 指出，二值开关式熔断器本质是增益无穷大的继电�
 
 在计算机网络领域，工程师早在三十多年前就解决过与微服务部分降级完全同构的问题：发送端并不知道整条互联网路径上最窄的瓶颈链路带宽是多少，也不知道下一秒有没有别的流抢占了一半带宽；如果发送端只按固定高窗口发包，路由器缓冲区就会被塞满引发严重的缓冲膨胀（Bufferbloat）与超时重传；如果发送端一旦丢包就彻底停发三秒再全速重启，链路利用率就会惨不忍睹。
 
-1994 年 Brakmo、O'Malley 与 Peterson 在 ACM SIGCOMM 上发表了经典的 TCP Vegas 论文[[1]](https://www.cs.princeton.edu/courses/archive/fall06/cos561/papers/vegas.pdf)，证明发送端根本无需等到丢包或超时发生，只需观测当前往返时延（RTT）相对无排队基准时延（`BaseRTT` / `minRTT`）的膨胀比例，就能通过 Little 定律直接反推出瓶颈路由器里的排队包数，并用平滑的加性增/乘性减（AIMD）[[10]](https://datatracker.ietf.org/doc/html/rfc5681)把在途窗口稳稳锁在浅队列工作点上。二十四年后，Netflix 团队将这一思想系统性地移植到了应用层 RPC 与微服务并发治理中，开源了 `concurrency-limits` 框架[[2]](https://github.com/Netflix/concurrency-limits)[[3]](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/VegasLimit.java)，随后 Envoy Proxy 也将其演进为内置的 Adaptive Concurrency 过滤器[[5]](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter)。
+1994 年 Brakmo、O'Malley 与 Peterson 在 ACM SIGCOMM 上发表了经典的 TCP Vegas 论文[[9]](https://www.cs.princeton.edu/courses/archive/fall06/cos561/papers/vegas.pdf)，证明发送端根本无需等到丢包或超时发生，只需观测当前往返时延（RTT）相对无排队基准时延（`BaseRTT` / `minRTT`）的膨胀比例，就能通过 Little 定律直接反推出瓶颈路由器里的排队包数，并用平滑的加性增/乘性减（AIMD）[[10]](https://datatracker.ietf.org/doc/html/rfc5681)把在途窗口稳稳锁在浅队列工作点上。二十四年后，Netflix 团队将这一思想系统性地移植到了应用层 RPC 与微服务并发治理中，开源了 `concurrency-limits` 框架[[8]](https://github.com/Netflix/concurrency-limits)[[11]](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/VegasLimit.java)，随后 Envoy Proxy 也将其演进为内置的 Adaptive Concurrency 过滤器[[12]](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter)。
 
 ### 2.1 从 Little 定律推导无创排队深度估测
 
@@ -94,11 +94,11 @@ $$L = L_{\text{exec}} + q = \lambda_{\text{out}} \cdot \text{RTT}_{\min} + \lamb
 
 $$\hat{q} = L - \lambda_{\text{out}} \cdot \text{RTT}_{\min} = L \cdot \left(1 - \frac{\text{RTT}_{\min}}{\text{RTT}}\right)$$
 
-这正是 TCP Vegas 拥塞控制与 Netflix `VegasLimit` 的核心数学心脏[[1]](https://www.cs.princeton.edu/courses/archive/fall06/cos561/papers/vegas.pdf)[[3]](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/VegasLimit.java)。它的工程威力体现在三个维度：
+这正是 TCP Vegas 拥塞控制与 Netflix `VegasLimit` 的核心数学心脏[[9]](https://www.cs.princeton.edu/courses/archive/fall06/cos561/papers/vegas.pdf)[[11]](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/VegasLimit.java)。它的工程威力体现在三个维度：
 
 - **领先超时一整个数量级的早期预警**：在我们的仿真模型中，固有服务底噪约为 30–40 ms，而 RPC 超时线设在 180 ms。当下游队列刚刚堆积起 4 到 5 条请求（在 250 req/s 下仅增加 16–20 ms 排队时延，总 RTT 才到 55–60 ms）时，熔断器的超时计数还是 0、错误率还是 0%，完全失明；而 Vegas 控制器已经从 $`\text{RTT}_{\min} / \text{RTT} \approx 30 / 55 \approx 0.55`$ 精准嗅到了队列膨胀，立刻乘性收缩并发上限，把过载扼杀在排队萌芽期。
 - **天然对底层容量变化自适配**：控制器方程里根本没有出现工作槽数量 $`c`$、CPU 核数或人工填写的 QPS 上限。无论下游工作槽是 20 个、10 个还是只剩 4 个，只要到达率超过当前有效产能，排队 $`\hat{q}`$ 必然上升并把并发限额 $`L`$ 自动压缩到「恰能喂饱当前剩余工作槽 + 极浅缓冲队列」的位置；一旦下游扩容或故障恢复，排队排空、$`\hat{q}`$ 跌破下界，控制器又会自动加性探测爬升，把释放出来的产能全部吃回。
-- **把高延迟的排队代价转化为低延迟的入口快拒**：当在途请求达到当前并发限额 $`\text{round}(L)`$ 时，后续到达的超额请求在入口 0 ms 即刻弃载（Fast Shed），既不占用下游线程与内存，也不拉长已准入请求的排队时间，使系统在持续过载下依然保持极低的尾延迟与接近 100% 的残余容量利用率[[14]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)。
+- **把高延迟的排队代价转化为低延迟的入口快拒**：当在途请求达到当前并发限额 $`\text{round}(L)`$ 时，后续到达的超额请求在入口 0 ms 即刻弃载（Fast Shed），既不占用下游线程与内存，也不拉长已准入请求的排队时间，使系统在持续过载下依然保持极低的尾延迟与接近 100% 的残余容量利用率[[6]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)。
 
 ### 2.2 `tools/sim.py adaptive_limit` 的离散事件动力学建模
 
@@ -157,9 +157,9 @@ else:
 
 这套离散事件模型并非纸上推演，它的每一项组件都可以与工业界广泛部署的生产系统逐一对齐：
 
-- **Netflix `VegasLimit` 与 `Gradient2Limit`**：Netflix 开源的 `VegasLimit.java`[[3]](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/VegasLimit.java)使用相同公式估算排队深度，但在高并发节点（$`L`$ 上百甚至上千）下把阈值 $`\alpha, \beta`$ 随 $`\log_{10}(L)`$ 缩放，并加入紧急退避阈值 $`\gamma`$。为克服单一 `minRTT` 在持续过载下的陈旧漂移，Netflix 推出 `Gradient2Limit.java`[[4]](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/Gradient2Limit.java)，用长短双窗口 RTT 比值 $`g = \text{clamp}(\text{RTT}_{\text{long}} / \text{RTT}_{\text{short}}, 0.5, 1.0)`$ 按 $`L_{t+1} = L_t \cdot g + \sqrt{L_t}`$ 迭代。
-- **Envoy Proxy Adaptive Concurrency Filter**：Envoy v3 API[[5]](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter)[[6]](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/adaptive_concurrency/v3/adaptive_concurrency.proto)将梯度控制器内置到 L7 代理数据面：按 `concurrency_update_interval`（默认 0.1 s）与 `sample_aggregate_percentile`（默认 `p50`）计算 $`\text{gradient} = \text{minRTT} / \text{sampleRTT}`$ 并叠加 `headroom` 余量；同时通过 `min_rtt_calc_params` 定期短暂压低并发重测物理底噪，类似 TCP BBR 的 `ProbeRTT`[[11]](https://datatracker.ietf.org/doc/html/draft-cardwell-iccrg-bbr-congestion-control)，从根子上切断 `minRTT` 上漂。
-- **CoDel（Controlled Delay）与微秒级 RPC 过载控制**：Vegas/Gradient 管的是入口准入并发数 $`L`$，而 CoDel（RFC 8289）[[9]](https://datatracker.ietf.org/doc/html/rfc8289)与 OSDI 2020 的 Breakwater[[18]](https://www.usenix.org/system/files/osdi20-cho.pdf)管的是已入队请求的驻留时间（Sojourn Time）。当队列最小驻留时间连续超过 `interval` 仍高于 `target`，CoDel 按 $`1/\sqrt{n}`$ 加速弃载。两者完全正交：Vegas 控住门外总并发，CoDel/LIFO 清理门内微突发陈旧积压。
+- **Netflix `VegasLimit` 与 `Gradient2Limit`**：Netflix 开源的 `VegasLimit.java`[[11]](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/VegasLimit.java)使用相同公式估算排队深度，但在高并发节点（$`L`$ 上百甚至上千）下把阈值 $`\alpha, \beta`$ 随 $`\log_{10}(L)`$ 缩放，并加入紧急退避阈值 $`\gamma`$。为克服单一 `minRTT` 在持续过载下的陈旧漂移，Netflix 推出 `Gradient2Limit.java`[[13]](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/Gradient2Limit.java)，用长短双窗口 RTT 比值 $`g = \text{clamp}(\text{RTT}_{\text{long}} / \text{RTT}_{\text{short}}, 0.5, 1.0)`$ 按 $`L_{t+1} = L_t \cdot g + \sqrt{L_t}`$ 迭代。
+- **Envoy Proxy Adaptive Concurrency Filter**：Envoy v3 API[[12]](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter)[[14]](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/adaptive_concurrency/v3/adaptive_concurrency.proto)将梯度控制器内置到 L7 代理数据面：按 `concurrency_update_interval`（默认 0.1 s）与 `sample_aggregate_percentile`（默认 `p50`）计算 $`\text{gradient} = \text{minRTT} / \text{sampleRTT}`$ 并叠加 `headroom` 余量；同时通过 `min_rtt_calc_params` 定期短暂压低并发重测物理底噪，类似 TCP BBR 的 `ProbeRTT`[[15]](https://datatracker.ietf.org/doc/html/draft-cardwell-iccrg-bbr-congestion-control)，从根子上切断 `minRTT` 上漂。
+- **CoDel（Controlled Delay）与微秒级 RPC 过载控制**：Vegas/Gradient 管的是入口准入并发数 $`L`$，而 CoDel（RFC 8289）[[16]](https://datatracker.ietf.org/doc/html/rfc8289)与 OSDI 2020 的 Breakwater[[17]](https://www.usenix.org/system/files/osdi20-cho.pdf)管的是已入队请求的驻留时间（Sojourn Time）。当队列最小驻留时间连续超过 `interval` 仍高于 `target`，CoDel 按 $`1/\sqrt{n}`$ 加速弃载。两者完全正交：Vegas 控住门外总并发，CoDel/LIFO 清理门内微突发陈旧积压。
 
 ---
 
@@ -283,9 +283,9 @@ python3 tools/sim.py adaptive_limit --export-plot figures/13-circuit-breaker-ada
 ### 4.1 仿真模型的五项抽象边界
 
 1. **单一均匀接口假设 vs 生产多端点延迟异构**：仿真里所有请求共享 `30 ms + Exp(10 ms)` 耗时分布，而真实微服务往往混跑 5 ms 点查、40 ms 事务读与 600 ms 聚合查询。共享全局 Vegas 锁时，重查询占比升高会拉高窗口 `P50` 错杀轻量请求；大量 5 ms 快请求也会把 `sample_min` 钉死在 5 ms，令 40 ms 正常接口被长期压死在下限。
-2. **集中式单控制器 vs 多副本分布式无协调限流**：仿真只有单一全局 `inflight` 计数器。生产环境若只把自适应限流做在客户端，各上游样本稀疏且探测相位错位，易引发同步过冲或公平性饥饿；因此 Netflix `concurrency-limits` 与 Envoy Adaptive Concurrency 均建议部署在服务端入口（或贴近后端的 Sidecar Ingress），由各后端实例按本机真实延迟独立维护并发上限，并通过 `429 / 503` 快速反压上游[[2]](https://github.com/Netflix/concurrency-limits)[[5]](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter)。
+2. **集中式单控制器 vs 多副本分布式无协调限流**：仿真只有单一全局 `inflight` 计数器。生产环境若只把自适应限流做在客户端，各上游样本稀疏且探测相位错位，易引发同步过冲或公平性饥饿；因此 Netflix `concurrency-limits` 与 Envoy Adaptive Concurrency 均建议部署在服务端入口（或贴近后端的 Sidecar Ingress），由各后端实例按本机真实延迟独立维护并发上限，并通过 `429 / 503` 快速反压上游[[8]](https://github.com/Netflix/concurrency-limits)[[12]](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter)。
 3. **固定无重试泊松到达 vs 过载触发客户端重试风暴**：本章剥离了客户端重试以聚焦纯并发控制。真实线上当服务端开始以 `429 / 503` 弃载 22% 超额流量时，若上游无界重试，到达率会瞬间暴涨反噬网关连接数与上游线程池。服务端并发限制必须配合 [VER-09](./09-metastable-retry-storm.md) 的 10%–20% 客户端重试预算及不可重试过载状态码。
-4. **纯 FIFO 队列与无优先级弃载 vs 生产分级 SLA**：仿真 `wait_q` 为无差别 FIFO，入口超额直接丢弃。生产流量分核心交易与后台探测，随机弃载虽保住总体 Goodput 却可能伤及关键链路；队列内部需叠加按优先级的 CoDel 或自适应 LIFO 排空[[9]](https://datatracker.ietf.org/doc/html/rfc8289)[[14]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)。
+4. **纯 FIFO 队列与无优先级弃载 vs 生产分级 SLA**：仿真 `wait_q` 为无差别 FIFO，入口超额直接丢弃。生产流量分核心交易与后台探测，随机弃载虽保住总体 Goodput 却可能伤及关键链路；队列内部需叠加按优先级的 CoDel 或自适应 LIFO 排空[[16]](https://datatracker.ietf.org/doc/html/rfc8289)[[6]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)。
 5. **非对称 EWMA 锚定 vs 真实网络延迟跃变与冷启动污染**：除第 3.5 节证实的持续排队上漂外，若跨 AZ 切换将真实固有延迟从 30 ms 永久拉长到 60 ms 而 `min_rtt_s` 锁死旧值，控制器会把并发永久压在最小值 8。生产上必须配周期重采样或双窗口梯度机制。
 
 ### 4.2 落到真实生产的正交四层保护机制
@@ -297,15 +297,15 @@ python3 tools/sim.py adaptive_limit --export-plot figures/13-circuit-breaker-ada
 这套防线的核心原则是各司其职、绝不拿二值熔断器替代连续流控：
 
 1. **按故障域分清熔断器、异常摘除与自适应限流的分工**：
-   - **单实例坏死（局部 Blackout）**：交由负载均衡异常摘除（Outlier Detection）[[8]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier)，显式设置 `max_ejection_percent`（如 30%–50%）防集群连带受波及摘光，恢复期开启慢启动权重爬升。
+   - **单实例坏死（局部 Blackout）**：交由负载均衡异常摘除（Outlier Detection）[[18]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier)，显式设置 `max_ejection_percent`（如 30%–50%）防集群连带受波及摘光，恢复期开启慢启动权重爬升。
    - **整下游彻底失联（全局 Blackout）**：由调用方熔断器快速失败止血，配合指数退避冷却与小比例灰度恢复。
    - **容量缩水与慢依赖降级（Brownout）**：交由服务端入口的 Vegas / Gradient2 自适应并发限制器连续收敛并发上限，守住 `95%+` 残余产能与尾延迟 SLO。
 2. **服务端舱壁分桶与 `minRTT` 防漂移双保险**：
    - 按「快读 / 写事务 / 重查询」切分独立舱壁（Bulkhead），各自维护独立的 `minRTT`、`vegas_limit` 与队列水位。
-   - 采用 Envoy `min_rtt_calc_params` 周期性重采样窗口[[6]](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/adaptive_concurrency/v3/adaptive_concurrency.proto)或 Netflix `Gradient2Limit` 长短双窗梯度比[[4]](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/Gradient2Limit.java)，同时防持续排队上漂与跨 AZ 切换后的旧基线锁死。
+   - 采用 Envoy `min_rtt_calc_params` 周期性重采样窗口[[14]](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/adaptive_concurrency/v3/adaptive_concurrency.proto)或 Netflix `Gradient2Limit` 长短双窗梯度比[[13]](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/Gradient2Limit.java)，同时防持续排队上漂与跨 AZ 切换后的旧基线锁死。
    - 设好硬边界：`min_limit` 随实例核数对齐，`max_limit` 严守进程内存与下游连接池天花板。
 3. **入口优先级弃载 + 队内 CoDel/LIFO + 全链路 Deadline**：
-   - 并发超 80% 动态上限时启动分级准入（Priority-Based Shedding），优先丢弃后台与非核心流量，把最后额度留给 P0 核心交易[[12]](https://sre.google/sre-book/handling-overload/)。
+   - 并发超 80% 动态上限时启动分级准入（Priority-Based Shedding），优先丢弃后台与非核心流量，把最后额度留给 P0 核心交易[[5]](https://sre.google/sre-book/handling-overload/)。
    - 队内叠加 CoDel/LIFO 与 [VER-10](./10-connection-pool-hol-blocking.md) 全链路剩余 Deadline 校验，出队发现预算不足当场放弃，清零僵尸算力。
 4. **控制器可观测与 CI 故障仿真回归**：
    - 监控面板同步打点 `current_limit`、`inflight`、`estimated_min_rtt` 与 `shed_rate_by_priority`，提前捕获基线不回落或上限爬升受阻。
@@ -324,41 +324,41 @@ python3 tools/sim.py adaptive_limit --export-plot figures/13-circuit-breaker-ada
 
 ## 参考文献
 
-[1] Brakmo, L. S., O'Malley, S. W., & Peterson, L. L. (1994). TCP Vegas: New Techniques for Congestion Detection and Avoidance. ACM SIGCOMM 1994. (https://www.cs.princeton.edu/courses/archive/fall06/cos561/papers/vegas.pdf)
+[1] Fowler, M. (2014). CircuitBreaker. martinfowler.com. [https://martinfowler.com/bliki/CircuitBreaker.html](https://martinfowler.com/bliki/CircuitBreaker.html)
 
-[2] Netflix Open Source. Netflix Concurrency Limits — Adaptive Concurrency Limiting for Java Services. (https://github.com/Netflix/concurrency-limits)
+[2] Resilience4j Documentation. CircuitBreaker — Sliding Window and Half-Open State Configuration. [https://resilience4j.readme.io/docs/circuitbreaker](https://resilience4j.readme.io/docs/circuitbreaker)
 
-[3] Netflix Concurrency Limits. VegasLimit.java — TCP Vegas Inspired Concurrency Limit Implementation. (https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/VegasLimit.java)
+[3] Envoy Proxy Documentation. Circuit Breaking Architecture Overview. [https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)
 
-[4] Netflix Concurrency Limits. Gradient2Limit.java — Dual-Window RTT Gradient Concurrency Limit Implementation. (https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/Gradient2Limit.java)
+[4] Beyer, B., Jones, C., Petoff, J., & Murphy, N. R. (2016). Site Reliability Engineering, Chapter 22: Addressing Cascading Failures. Google / O'Reilly. [https://sre.google/sre-book/addressing-cascading-failures/](https://sre.google/sre-book/addressing-cascading-failures/)
 
-[5] Envoy Proxy Documentation. Adaptive Concurrency HTTP Filter. (https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter)
+[5] Beyer, B., Jones, C., Petoff, J., & Murphy, N. R. (2016). Site Reliability Engineering, Chapter 21: Handling Overload. Google / O'Reilly. [https://sre.google/sre-book/handling-overload/](https://sre.google/sre-book/handling-overload/)
 
-[6] Envoy Proxy API v3. Adaptive Concurrency Proto Specification (`adaptive_concurrency.proto`). (https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/adaptive_concurrency/v3/adaptive_concurrency.proto)
+[6] Yanacek, D. (2019). Using load shedding to avoid overload. Amazon Builders' Library. [https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)
 
-[7] Envoy Proxy Documentation. Circuit Breaking Architecture Overview. (https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking)
+[7] Brooker, M. (2022). Fixing Retries with Token Buckets and Circuit Breakers. [https://brooker.co.za/blog/2022/02/28/retries.html](https://brooker.co.za/blog/2022/02/28/retries.html)
 
-[8] Envoy Proxy Documentation. Outlier Detection Architecture Overview. (https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier)
+[8] Netflix Open Source. Netflix Concurrency Limits — Adaptive Concurrency Limiting for Java Services. [https://github.com/Netflix/concurrency-limits](https://github.com/Netflix/concurrency-limits)
 
-[9] Nichols, K., Jacobson, V., McGregor, A., & Iyengar, J. (2018). Controlled Delay Active Queue Management (CoDel). IETF RFC 8289. (https://datatracker.ietf.org/doc/html/rfc8289)
+[9] Brakmo, L. S., O'Malley, S. W., & Peterson, L. L. (1994). TCP Vegas: New Techniques for Congestion Detection and Avoidance. ACM SIGCOMM 1994. [https://www.cs.princeton.edu/courses/archive/fall06/cos561/papers/vegas.pdf](https://www.cs.princeton.edu/courses/archive/fall06/cos561/papers/vegas.pdf)
 
-[10] Allman, M., Paxson, V., & Blanton, E. (2009). TCP Congestion Control. IETF RFC 5681. (https://datatracker.ietf.org/doc/html/rfc5681)
+[10] Allman, M., Paxson, V., & Blanton, E. (2009). TCP Congestion Control. IETF RFC 5681. [https://datatracker.ietf.org/doc/html/rfc5681](https://datatracker.ietf.org/doc/html/rfc5681)
 
-[11] Cardwell, N., Cheng, Y., Yeganeh, S. H., Swett, I., & Jacobson, V. BBR Congestion Control. IETF Internet-Draft. (https://datatracker.ietf.org/doc/html/draft-cardwell-iccrg-bbr-congestion-control)
+[11] Netflix Concurrency Limits. VegasLimit.java — TCP Vegas Inspired Concurrency Limit Implementation. [https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/VegasLimit.java](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/VegasLimit.java)
 
-[12] Beyer, B., Jones, C., Petoff, J., & Murphy, N. R. (2016). Site Reliability Engineering, Chapter 21: Handling Overload. Google / O'Reilly. (https://sre.google/sre-book/handling-overload/)
+[12] Envoy Proxy Documentation. Adaptive Concurrency HTTP Filter. [https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter)
 
-[13] Beyer, B., Jones, C., Petoff, J., & Murphy, N. R. (2016). Site Reliability Engineering, Chapter 22: Addressing Cascading Failures. Google / O'Reilly. (https://sre.google/sre-book/addressing-cascading-failures/)
+[13] Netflix Concurrency Limits. Gradient2Limit.java — Dual-Window RTT Gradient Concurrency Limit Implementation. [https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/Gradient2Limit.java](https://github.com/Netflix/concurrency-limits/blob/main/concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/Gradient2Limit.java)
 
-[14] Yanacek, D. (2019). Using load shedding to avoid overload. Amazon Builders' Library. (https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)
+[14] Envoy Proxy API v3. Adaptive Concurrency Proto Specification (`adaptive_concurrency.proto`). [https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/adaptive_concurrency/v3/adaptive_concurrency.proto](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/http/adaptive_concurrency/v3/adaptive_concurrency.proto)
 
-[15] Fowler, M. (2014). CircuitBreaker. martinfowler.com. (https://martinfowler.com/bliki/CircuitBreaker.html)
+[15] Cardwell, N., Cheng, Y., Yeganeh, S. H., Swett, I., & Jacobson, V. BBR Congestion Control. IETF Internet-Draft. [https://datatracker.ietf.org/doc/html/draft-cardwell-iccrg-bbr-congestion-control](https://datatracker.ietf.org/doc/html/draft-cardwell-iccrg-bbr-congestion-control)
 
-[16] Resilience4j Documentation. CircuitBreaker — Sliding Window and Half-Open State Configuration. (https://resilience4j.readme.io/docs/circuitbreaker)
+[16] Nichols, K., Jacobson, V., McGregor, A., & Iyengar, J. (2018). Controlled Delay Active Queue Management (CoDel). IETF RFC 8289. [https://datatracker.ietf.org/doc/html/rfc8289](https://datatracker.ietf.org/doc/html/rfc8289)
 
-[17] Brooker, M. (2022). Fixing Retries with Token Buckets and Circuit Breakers. (https://brooker.co.za/blog/2022/02/28/retries.html)
+[17] Cho, I., Saeed, A., Fried, J., Park, S. J., Alizadeh, M., & Belay, A. (2020). Overload Control for μs-scale RPCs with Breakwater. USENIX OSDI 2020. [https://www.usenix.org/system/files/osdi20-cho.pdf](https://www.usenix.org/system/files/osdi20-cho.pdf)
 
-[18] Cho, I., Saeed, A., Fried, J., Park, S. J., Alizadeh, M., & Belay, A. (2020). Overload Control for μs-scale RPCs with Breakwater. USENIX OSDI 2020. (https://www.usenix.org/system/files/osdi20-cho.pdf)
+[18] Envoy Proxy Documentation. Outlier Detection Architecture Overview. [https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier)
 
 ---
 

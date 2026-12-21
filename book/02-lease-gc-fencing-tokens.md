@@ -4,24 +4,24 @@
 
 ## 核心结论
 
-- **租约只解决崩溃后的活性（Liveness），不构成异步网络下的互斥安全性（Safety）**：Gray 与 Cheriton 在 1989 年提出带 TTL 的租约机制时，明确把安全性建立在有界时钟漂移与有界处理延迟之上[[3]](https://web.eecs.umich.edu/~mosharaf/Readings/Leases.pdf)。一旦运行时遭遇 JVM Full GC、Linux 页回收阻塞或网络队列滞留，本地自查与存储落盘之间便裂开无法缝合的 TOCTOU 窗口[[1]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。
+- **租约只解决崩溃后的活性（Liveness），不构成异步网络下的互斥安全性（Safety）**：Gray 与 Cheriton 在 1989 年提出带 TTL 的租约机制时，明确把安全性建立在有界时钟漂移与有界处理延迟之上[[1]](https://web.eecs.umich.edu/~mosharaf/Readings/Leases.pdf)。一旦运行时遭遇 JVM Full GC、Linux 页回收阻塞或网络队列滞留，本地自查与存储落盘之间便裂开无法缝合的 TOCTOU 窗口[[2]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。
 - **无存储端校验时，TLC 仅需 9 步即确定性构造出僵尸写反例**：运行 `labs/tla/LeaseFencing.tla` 与 `LeaseFencingBuggy.cfg`（`EnableFencing = FALSE`，`MaxToken = 3`），TLC 仅生成 218 个状态、遍历 167 个唯一状态即在深度 9 捕获 `NoStaleWrite`（$`\text{storageVal} \ge \text{maxToken}`$）违背（退出码 12）；旧主 `c1` 在第 5 步便已从 GC 恢复（早于第 6 步新主 `c2` 获租），仅凭调度与网络延迟排到第 9 步落盘即可击穿数据一致性。
 - **单调 Fencing Token 必须下沉到存储原子提交点才能闭合状态空间**：开启 `EnableFencing = TRUE`（`LeaseFencingFixed.cfg`），由存储节点维护高水位 `maxToken` 并拒收 $`\text{tok} < \text{maxToken}`$ 后，TLC 穷举全部 803 个生成状态、421 个唯一状态（深度 13），`TypeOK` 与 `NoStaleWrite` 全程 0 违背（退出码 0）。
-- **锁服务的核心职责是颁发跨崩溃严格单调递增的逻辑代际，防线终点在数据面**：无论 Google Chubby 的 Sequencer[[4]](https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf)、ZooKeeper 的 `zxid`[[5]](https://www.usenix.org/legacy/event/atc10/tech/full_papers/Hunt.pdf) 还是 etcd v3 的 `CreateRevision`[[7]](https://etcd.io/docs/v3.5/learning/data_model/)，若只在选主层发号而不在下游 SQL、对象存储或代理层比对水位，模型上依然等价于 `EnableFencing = FALSE`。
+- **锁服务的核心职责是颁发跨崩溃严格单调递增的逻辑代际，防线终点在数据面**：无论 Google Chubby 的 Sequencer[[3]](https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf)、ZooKeeper 的 `zxid`[[4]](https://www.usenix.org/legacy/event/atc10/tech/full_papers/Hunt.pdf) 还是 etcd v3 的 `CreateRevision`[[5]](https://etcd.io/docs/v3.5/learning/data_model/)，若只在选主层发号而不在下游 SQL、对象存储或代理层比对水位，模型上依然等价于 `EnableFencing = FALSE`。
 - **有限界检验须配合数学归纳与边界审计落地生产**：TLC 在 $`|\text{Clients}| = 2`$、$`\text{MaxToken} = 3`$ 下的穷举证明覆盖了核心交错，但生产落地还须封闭模型省略的假设——包括锁服务重启持久单调性、多存储分片水位对齐、异步主从切换丢水位，以及外部不可幂等副作用的隔离边界。
 
 ### 本章验证档案卡
 
 | 维度 | 本章实跑证据与工程口径 |
 |---|---|
-| 验证方法 | 显式状态模型检验（TLA+ / TLC 广度优先全状态空间搜索）[[8]](https://lamport.azurewebsites.net/tla/book.html)[[9]](https://lamport.azurewebsites.net/tla/tools.html) |
+| 验证方法 | 显式状态模型检验（TLA+ / TLC 广度优先全状态空间搜索）[[6]](https://lamport.azurewebsites.net/tla/book.html)[[7]](https://lamport.azurewebsites.net/tla/tools.html) |
 | 可执行规约与配置 | `labs/tla/LeaseFencing.tla`、`labs/tla/LeaseFencingBuggy.cfg`、`labs/tla/LeaseFencingFixed.cfg` |
 | 复现命令（Buggy） | `python3 labs/tla/run_tlc.py --spec LeaseFencing.tla --config LeaseFencingBuggy.cfg` |
 | 复现命令（Fixed） | `python3 labs/tla/run_tlc.py --spec LeaseFencing.tla --config LeaseFencingFixed.cfg` |
 | Buggy 实跑结果 | 违背 `NoStaleWrite`（`returncode=12`）；`states_generated=218`，`distinct_states=167`，`depth=9`，最短反例 9 步 |
 | Fixed 实跑结果 | 全部通过 PASS（`returncode=0`）；`states_generated=803`，`distinct_states=421`，`depth=13`，0 违背 |
 | 核心安全不变量 | `TypeOK`（变量值域约束）与 `NoStaleWrite`（$`\text{storageVal} \ge \text{maxToken}`$） |
-| 适用工程边界 | 适用于独占写资源（主节点状态机、元数据协调、账务批处理、分布式调度器）；若底层存储不支持条件写且无法部署前置栅栏代理，须改用物理级隔离（STONITH）或 TrueTime 有界时钟方案[[17]](https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf) |
+| 适用工程边界 | 适用于独占写资源（主节点状态机、元数据协调、账务批处理、分布式调度器）；若底层存储不支持条件写且无法部署前置栅栏代理，须改用物理级隔离（STONITH）或 TrueTime 有界时钟方案[[8]](https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf) |
 
 ---
 
@@ -29,7 +29,7 @@
 
 分布式系统工程师最早接触并发控制时，直觉往往来自单机多线程编程里的互斥锁（Mutex）。在单机内核态与用户态共享同一块内存、同一颗调度器的前提下，只要一个线程通过原子指令拿到了互斥锁，在它主动释放锁之前，其他线程绝不可能进入临界区。这种直觉被平移到跨机器的分布式环境后，立刻撞上了第一堵墙：节点崩溃（Crash Failure）。如果一个持有分布式互斥锁的工作节点突然断电或内核恐慌，它永远不会发出解锁请求，整个集群的临界资源将陷入永久死锁，丧失最基本的活性（Liveness）。
 
-为了打破崩溃死锁，Cary Gray 与 David Cheriton 在 1989 年的 SOSP 论文中提出了租约（Lease）原语[[3]](https://web.eecs.umich.edu/~mosharaf/Readings/Leases.pdf)。租约本质上是一张带有过期时间戳（TTL）的限时排他通行证：锁服务将锁授予客户端 $`c_1`$，并承诺在持续时长 $`T_{\text{lease}}`$ 内不再把同一把锁授予其他客户端；客户端如果想继续持有资源，就必须在到期前不断向锁服务续约（Renew / KeepAlive）。一旦 $`c_1`$ 崩溃失联，锁服务只需安静地等到 $`T_{\text{lease}}`$ 耗尽，就能安全回收租约并重新分配给 $`c_2`$，从而同时兼顾正常路径的互斥与崩溃路径的活性。
+为了打破崩溃死锁，Cary Gray 与 David Cheriton 在 1989 年的 SOSP 论文中提出了租约（Lease）原语[[1]](https://web.eecs.umich.edu/~mosharaf/Readings/Leases.pdf)。租约本质上是一张带有过期时间戳（TTL）的限时排他通行证：锁服务将锁授予客户端 $`c_1`$，并承诺在持续时长 $`T_{\text{lease}}`$ 内不再把同一把锁授予其他客户端；客户端如果想继续持有资源，就必须在到期前不断向锁服务续约（Renew / KeepAlive）。一旦 $`c_1`$ 崩溃失联，锁服务只需安静地等到 $`T_{\text{lease}}`$ 耗尽，就能安全回收租约并重新分配给 $`c_2`$，从而同时兼顾正常路径的互斥与崩溃路径的活性。
 
 ### 1.1 租约的隐含物理假设：进程停顿为何等价于「活着却失联」
 
@@ -41,9 +41,9 @@ $$
 
 其中 $`t_{\text{grant}}`$ 是锁服务签发租约的时刻，$`\epsilon_{\text{clock}}`$ 是锁服务、客户端与存储节点之间的时钟偏斜上界（包含漂移率与 NTP 步进跳变）。只要写请求在途经历的总耗时 $`\Delta_{\text{total}} = t_{\text{commit}} - t_{\text{grant}}`$ 突破了 $`T_{\text{lease}} - \epsilon_{\text{clock}}`$，锁服务就会判定旧主已经死亡并签发新租约，而旧主实际上并未死亡，只是被临时冻结了。
 
-Martin Kleppmann 在 2016 年那篇引发分布式领域持久论战的文章中，将这种由异步停顿撕裂租约的失效路径剖析得极为透彻[[1]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。在真实生产服务器上，能够把一个健康进程冻结数秒乃至数十秒的停顿源绝不止一种，而且几乎全部发生在用户态业务代码完全无从感知的底层：
+Martin Kleppmann 在 2016 年那篇引发分布式领域持久论战的文章中，将这种由异步停顿撕裂租约的失效路径剖析得极为透彻[[2]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。在真实生产服务器上，能够把一个健康进程冻结数秒乃至数十秒的停顿源绝不止一种，而且几乎全部发生在用户态业务代码完全无从感知的底层：
 
-- **语言运行时 Stop-the-World（STW）垃圾回收**：以 JVM G1 收集器为例，一旦堆碎片化引发晋升失败（Evacuation Failure）或巨型对象连续分配失败，G1 会退化为串行 Full GC，在数十 GB 堆上停顿 15–60 秒[[13]](https://docs.oracle.com/en/java/javase/21/gctuning/garbage-first-g1-garbage-collector1.html)。即便升级至 JDK 21 分代 ZGC（JEP 439），当分配速率超过并发回收吞吐时仍会触发分配停滞（Allocation Stall），阻塞业务线程数秒[[14]](https://openjdk.org/jeps/439)。
+- **语言运行时 Stop-the-World（STW）垃圾回收**：以 JVM G1 收集器为例，一旦堆碎片化引发晋升失败（Evacuation Failure）或巨型对象连续分配失败，G1 会退化为串行 Full GC，在数十 GB 堆上停顿 15–60 秒[[9]](https://docs.oracle.com/en/java/javase/21/gctuning/garbage-first-g1-garbage-collector1.html)。即便升级至 JDK 21 分代 ZGC（JEP 439），当分配速率超过并发回收吞吐时仍会触发分配停滞（Allocation Stall），阻塞业务线程数秒[[10]](https://openjdk.org/jeps/439)。
 - **操作系统内存回收与磁盘 I/O 阻塞**：在容器混部宿主机上，内存触及 `memory.high` 触发 Linux Direct Reclaim，或持锁期间发生缺页中断等待慢盘换入，都会把进程挂起在不可中断状态，既无法续租也无法感知墙钟越界。
 - **虚拟化层与调度器抖动**：虚拟机热迁移的内存静默拷贝窗、宿主机 CPU 超卖引发的 `steal time` 飙升，或容器 CPU quota 耗尽后的 `cfs_period` 节流，都会把毫秒级临界区拉长数倍。
 - **网络排队与 TCP 重传滞留**：即便进程零停顿，写请求数据包仍可能在内核发送缓冲、拥塞交换机浅缓冲或跨可用区丢包重传中滞留数秒，抵达存储节点时新主已完成接管并提交更新版本。
@@ -52,21 +52,21 @@ Martin Kleppmann 在 2016 年那篇引发分布式领域持久论战的文章中
 
 面对上述停顿，常见直觉是在发写前用本地单调时钟（`CLOCK_MONOTONIC`）核对「距租约到期是否至少剩余 5 秒」，甚至再加一次发往锁服务的 RPC 二次确认。但从并发理论看，这两道自检等价于经典的检查时与使用时竞态（TOCTOU）。在检查返回 `true` 的那条指令与数据最终在存储磁盘原子提交之间，始终隔着线程抢占、安全点 STW 停顿、内核协议栈排队、网络传输与存储接收队列五层异步边界；只要任意一环延迟超过安全余量，旧主写包依然会覆写新数据。
 
-更危险的是，客户端自检容易制造虚假安全感。Kleppmann 与 Salvatore Sanfilippo（antirez）关于 Redis Redlock 的论战清晰划出了两条用途边界[[1]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)[[2]](https://antirez.com/news/101)：若锁只作「效率锁」（重复执行一次计算只多花算力、不坏状态），租约加本地余量足够；若锁承载「正确性锁」（旧主覆写即导致数据回退或元数据损坏），停留在客户端侧的任何检查都不构成安全证明。
+更危险的是，客户端自检容易制造虚假安全感。Kleppmann 与 Salvatore Sanfilippo（antirez）关于 Redis Redlock 的论战清晰划出了两条用途边界[[2]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)[[11]](https://antirez.com/news/101)：若锁只作「效率锁」（重复执行一次计算只多花算力、不坏状态），租约加本地余量足够；若锁承载「正确性锁」（旧主覆写即导致数据回退或元数据损坏），停留在客户端侧的任何检查都不构成安全证明。
 
 ![从纯互斥锁到存储端单调 Fencing Token：三代防僵尸写方案的演进与代价](assets/02-lease-gc-fencing-tokens/fig-01.svg)
 
-三代方案的演进本质上是信任边界不断下移的过程：第一代用 TTL 换取崩溃活性却把正确性押给物理时钟；第二代在客户端加自查却绕不开 TOCTOU 异步鸿沟；直到第三代，系统借用 Lamport 在 1978 年提出的逻辑单调序思想[[18]](https://lamport.azurewebsites.net/pubs/time-clocks.pdf)，由锁服务颁发全局单调递增 Fencing Token，并由存储节点在落盘原子提交点核验水位。
+三代方案的演进本质上是信任边界不断下移的过程：第一代用 TTL 换取崩溃活性却把正确性押给物理时钟；第二代在客户端加自查却绕不开 TOCTOU 异步鸿沟；直到第三代，系统借用 Lamport 在 1978 年提出的逻辑单调序思想[[12]](https://lamport.azurewebsites.net/pubs/time-clocks.pdf)，由锁服务颁发全局单调递增 Fencing Token，并由存储节点在落盘原子提交点核验水位。
 
 ### 1.3 传统测试、压测与随机混沌为什么抓不住这 9 步交错
 
-许多核心系统历经上千单元测试与压测，仍在上线数月后爆发僵尸写覆写，根源在于传统验证的采样盲区。第一，单元测试只覆盖孤立单步逻辑（获租能写、过期抛错），不会把「过检封装写包 → 停顿超租期 → 竞争者抢租落盘 → 旧包迟到覆盖」的 9 步并发事件拼到同一条时间线上。第二，预发与压测环境堆内存充裕、同机房 RTT 稳定在亚毫秒级，即便用 `kill -STOP` 随机注入暂停，同时命中「卡在发写后落盘前」「时长超 TTL」「竞争者恰巧完成写入」「旧包恰巧晚到」四个独立条件的联合概率极低。第三，覆写瞬间双方客户端均收到 `200 OK`，无报错堆栈也无 5xx 告警，故障往往拖到次日对账才暴露。AWS 总结其 TLA+ 实践时指出，此类多步精巧交错靠黑盒测试极难稳定复现，而模型检验器能在数秒内直接定位[[10]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
+许多核心系统历经上千单元测试与压测，仍在上线数月后爆发僵尸写覆写，根源在于传统验证的采样盲区。第一，单元测试只覆盖孤立单步逻辑（获租能写、过期抛错），不会把「过检封装写包 → 停顿超租期 → 竞争者抢租落盘 → 旧包迟到覆盖」的 9 步并发事件拼到同一条时间线上。第二，预发与压测环境堆内存充裕、同机房 RTT 稳定在亚毫秒级，即便用 `kill -STOP` 随机注入暂停，同时命中「卡在发写后落盘前」「时长超 TTL」「竞争者恰巧完成写入」「旧包恰巧晚到」四个独立条件的联合概率极低。第三，覆写瞬间双方客户端均收到 `200 OK`，无报错堆栈也无 5xx 告警，故障往往拖到次日对账才暴露。AWS 总结其 TLA+ 实践时指出，此类多步精巧交错靠黑盒测试极难稳定复现，而模型检验器能在数秒内直接定位[[13]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
 
 ---
 
 ## 第 2 章 · 数学建模与形式化规约
 
-要让机器帮我们搜遍所有人类直觉遗漏的并发交错，第一步必须把模糊的架构白板图翻译成精确的数学状态机。在 TLA+（Temporal Logic of Actions）中，一个分布式协议不需要依赖线程库、套接字或系统时钟，而是完全由两部分构成：初始状态谓词 `Init` 与下一步状态转移关系 `Next`[[8]](https://lamport.azurewebsites.net/tla/book.html)。系统的全部合法执行历史就是一个无限（或有界）状态序列 $`s_1 \to s_2 \to s_3 \to \dots`$，其中 $`s_1`$ 满足 `Init`，且每一步转移 $`(s_i, s_{i+1})`$ 满足 `Next` 或保持所有变量不变（Stuttering Step）。
+要让机器帮我们搜遍所有人类直觉遗漏的并发交错，第一步必须把模糊的架构白板图翻译成精确的数学状态机。在 TLA+（Temporal Logic of Actions）中，一个分布式协议不需要依赖线程库、套接字或系统时钟，而是完全由两部分构成：初始状态谓词 `Init` 与下一步状态转移关系 `Next`[[6]](https://lamport.azurewebsites.net/tla/book.html)。系统的全部合法执行历史就是一个无限（或有界）状态序列 $`s_1 \to s_2 \to s_3 \to \dots`$，其中 $`s_1`$ 满足 `Init`，且每一步转移 $`(s_i, s_{i+1})`$ 满足 `Next` 或保持所有变量不变（Stuttering Step）。
 
 本节逐行拆解本书配套的可执行规约 `labs/tla/LeaseFencing.tla`（完整代码共 127 行），并对照它的双配置验证文件 `LeaseFencingBuggy.cfg` 与 `LeaseFencingFixed.cfg`。整套规约的设计严格遵循「最小足够模型」（Minimal Faithful Model）原则：砍掉心跳报文字节格式、TCP 握手与具体业务载荷等无关细节，仅保留足以决定僵尸写生死的 7 个状态变量、6 个原子动作与 1 个核心开关 `EnableFencing`。
 
@@ -279,7 +279,7 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 
 初次接触 TLC 的工程师常常会问一个很尖锐的问题：为什么加了防御限制的 `LeaseFencingFixed.cfg` 生成状态数（803）和唯一状态数（421）反而比有 Bug 的 `LeaseFencingBuggy.cfg`（218 / 167）更多，搜索深度也更深（13 对比 9）？
 
-答案在于 TLC 的广度优先搜索（BFS）提前终止策略[[9]](https://lamport.azurewebsites.net/tla/tools.html)。当 `EnableFencing = FALSE` 时，TLC 从初始状态 `Init` 出发，一层一层向外展开可达状态图；一旦在第 9 层发现了第一条违背 `NoStaleWrite` 的状态，TLC 会立刻中止后续更深层级的探索，只消耗 218 个生成状态（167 个去重状态）就打印出这条全局最短反例并带着退出码 12 退出。反观 `LeaseFencingFixed.cfg`，因为没有任何一条路径能击穿 `NoStaleWrite`，TLC 必须老老实实地把整个有界可达状态图穷举到最后一个叶子节点（直到深度 13、全部 803 个生成状态与 421 个唯一状态检查完毕），才能签发 `Model checking completed. No error has been found.` 的通行证。这恰好揭示了形式化检验与黑盒测试的根本区别：证明「存在漏洞」只需一条 9 步反例，而证明「不存在漏洞」必须穷尽全部 421 个唯一可达状态。
+答案在于 TLC 的广度优先搜索（BFS）提前终止策略[[7]](https://lamport.azurewebsites.net/tla/tools.html)。当 `EnableFencing = FALSE` 时，TLC 从初始状态 `Init` 出发，一层一层向外展开可达状态图；一旦在第 9 层发现了第一条违背 `NoStaleWrite` 的状态，TLC 会立刻中止后续更深层级的探索，只消耗 218 个生成状态（167 个去重状态）就打印出这条全局最短反例并带着退出码 12 退出。反观 `LeaseFencingFixed.cfg`，因为没有任何一条路径能击穿 `NoStaleWrite`，TLC 必须老老实实地把整个有界可达状态图穷举到最后一个叶子节点（直到深度 13、全部 803 个生成状态与 421 个唯一状态检查完毕），才能签发 `Model checking completed. No error has been found.` 的通行证。这恰好揭示了形式化检验与黑盒测试的根本区别：证明「存在漏洞」只需一条 9 步反例，而证明「不存在漏洞」必须穷尽全部 421 个唯一可达状态。
 
 ### 3.2 9 步最短反例 Trace 逐状态解剖
 
@@ -345,7 +345,7 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 ### 4.1 诚实拆解 `LeaseFencing.tla` 的五道抽象边界
 
 1. **有限界与同客户端并发写假设**：规约将客户端限定在 `{"c1", "c2"}`，并用 `pendingWrite[c] = 0` 约束每客户端同时至多一条在途写。真实主节点往往是多协程并发写入，若任期内部不串行化，两条携带相同令牌的写请求仍会在存储端乱序覆盖。因此 Fencing Token 只解决「跨任期僵尸写隔离」，任期内部并发写仍需主节点串行队列或行级乐观锁（`version = old_version + 1`）保序。
-2. **锁服务跨崩溃单调持久化假设**：`lockToken' = lockToken + 1` 假定发号器永不回卷。若用单机内存 Redis 发号且重启丢 AOF，`lockToken` 倒退回低于存储端 `maxToken` 会导致新主合法写入被误杀；异步主从切换丢锁键甚至可能重发相同号[[16]](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)。因此发号器必须建在 Raft/Paxos/ZAB 多数派复制状态机上并使用 64 位无符号整数空间。
+2. **锁服务跨崩溃单调持久化假设**：`lockToken' = lockToken + 1` 假定发号器永不回卷。若用单机内存 Redis 发号且重启丢 AOF，`lockToken` 倒退回低于存储端 `maxToken` 会导致新主合法写入被误杀；异步主从切换丢锁键甚至可能重发相同号[[14]](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)。因此发号器必须建在 Raft/Paxos/ZAB 多数派复制状态机上并使用 64 位无符号整数空间。
 3. **单一原子存储节点的假设**：规约把存储抽象为单一原子变量对 `(storageVal, maxToken)`，生产中常在三处被打破：
    - **主从异步切换丢水位**：MySQL 主库刚写 `maxToken = 105` 便宕机、异步 binlog 未到从库，升主后水位退回 104，迟到的 104 僵尸写将穿透栅栏。水位元数据表须开启 Raft 或半同步 `AFTER_SYNC` 无损切换，参见 [DATA-10｜主从复制与高可用切换](https://zyaochen.github.io/sre-data/10-mysql-pg-replication-ha/) 与 [PM-11｜GitHub 2018 43 秒闪断与 MySQL 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/)。
    - **多存储分片 / 跨异构存储写**：临界区涉及多个分片或先写库再写对象存储时，每一个写入目标都必须独立持久校验 `maxToken`，不能留下无栅栏旁门。
@@ -361,11 +361,11 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 
 对照上图矩阵，五类典型工程实现的核心机理与避坑要点如下：
 
-- **Google Chubby（Sequencer 标杆）**：Burrows 在 OSDI 2006 论文中明确把 Chubby 锁定位为「建议性锁」[[4]](https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf)。持锁客户端可申请包含锁路径、模式与 64 位单调 generation 的 Sequencer 附带给下游文件服务器校验；对于无法改协议的遗留服务虽提供最长 1 分钟的 `lock-delay` 延迟放锁，但作者明确警告那只是降概率权宜之计，唯独存储端验 Sequencer 才保证安全不变量。
-- **Apache ZooKeeper（临时顺序节点与 `zxid`）**：ZooKeeper 通过 ZAB 维持全局 64 位单调 `zxid`，临时顺序节点也具严格单调序号[[5]](https://www.usenix.org/legacy/event/atc10/tech/full_papers/Hunt.pdf)。最常见的生产误用是仅靠 Watcher 监听会话断开便直写外部数据库——Full GC 同样会冻结 Watcher 回调，架构上退化为 `LeaseFencingBuggy.cfg`。
-- **etcd v3（`CreateRevision` 与 `Txn`）**：etcd v3 由 Raft MVCC 为每次写分配全局单调 64 位 `Revision`[[7]](https://etcd.io/docs/v3.5/learning/data_model/)，客户端经 `LeaseGrant`/`KeepAlive` 竞得锁键后获得唯一 `CreateRevision`[[6]](https://etcd.io/docs/v3.5/learning/api/)。同集群写可用 `Txn If(CreateRevision(lockKey) == myToken)` 在单条 Raft 日志内完成验号落盘；跨到外部数据库时必须透传该版本号，元数据控制面陷阱详见 [DATA-08｜元数据控制面高可用](https://zyaochen.github.io/sre-data/08-etcd-zk-controlplane/)。
-- **Kubernetes Lease 与控制器选主**：`coordination.k8s.io/v1` 的 `Lease` 对象与 `client-go leaderelection` 通过 `renewTime` 续约并在切主时递增 `leaseTransitions`[[12]](https://kubernetes.io/docs/concepts/architecture/leases/)。修改 K8s 资源可借 `resourceVersion` 乐观锁，但调用外部云 API 时若缺代际校验，旧主滞后指令仍会与新主冲突；AWS Builders' Library 同样强调选主租约只降并发频率，护数据必须靠单调令牌或条件写[[11]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)，详见 [CTL-12｜协调循环与自动化爆炸半径](https://zyaochen.github.io/sre-control/12-reconcile-automation-blast-radius/)。
-- **Redis Redlock 论战与真实定位**：Redis 官方文档已将 Redlock 与 Kleppmann 质疑并列呈现[[16]](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)。Redlock 依赖多台独立实例的物理时钟 TTL 与随机 `nonce`，既无共识状态机也无法颁发全局单调令牌[[1]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)[[2]](https://antirez.com/news/101)，应严格定位为「效率锁」；完整演进史与时钟防线可回链 [DIST-14｜分布式锁、租约与防脑裂：从 Chubby 到 Redlock 论战](https://zyaochen.github.io/distributed-algorithms/14-locks-leases-fencing/) 与 [DATA-07｜物理时钟、租约与脑裂防护](https://zyaochen.github.io/sre-data/07-clock-lease-fencing/)。
+- **Google Chubby（Sequencer 标杆）**：Burrows 在 OSDI 2006 论文中明确把 Chubby 锁定位为「建议性锁」[[3]](https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf)。持锁客户端可申请包含锁路径、模式与 64 位单调 generation 的 Sequencer 附带给下游文件服务器校验；对于无法改协议的遗留服务虽提供最长 1 分钟的 `lock-delay` 延迟放锁，但作者明确警告那只是降概率权宜之计，唯独存储端验 Sequencer 才保证安全不变量。
+- **Apache ZooKeeper（临时顺序节点与 `zxid`）**：ZooKeeper 通过 ZAB 维持全局 64 位单调 `zxid`，临时顺序节点也具严格单调序号[[4]](https://www.usenix.org/legacy/event/atc10/tech/full_papers/Hunt.pdf)。最常见的生产误用是仅靠 Watcher 监听会话断开便直写外部数据库——Full GC 同样会冻结 Watcher 回调，架构上退化为 `LeaseFencingBuggy.cfg`。
+- **etcd v3（`CreateRevision` 与 `Txn`）**：etcd v3 由 Raft MVCC 为每次写分配全局单调 64 位 `Revision`[[5]](https://etcd.io/docs/v3.5/learning/data_model/)，客户端经 `LeaseGrant`/`KeepAlive` 竞得锁键后获得唯一 `CreateRevision`[[15]](https://etcd.io/docs/v3.5/learning/api/)。同集群写可用 `Txn If(CreateRevision(lockKey) == myToken)` 在单条 Raft 日志内完成验号落盘；跨到外部数据库时必须透传该版本号，元数据控制面陷阱详见 [DATA-08｜元数据控制面高可用](https://zyaochen.github.io/sre-data/08-etcd-zk-controlplane/)。
+- **Kubernetes Lease 与控制器选主**：`coordination.k8s.io/v1` 的 `Lease` 对象与 `client-go leaderelection` 通过 `renewTime` 续约并在切主时递增 `leaseTransitions`[[16]](https://kubernetes.io/docs/concepts/architecture/leases/)。修改 K8s 资源可借 `resourceVersion` 乐观锁，但调用外部云 API 时若缺代际校验，旧主滞后指令仍会与新主冲突；AWS Builders' Library 同样强调选主租约只降并发频率，护数据必须靠单调令牌或条件写[[17]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)，详见 [CTL-12｜协调循环与自动化爆炸半径](https://zyaochen.github.io/sre-control/12-reconcile-automation-blast-radius/)。
+- **Redis Redlock 论战与真实定位**：Redis 官方文档已将 Redlock 与 Kleppmann 质疑并列呈现[[14]](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)。Redlock 依赖多台独立实例的物理时钟 TTL 与随机 `nonce`，既无共识状态机也无法颁发全局单调令牌[[2]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)[[11]](https://antirez.com/news/101)，应严格定位为「效率锁」；完整演进史与时钟防线可回链 [DIST-14｜分布式锁、租约与防脑裂：从 Chubby 到 Redlock 论战](https://zyaochen.github.io/distributed-algorithms/14-locks-leases-fencing/) 与 [DATA-07｜物理时钟、租约与脑裂防护](https://zyaochen.github.io/sre-data/07-clock-lease-fencing/)。
 
 ### 4.3 存储端落地的三种标准代码约定与无条件写逃生方案
 
@@ -384,11 +384,11 @@ WHERE resource_id = :rid
 
 若 `rows_affected == 0`（且记录存在），说明数据库内已存在严格大于 `:tok` 的更高水位，当前客户端已沦为僵尸主节点，必须立刻中止后续写入并主动退位（Step Down）释放本地状态，绝不允许自动重试。若是首次插入新行，则配合 `INSERT ... ON CONFLICT (resource_id) DO UPDATE ... WHERE resource_state.fencing_token <= EXCLUDED.fencing_token` 在单条语句内闭合冷启动与并发覆盖。
 
-2. **云对象存储（Amazon S3 / 兼容对象存储）条件写**：从 2024 年底起，Amazon S3 已全面支持基于 `If-Match`（比对对象当前 `ETag`）与 `If-None-Match: *`（仅对象不存在时写入）的强一致原子条件写[[15]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)。以基于对象存储构建无盘状态机或元数据清单（如 Lakehouse 表元数据、分布式任务检查点）为例，主节点写入新状态前先读取当前清单对象及其 `ETag` 与内置 `epoch` 字段，要求新写入的 `epoch` 严格大于已读 `epoch`，并在 `PutObject` 时携带 `If-Match: <old_etag>`。若旧主在 GC 停顿期间新主已抢先更新了清单，对象 `ETag` 必然改变，旧主迟到的 `PutObject` 会被 S3 服务端原子拒绝并返回 `412 Precondition Failed`，实现零额外数据库依赖的端到端 Fencing。
+2. **云对象存储（Amazon S3 / 兼容对象存储）条件写**：从 2024 年底起，Amazon S3 已全面支持基于 `If-Match`（比对对象当前 `ETag`）与 `If-None-Match: *`（仅对象不存在时写入）的强一致原子条件写[[18]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)。以基于对象存储构建无盘状态机或元数据清单（如 Lakehouse 表元数据、分布式任务检查点）为例，主节点写入新状态前先读取当前清单对象及其 `ETag` 与内置 `epoch` 字段，要求新写入的 `epoch` 严格大于已读 `epoch`，并在 `PutObject` 时携带 `If-Match: <old_etag>`。若旧主在 GC 停顿期间新主已抢先更新了清单，对象 `ETag` 必然改变，旧主迟到的 `PutObject` 会被 S3 服务端原子拒绝并返回 `412 Precondition Failed`，实现零额外数据库依赖的端到端 Fencing。
 
 3. **遗留存储不支持条件写时的逃生路线**：在面对不支持版本比较的遗留文件系统、裸块设备（如共享 SAN / NFS）或老旧第三方硬件存储时，研发团队有两条现实路线可选：
    - **前置单调栅栏代理（Fencing Proxy）**：在网络拓扑与 IAM 权限上收回所有工作节点直连存储的权限，强制全部写入流量经过一个维护持久 `maxToken` 的轻量化代理层（或存储接入网关），由代理在转发前执行 `tok < maxToken` 截断。注意代理层自身必须高可用且把 `maxToken` 同步落盘，不能沦为新的丢水位单点。
-   - **物理级隔离（STONITH，Shoot The Other Node In The Head）或有界物理时钟**：在存储集群（如 Pacemaker、共享块存储高可用）中，仲裁层在将新租约授予备节点之前，先通过带外管理口（IPMI / Redfish / 智能 PDU）或交换机 ACL 彻底切断旧主的电源或存储网络端口，确保旧主在物理上再无发出任何报文的可能。另一条极限路线则是 Google Spanner 依托机房级 GPS 接收机与原子钟构建的 TrueTime API[[17]](https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf)：Spanner 通过硬件保证全球物理时钟误差被严格压在几毫秒的有界区间 $`[-\varepsilon, +\varepsilon]`$ 内，使不同任期的 Leader 租约在绝对物理时间轴上严格不相交；但这需要极高的基础设施定制投入，对于运行在通用 NTP 环境下的绝大多数业务团队而言，把单调 Fencing Token 压进存储提交点才是性价比高出数个数量级的首选正道。
+   - **物理级隔离（STONITH，Shoot The Other Node In The Head）或有界物理时钟**：在存储集群（如 Pacemaker、共享块存储高可用）中，仲裁层在将新租约授予备节点之前，先通过带外管理口（IPMI / Redfish / 智能 PDU）或交换机 ACL 彻底切断旧主的电源或存储网络端口，确保旧主在物理上再无发出任何报文的可能。另一条极限路线则是 Google Spanner 依托机房级 GPS 接收机与原子钟构建的 TrueTime API[[8]](https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf)：Spanner 通过硬件保证全球物理时钟误差被严格压在几毫秒的有界区间 $`[-\varepsilon, +\varepsilon]`$ 内，使不同任期的 Leader 租约在绝对物理时间轴上严格不相交；但这需要极高的基础设施定制投入，对于运行在通用 NTP 环境下的绝大多数业务团队而言，把单调 Fencing Token 压进存储提交点才是性价比高出数个数量级的首选正道。
 
 ![分布式独占资源写入的防僵尸写架构决策树：何时必须把栅栏压进存储层](assets/02-lease-gc-fencing-tokens/fig-06.svg)
 
@@ -405,24 +405,41 @@ WHERE resource_id = :rid
 
 ## 参考文献
 
-[1] Martin Kleppmann (2016), How to do distributed locking (https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
-[2] Salvatore Sanfilippo (2016), Is Redlock safe? (https://antirez.com/news/101)
-[3] Cary G. Gray & David R. Cheriton (SOSP 1989), Leases: An Efficient Fault-Tolerant Mechanism for Distributed File Cache Consistency (https://web.eecs.umich.edu/~mosharaf/Readings/Leases.pdf)
-[4] Mike Burrows (OSDI 2006), The Chubby lock service for loosely-coupled distributed systems (https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf)
-[5] Patrick Hunt, Mahadev Konar, Flavio P. Junqueira & Benjamin Reed (USENIX ATC 2010), ZooKeeper: Wait-free coordination for Internet-scale systems (https://www.usenix.org/legacy/event/atc10/tech/full_papers/Hunt.pdf)
-[6] etcd Documentation (v3.5), Learning API — Leases, KeepAlive & Transactions (https://etcd.io/docs/v3.5/learning/api/)
-[7] etcd Documentation (v3.5), Data Model — MVCC & Monotonic Revisions (https://etcd.io/docs/v3.5/learning/data_model/)
-[8] Leslie Lamport (2002), Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers (https://lamport.azurewebsites.net/tla/book.html)
-[9] Leslie Lamport & Yuan Yu, TLA+ Tools (The TLC Model Checker) (https://lamport.azurewebsites.net/tla/tools.html)
-[10] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker & Michael Deardeuff (CACM 2015), How Amazon Web Services Uses Formal Methods (https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
-[11] Marc Brooker (AWS Builders' Library), Leader election in distributed systems (https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)
-[12] Kubernetes Documentation, Leases Architecture (https://kubernetes.io/docs/concepts/architecture/leases/)
-[13] Oracle / OpenJDK Java 21 Documentation, Garbage-First (G1) Garbage Collector Tuning Guide (https://docs.oracle.com/en/java/javase/21/gctuning/garbage-first-g1-garbage-collector1.html)
-[14] OpenJDK JEP 439, Generational ZGC (https://openjdk.org/jeps/439)
-[15] Amazon Web Services Documentation, Amazon S3 Conditional Writes (https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)
-[16] Redis Documentation, Distributed Locks with Redis (https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)
-[17] James C. Corbett et al. (OSDI 2012), Spanner: Google's Globally-Distributed Database (https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf)
-[18] Leslie Lamport (CACM 1978), Time, Clocks, and the Ordering of Events in a Distributed System (https://lamport.azurewebsites.net/pubs/time-clocks.pdf)
+[1] Cary G. Gray & David R. Cheriton (SOSP 1989), Leases: An Efficient Fault-Tolerant Mechanism for Distributed File Cache Consistency [https://web.eecs.umich.edu/~mosharaf/Readings/Leases.pdf](https://web.eecs.umich.edu/~mosharaf/Readings/Leases.pdf)
+
+[2] Martin Kleppmann (2016), How to do distributed locking [https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
+
+[3] Mike Burrows (OSDI 2006), The Chubby lock service for loosely-coupled distributed systems [https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf](https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf)
+
+[4] Patrick Hunt, Mahadev Konar, Flavio P. Junqueira & Benjamin Reed (USENIX ATC 2010), ZooKeeper: Wait-free coordination for Internet-scale systems [https://www.usenix.org/legacy/event/atc10/tech/full_papers/Hunt.pdf](https://www.usenix.org/legacy/event/atc10/tech/full_papers/Hunt.pdf)
+
+[5] etcd Documentation (v3.5), Data Model — MVCC & Monotonic Revisions [https://etcd.io/docs/v3.5/learning/data_model/](https://etcd.io/docs/v3.5/learning/data_model/)
+
+[6] Leslie Lamport (2002), Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers [https://lamport.azurewebsites.net/tla/book.html](https://lamport.azurewebsites.net/tla/book.html)
+
+[7] Leslie Lamport & Yuan Yu, TLA+ Tools (The TLC Model Checker) [https://lamport.azurewebsites.net/tla/tools.html](https://lamport.azurewebsites.net/tla/tools.html)
+
+[8] James C. Corbett et al. (OSDI 2012), Spanner: Google's Globally-Distributed Database [https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf](https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf)
+
+[9] Oracle / OpenJDK Java 21 Documentation, Garbage-First (G1) Garbage Collector Tuning Guide [https://docs.oracle.com/en/java/javase/21/gctuning/garbage-first-g1-garbage-collector1.html](https://docs.oracle.com/en/java/javase/21/gctuning/garbage-first-g1-garbage-collector1.html)
+
+[10] OpenJDK JEP 439, Generational ZGC [https://openjdk.org/jeps/439](https://openjdk.org/jeps/439)
+
+[11] Salvatore Sanfilippo (2016), Is Redlock safe? [https://antirez.com/news/101](https://antirez.com/news/101)
+
+[12] Leslie Lamport (CACM 1978), Time, Clocks, and the Ordering of Events in a Distributed System [https://lamport.azurewebsites.net/pubs/time-clocks.pdf](https://lamport.azurewebsites.net/pubs/time-clocks.pdf)
+
+[13] Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker & Michael Deardeuff (CACM 2015), How Amazon Web Services Uses Formal Methods [https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
+
+[14] Redis Documentation, Distributed Locks with Redis [https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)
+
+[15] etcd Documentation (v3.5), Learning API — Leases, KeepAlive & Transactions [https://etcd.io/docs/v3.5/learning/api/](https://etcd.io/docs/v3.5/learning/api/)
+
+[16] Kubernetes Documentation, Leases Architecture [https://kubernetes.io/docs/concepts/architecture/leases/](https://kubernetes.io/docs/concepts/architecture/leases/)
+
+[17] Marc Brooker (AWS Builders' Library), Leader election in distributed systems [https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)
+
+[18] Amazon Web Services Documentation, Amazon S3 Conditional Writes [https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)
 
 ---
 

@@ -27,13 +27,13 @@
 
 ## 第 1 章 · 问题背景与传统测试的盲区
 
-在线多租户平台扩张到千万级 QPS 后，单体大集群与传统主备架构迟早会撞上两堵硬墙。第一堵墙是故障爆炸半径随集群规模线性膨胀：无论是一条错误配置、一次大客户突发流量，还是单个可用区的局部灰故障，只要租户共享无边界的计算与存储池，局部拥塞就会沿共享连接池、线程池与队列演化成全站级联雪崩[[17]](https://sre.google/sre-book/addressing-cascading-failures/)。第二堵墙是跨区容灾切流本身的反噬：紧急切流一旦在收敛窗口内让新旧单元同时接纳同一租户的写入，底层状态就会发生难以自动愈合的分叉脑裂；一旦备用单元被冷启动流量或随之迁入的异常配置请求压垮，切流本身就成了把灾难跨区扩散的放大器[[6]](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)。
+在线多租户平台扩张到千万级 QPS 后，单体大集群与传统主备架构迟早会撞上两堵硬墙。第一堵墙是故障爆炸半径随集群规模线性膨胀：无论是一条错误配置、一次大客户突发流量，还是单个可用区的局部灰故障，只要租户共享无边界的计算与存储池，局部拥塞就会沿共享连接池、线程池与队列演化成全站级联雪崩[[4]](https://sre.google/sre-book/addressing-cascading-failures/)。第二堵墙是跨区容灾切流本身的反噬：紧急切流一旦在收敛窗口内让新旧单元同时接纳同一租户的写入，底层状态就会发生难以自动愈合的分叉脑裂；一旦备用单元被冷启动流量或随之迁入的异常配置请求压垮，切流本身就成了把灾难跨区扩散的放大器[[5]](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)。
 
 云原生架构界为此发展出单元化架构（Cell-Based Architecture）与组合分片隔离（Shuffle Sharding）两套互补范式[[2]](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)[[1]](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)。在《SRE 实战手册》的 [SRE-12｜多活与单元化：从主备到 cell 架构](https://zyaochen.github.io/sre-runbook/12-multi-active-cells/)、[SRE-13｜流量调度与故障切换](https://zyaochen.github.io/sre-runbook/13-traffic-failover/) 与《SRE 平台工程》的 [PLT-09｜多集群舰队架构与规模拐点](https://zyaochen.github.io/sre-platform/09-multi-cluster-fleet-architecture/) 中，我们已系统论述过 Cell 的故障域边界与多集群调度。但真正把单元化与 Shuffle Sharding 搬上生产时，最致命的两类缺陷恰恰隐蔽在传统测试与容量估算的盲区里。
 
 ### 1.1 控制面盲区：边缘路由异步收敛窗与跨 Cell 双写
 
-单元化架构的前置入口是一层极薄的无状态单元路由器（Thin Cell Router），根据请求中的 `tenant_id` 查表转发至归属 Cell[[2]](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)[[12]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/subsets)。为了守住静态稳定性——确保控制面彻底故障时数据面仍能靠本地路由缓存正常转发——边缘路由器绝不能在请求热路径同步查询控制面，而必须异步拉取（Polling）或订阅推送（xDS / Watch）更新本地路由表[[3]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)。
+单元化架构的前置入口是一层极薄的无状态单元路由器（Thin Cell Router），根据请求中的 `tenant_id` 查表转发至归属 Cell[[2]](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)[[6]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/subsets)。为了守住静态稳定性——确保控制面彻底故障时数据面仍能靠本地路由缓存正常转发——边缘路由器绝不能在请求热路径同步查询控制面，而必须异步拉取（Polling）或订阅推送（xDS / Watch）更新本地路由表[[3]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)。
 
 异步缓存在稳态下兼顾了性能与解耦，却在租户热迁移或单 Cell 故障切流时撕开了一道极危险的并发窗口。出于缩短停写时间（RTO）的直觉，许多切流编排脚本会采用「先开新单元、再改路由表、最后关旧单元」的捷径：先开放 `cell2` 接写，再把权威路由表指向 `cell2`，观察旧单元 `cell1` 流量掉底后再关闭 `cell1`。
 
@@ -41,23 +41,23 @@
 
 ### 1.2 数据面盲区：固定分片的「两难陷阱」与异常配置连带受波及
 
-即便团队借助形式化方法把切流控制面打磨到零双写，数据面排队拥塞仍会从另一条路径击穿可用性[[5]](https://aws.amazon.com/builders-library/fairness-in-multi-tenant-systems/)。考虑一个 16 个独立 Cell、每 Cell 配置 4 个工作槽（全集群 64 槽）、承载 64 个租户的共享服务池。稳态下每租户到达率 8 req/s、服务均值 12 ms，全集群到达率 512 req/s 仅占总健康容量 5333.3 req/s 的 9.6%。按均值容量表评估，集群余量高达 10 倍。
+即便团队借助形式化方法把切流控制面打磨到零双写，数据面排队拥塞仍会从另一条路径击穿可用性[[7]](https://aws.amazon.com/builders-library/fairness-in-multi-tenant-systems/)。考虑一个 16 个独立 Cell、每 Cell 配置 4 个工作槽（全集群 64 槽）、承载 64 个租户的共享服务池。稳态下每租户到达率 8 req/s、服务均值 12 ms，全集群到达率 512 req/s 仅占总健康容量 5333.3 req/s 的 9.6%。按均值容量表评估，集群余量高达 10 倍。
 
 然而，只要租户 0 突发一次「异常配置流量」（如缺少索引的慢查询、正则回溯或客户端重试风暴），到达率跃升至 210 req/s、单次服务均值恶化至 105 ms，单个租户瞬间制造出的等效工作槽需求就达到 $`210 \times 0.105 = 22.05`$ 个 worker。此时传统固定分片立刻陷入两难：
 
 - **粗粒度固定分片（4 分片，每片 4 Cell × 16 租户）**：单分片仅 16 个工作槽，纯异常配置上限约 152.4 req/s，根本接不住 22.05 worker 的单租户冲击；队列线性暴涨，把同分片里其余 15 个完全无辜的租户（23.81% 爆炸半径）一并拖进数秒延迟深渊。
 - **细粒度固定分片（8 分片，每片 2 Cell × 8 租户）**：表面上最大连带受波及人数腰斩，但单分片工作槽同步缩水至 8 个（纯异常配置上限仅 76.2 req/s），连一次 40–80 req/s 的温和慢查询都能把整片压垮。分片切得越碎，抗突发弹性越薄，这就是固定分片的孤岛碎片化悖论。
 
-AWS 在 Route 53 等核心系统中推广的 Shuffle Sharding 用组合数学打破了这组死结[[1]](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)[[9]](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html)：不增购任何一台机器，仍用 16 个 Cell，但为每个租户挑选一组大小为 $`k = 2`$ 的专属虚拟子集。组合总数达到：
+AWS 在 Route 53 等核心系统中推广的 Shuffle Sharding 用组合数学打破了这组死结[[1]](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)[[8]](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html)：不增购任何一台机器，仍用 16 个 Cell，但为每个租户挑选一组大小为 $`k = 2`$ 的专属虚拟子集。组合总数达到：
 
 $$C(16, 2) = \binom{16}{2} = \frac{16 \times 15}{2} = 120$$
 
-因为 `64 < 120`，每个租户都能分到互不相同的二元组。再配合 Michael Mitzenmacher 提出的 Power-of-Two-Choices 最小负载选路[[13]](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf)，即便租户 0 把专属的 `(Cell 0, Cell 1)` 彻底打爆，没有任何无辜租户与之完全重合，仅共享其中 1 个 Cell 的半重叠邻居也会瞬间逃逸到各自另一枚健康 Cell，从而以零硬件成本把爆炸半径压缩至接近于零。
+因为 `64 < 120`，每个租户都能分到互不相同的二元组。再配合 Michael Mitzenmacher 提出的 Power-of-Two-Choices 最小负载选路[[9]](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf)，即便租户 0 把专属的 `(Cell 0, Cell 1)` 彻底打爆，没有任何无辜租户与之完全重合，仅共享其中 1 个 Cell 的半重叠邻居也会瞬间逃逸到各自另一枚健康 Cell，从而以零硬件成本把爆炸半径压缩至接近于零。
 
 ### 1.3 为什么必须「TLA+ + DES」双轴联合验证
 
 白板推演（参见《SRE 架构评审与故障推演》[DRILL-01｜多活切流、单元化路由与灰故障五题推演](https://zyaochen.github.io/sre-review-drills/01-multi-region-cell-failover/)）能帮团队建立直觉，却替代不了上线前的定量验证。两类缺陷天生需要两种互补的机器证明工具：
-- **控制面路由切流属于离散并发交错问题**：靠随机测试极难凑出多台网关版本撕裂叠加在途慢写的最坏序列，必须交给 TLA+ / TLC 做全状态空间穷举，拿到最短反例与零违背证明[[14]](https://lamport.azurewebsites.net/tla/book.html)[[16]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
+- **控制面路由切流属于离散并发交错问题**：靠随机测试极难凑出多台网关版本撕裂叠加在途慢写的最坏序列，必须交给 TLA+ / TLC 做全状态空间穷举，拿到最短反例与零违背证明[[10]](https://lamport.azurewebsites.net/tla/book.html)[[11]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
 - **数据面异常配置连带受波及属于带状态反馈的排队动力学问题**：排队积压、尾延迟爬坡与故障后的排空滞后无法塞进有限状态机，必须交给确定性离散事件仿真器跑出秒级相变曲线与多参数敏感度悬崖。
 
 ---
@@ -170,7 +170,7 @@ ExclusiveTenantRouting ==
 
 ![单元化租户切流状态机：Epoch 围栏排空完整链路 vs Buggy 捷径直开](assets/14-cell-failover-shuffle-sharding/fig-01.svg)
 
-图 1 完整呈现了这条三段式状态机完整链路。其中最容易被工程实现遗漏的一行是 `FenceOldCell` 中将 `cellEpoch[old][t]` 抬升至 `ctrlEpoch[t]`，并与 `BeginWrite` 的 `e >= cellEpoch[c][t]` 联用。在单次切流（`cell1 → cell2`）里，仅靠 `cellAccepting[old][t] = FALSE` 似乎已经关停了旧单元；但一旦发生往返切流（`epoch=1` 在 `cell1` → `epoch=2` 切 `cell2` → `epoch=3` 切回 `cell1`），`cell1` 重新打开写准入后，某台仍滞留在 `epoch=1` 的僵尸路由器可能把陈旧写包打回 `cell1`。数据面单调 epoch 水位栅栏（与 VER-02 中存储端 Fencing Token 一脉相承[[18]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)）会在落盘前直接拒收 `e < cellEpoch`，彻底堵死跨代穿越写。
+图 1 完整呈现了这条三段式状态机完整链路。其中最容易被工程实现遗漏的一行是 `FenceOldCell` 中将 `cellEpoch[old][t]` 抬升至 `ctrlEpoch[t]`，并与 `BeginWrite` 的 `e >= cellEpoch[c][t]` 联用。在单次切流（`cell1 → cell2`）里，仅靠 `cellAccepting[old][t] = FALSE` 似乎已经关停了旧单元；但一旦发生往返切流（`epoch=1` 在 `cell1` → `epoch=2` 切 `cell2` → `epoch=3` 切回 `cell1`），`cell1` 重新打开写准入后，某台仍滞留在 `epoch=1` 的僵尸路由器可能把陈旧写包打回 `cell1`。数据面单调 epoch 水位栅栏（与 VER-02 中存储端 Fencing Token 一脉相承[[12]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)）会在落盘前直接拒收 `e < cellEpoch`，彻底堵死跨代穿越写。
 
 ### 2.2 数据面离散事件建模：`tools/sim.py cell_failover` 拓扑与排队内核
 
@@ -210,7 +210,7 @@ $$\rho_{\text{poison, workers}} = \lambda_{\text{poison}} \cdot E[S_{\text{poiso
             cell_q[cid].append((eng.now, is_poison, svc_s, tenant_id))
 ```
 
-这两段逻辑共同构成 Shuffle Sharding 生效的双引擎：组合数映射确保租户 0 只占据 `(Cell 0, Cell 1)` 且没有任何无辜租户与之完全重合；而 `min(candidates, key=lambda c: cell_busy[c] + len(cell_q[c]))` 的最短队列优先选路[[13]](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf)，让所有恰好共享 1 枚 Cell 的 28 个半重叠邻居在异常配置队列露头瞬间自动逃逸至各自的另一枚健康 Cell。
+这两段逻辑共同构成 Shuffle Sharding 生效的双引擎：组合数映射确保租户 0 只占据 `(Cell 0, Cell 1)` 且没有任何无辜租户与之完全重合；而 `min(candidates, key=lambda c: cell_busy[c] + len(cell_q[c]))` 的最短队列优先选路[[9]](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf)，让所有恰好共享 1 枚 Cell 的 28 个半重叠邻居在异常配置队列露头瞬间自动逃逸至各自的另一枚健康 Cell。
 
 ### 2.3 组合隔离重叠概率的解析边界
 
@@ -222,7 +222,7 @@ $$P_{\text{full}}(N, k) = \frac{1}{\binom{N}{k}}$$
 
 $$P_{\text{overlap} \ge 1}(N, k) = 1 - \frac{\binom{N - k}{k}}{\binom{N}{k}}$$
 
-代入 $`N = 16, k = 2`$，随机分配的完全重合率为 $`1/120 \approx 0.833\%`$（无碰撞分配下 `64 < 120` 严格为 0%），半重叠逃逸率为 $`29/120 \approx 24.17\%`$。而在 Amazon Route 53 的 2048 虚拟节点取 $`k = 4`$ 规模下[[9]](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html)，组合空间超过 $`7.3 \times 10^{11}`$，单异常配置完全重合概率低至百亿分之一量级。
+代入 $`N = 16, k = 2`$，随机分配的完全重合率为 $`1/120 \approx 0.833\%`$（无碰撞分配下 `64 < 120` 严格为 0%），半重叠逃逸率为 $`29/120 \approx 24.17\%`$。而在 Amazon Route 53 的 2048 虚拟节点取 $`k = 4`$ 规模下[[8]](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html)，组合空间超过 $`7.3 \times 10^{11}`$，单异常配置完全重合概率低至百亿分之一量级。
 
 进一步推广：若有 $`m`$ 个异常配置租户并发攻击并累计污染了 $`D`$ 个不同 Cell（$`k \le D \le \min(N, mk)`$），无辜租户完全沦陷的概率服从超几何分布尾概率：
 
@@ -255,7 +255,7 @@ TLC 实跑统计对照如下：
 | `CellRoutingBuggy.cfg` | `FALSE` | 3 | 12 | 71 | 36 | 5 | 0.365 s | 违背 `ExclusiveTenantRouting`（5 步最短反例） |
 | `CellRoutingFixed.cfg` | `TRUE` | 3 | 0 | 661 | 201 | 11 | 0.391 s | 全状态空间穷举通过，0 违背 |
 
-在 `CellRoutingBuggy.cfg` 下，TLC 仅遍历 36 个唯一状态就借广度优先搜索（BFS）打印出 5 步最短反例 Trace[[15]](https://lamport.azurewebsites.net/tla/tools.html)：
+在 `CellRoutingBuggy.cfg` 下，TLC 仅遍历 36 个唯一状态就借广度优先搜索（BFS）打印出 5 步最短反例 Trace[[13]](https://lamport.azurewebsites.net/tla/tools.html)：
 
 | 状态步 | 动作与规约行号 | `ctrlCell` / `ctrlEpoch` | `routerCell` / `routerEpoch` | `cellAccepting` (`c1`, `c2`) | `activeWrite` (`c1`, `c2`) | 关键变化 |
 |---|---|---|---|---|---|---|
@@ -310,7 +310,7 @@ python3 tools/sim.py cell_failover --export-plot figures/14-cell-failover-shuffl
 图 4 拆解了拓扑圈选与动态逃逸的耦合机制：
 - **毫秒级队列感知触发单边逃逸**：t = 10 s 异常配置刚进入 `(Cell 0, Cell 1)` 后不到 0.2 秒，这两枚 Cell 的 `busy + len(q)` 便越过 4 并迅速攀升至数十乃至上百，而其余 14 枚健康 Cell 的活跃队列几乎常年为 0。最小负载路由器瞬间把 28 个半重叠邻居的后续请求几乎全部导向它们各自的第二枚健康 Cell。
 - **逃逸流量被均摊至 14 个健康 Cell，增量微乎其微**：28 个邻居分散在 `Cell 2..15` 共 14 个单元上，每枚健康 Cell 仅多承接约 2 个邻居的单边逃逸流量（净增约 8 req/s），相对单 Cell 333.3 req/s 的健康吞吐仅抬升 2.4% 利用率，根本不足以制造排队。
-- **反证——缺少负载感知路由的灾难**：如果只做 Shuffle Sharding 组合映射，却把负载均衡策略留在无状态 Round-Robin 或随机轮询，这 28 个半重叠邻居（占全部无辜租户的 44.4%）就会有一半请求盲目撞进异常配置队列，邻租户 P99 飙升至数秒，爆炸半径反超固定 4 分片。因此，Shuffle Sharding 必须与负载感知路由（Least-Request / Power-of-Two-Choices）或快速异常摘除绑定部署[[1]](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)[[11]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/zone_aware)。
+- **反证——缺少负载感知路由的灾难**：如果只做 Shuffle Sharding 组合映射，却把负载均衡策略留在无状态 Round-Robin 或随机轮询，这 28 个半重叠邻居（占全部无辜租户的 44.4%）就会有一半请求盲目撞进异常配置队列，邻租户 P99 飙升至数秒，爆炸半径反超固定 4 分片。因此，Shuffle Sharding 必须与负载感知路由（Least-Request / Power-of-Two-Choices）或快速异常摘除绑定部署[[1]](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)[[14]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/zone_aware)。
 
 ### 3.4 敏感度扫参：异常配置强度相变悬崖与多异常配置并发退化边界
 
@@ -346,7 +346,7 @@ python3 tools/sim.py cell_failover --export-plot figures/14-cell-failover-shuffl
 | 3 | 6849.38 ms / `45 / 61` (73.77%) | 14677.86 ms / `3 / 61` (4.92%) | 12928.29 ms / `3 / 61` (4.92%) |
 | 4 | 6925.22 ms / `60 / 60` (100.0%) | 15142.84 ms / `6 / 60` (10.0%) | 14033.05 ms / `6 / 60` (10.0%) |
 
-实跑结果揭示了两条宝贵的工程规律：其一，当 4 个异常配置并发落在 4 个固定分片时，固定 4 分片 100.0% 全员瘫痪，而 Shuffle Sharding $`C(16, 2)`$ 仍保住了 90.0% 的无辜租户不受波及；其二，`n_poison = 2` 时 $`C(16, 3)`$ 全局峰值反而飙升至 2413.10 ms（高于 $`C(16, 2)`$ 的 79.60 ms），说明在有限总 Cell 数下，盲目增大 $`k`$ 会放大每个异常配置租户的污染半径。此外，`tools/sim.py` 中用于演示的字典序分配使前几个租户集中在低编号 Cell 0..4，4 个异常配置并发时立刻合围了 `(1,2)..(3,4)` 共 6 个邻居——这再次印证生产环境绝不能采用顺序前缀映射，必须使用基于租户 ID 加密哈希的均匀随机 Shuffle Sharding[[10]](https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/)。
+实跑结果揭示了两条宝贵的工程规律：其一，当 4 个异常配置并发落在 4 个固定分片时，固定 4 分片 100.0% 全员瘫痪，而 Shuffle Sharding $`C(16, 2)`$ 仍保住了 90.0% 的无辜租户不受波及；其二，`n_poison = 2` 时 $`C(16, 3)`$ 全局峰值反而飙升至 2413.10 ms（高于 $`C(16, 2)`$ 的 79.60 ms），说明在有限总 Cell 数下，盲目增大 $`k`$ 会放大每个异常配置租户的污染半径。此外，`tools/sim.py` 中用于演示的字典序分配使前几个租户集中在低编号 Cell 0..4，4 个异常配置并发时立刻合围了 `(1,2)..(3,4)` 共 6 个邻居——这再次印证生产环境绝不能采用顺序前缀映射，必须使用基于租户 ID 加密哈希的均匀随机 Shuffle Sharding[[15]](https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/)。
 
 ---
 
@@ -358,19 +358,19 @@ python3 tools/sim.py cell_failover --export-plot figures/14-cell-failover-shuffl
 
 审视 `labs/tla/CellRouting.tla`，规约为换取 0.4 秒穷举速度省略了四类真实工程难题：
 
-1. **未建模永不排空的僵尸长事务**：规约假设 `FinishWrite` 总能在有限步内发生，但生产数据库里一条锁死 10 分钟的慢事务或彻底失联的灰故障 Cell 会让 `Draining` 无限挂起。生产上必须在 `FenceOldCell` 后为在途写设置硬排空超时（如 5–15 s），超时由旧单元主动中断残留事务；若旧单元网络分区失联，则须依托跨区仲裁租约（VER-03）或存储端单调 Fencing Token（VER-02）确保其事后苏醒也无法落盘[[18]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。
-2. **假设 `cellEpoch` 持久不回退**：若路由水位仅存于应用进程内存，旧 Cell 围栏后一旦发生 OOM 重启就会水位归零、重新放行旧 `epoch=1` 写包。生产必须把 `routing_epoch` 持久化至 Cell 内部强一致存储或元数据表，并在数据面写路径通过原子条件写 `WHERE routing_epoch <= :req_epoch` 拦截过期请求[[14]](https://lamport.azurewebsites.net/tla/book.html)。
+1. **未建模永不排空的僵尸长事务**：规约假设 `FinishWrite` 总能在有限步内发生，但生产数据库里一条锁死 10 分钟的慢事务或彻底失联的灰故障 Cell 会让 `Draining` 无限挂起。生产上必须在 `FenceOldCell` 后为在途写设置硬排空超时（如 5–15 s），超时由旧单元主动中断残留事务；若旧单元网络分区失联，则须依托跨区仲裁租约（VER-03）或存储端单调 Fencing Token（VER-02）确保其事后苏醒也无法落盘[[12]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。
+2. **假设 `cellEpoch` 持久不回退**：若路由水位仅存于应用进程内存，旧 Cell 围栏后一旦发生 OOM 重启就会水位归零、重新放行旧 `epoch=1` 写包。生产必须把 `routing_epoch` 持久化至 Cell 内部强一致存储或元数据表，并在数据面写路径通过原子条件写 `WHERE routing_epoch <= :req_epoch` 拦截过期请求[[10]](https://lamport.azurewebsites.net/tla/book.html)。
 3. **未建模异步复制追平与跨单元数据同步**：对于有状态多活数据库，旧单元排空停写后，还必须把最后一条 WAL / Binlog 完整同步并回放到目标单元，才能避免目标单元基于旧快照覆写最新提交（参阅《SRE 数据工程》[DATA-13｜异地多活数据面：单元化分片路由与跨地域对账](https://zyaochen.github.io/sre-data/13-multi-region-data-reconcile/)）。工程上应在 `Draining` 与 `CompleteDrainAndOpen` 之间插入显式的 GTID / LSN 复制位点栅栏。
-4. **假设控制面自身恒常可用**：若路由下发控制面与业务 Cell 共享故障域或依赖被切流的故障区，紧急逃逸时控制面会同步失灵。生产必须贯彻静态稳定性与恒定工作量原则[[3]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)[[4]](https://aws.amazon.com/builders-library/reliability-and-constant-work/)：薄路由层纯内存本地查表，控制面部署于独立故障域并以恒定包大小周期刷新路由快照，绝不在故障峰值按租户数动态拼装大报文。
+4. **假设控制面自身恒常可用**：若路由下发控制面与业务 Cell 共享故障域或依赖被切流的故障区，紧急逃逸时控制面会同步失灵。生产必须贯彻静态稳定性与恒定工作量原则[[3]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)[[16]](https://aws.amazon.com/builders-library/reliability-and-constant-work/)：薄路由层纯内存本地查表，控制面部署于独立故障域并以恒定包大小周期刷新路由快照，绝不在故障峰值按租户数动态拼装大报文。
 
 ### 4.2 数据面 DES 模型省略了什么，如何封堵切流溢出与异常配置穿透
 
 对照 `tools/sim.py cell_failover`，数据面落地还须封住四处模型边界：
 
-1. **有状态租户不可直接跨 $`k=2`$ 单元自由写逃逸**：本仿真适用于无状态计算、只读检索或共享多活复制基础设施的接入层（如 Route 53、Grafana Mimir 的 Ingester/Querier 环[[10]](https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/) 与 API 网关）。对强一致单主有状态租户，须分层解耦：无状态接入与计算层用 Shuffle Sharding $`C(N, k)`$ + 最小负载路由挡异常配置，有状态存储层用物理隔离 Cell + TLA+ Epoch 排空状态机保互斥。
-2. **真实负载观测存在采集滞后与多网关视角分裂**：仿真中的 `cell_busy[c] + len(cell_q[c])` 是零延迟全局真值，而真实多台边缘代理各自维护局部计数，容易因观测滞后同步切向同一枚空闲 Cell 引发共振。生产应结合 Envoy 本地活跃请求数（Active Requests Least-Request LB）、服务端 ORCA 响应头回传实时队列水位以及短周期异常摘除（Outlier Detection）[[11]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/zone_aware)[[8]](https://aws.amazon.com/builders-library/implementing-health-checks/)，并在候选 Cell 内加入微小随机扰动打散同步切流。
-3. **仿真队列无界且未叠加缓存冷启动与重试放大**：真实跨区切流溢出时，接管区域常同时承受原始流量翻倍、本地缓存全冷回源与客户端盲目重试三重夹击（参见《SRE 控制工程》[CTL-20｜全局切流作为控制器：切流速率、缓存冷启动与切回迟滞](https://zyaochen.github.io/sre-control/20-global-traffic-shift-control/)）。生产必须按静态稳定原则预留 $`N/(N-1)`$ 冗余容量（如 3 可用区平时单区峰值严控在 60%–65% 以下），并在每个 Cell 入口部署有界队列、租户级并发限额与入口弃载[[5]](https://aws.amazon.com/builders-library/fairness-in-multi-tenant-systems/)[[7]](https://aws.amazon.com/builders-library/avoiding-overload-in-distributed-systems-by-putting-the-smaller-service-in-control/)，既防止单个异常配置把自身 2 个 Cell 塞到 OOM，也杜绝切流触发亚稳态重试风暴。
-4. **生产映射须采用跨故障域的哈希均匀 Shuffle Sharding**：参照《分布式算法演进录》[DIST-09｜分片与路由的演化](https://zyaochen.github.io/distributed-algorithms/09-consistent-hashing-sharding/) 与 Grafana Mimir 实践[[10]](https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/)，以加密哈希在一致性环上按可用区约束无放回抽取 $`k`$ 枚 Cell（Zone-Aware Shuffle Sharding），让同一租户的候选单元强制跨越不同物理可用区，同时免疫单租户异常流量与单可用区整区断电。
+1. **有状态租户不可直接跨 $`k=2`$ 单元自由写逃逸**：本仿真适用于无状态计算、只读检索或共享多活复制基础设施的接入层（如 Route 53、Grafana Mimir 的 Ingester/Querier 环[[15]](https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/) 与 API 网关）。对强一致单主有状态租户，须分层解耦：无状态接入与计算层用 Shuffle Sharding $`C(N, k)`$ + 最小负载路由挡异常配置，有状态存储层用物理隔离 Cell + TLA+ Epoch 排空状态机保互斥。
+2. **真实负载观测存在采集滞后与多网关视角分裂**：仿真中的 `cell_busy[c] + len(cell_q[c])` 是零延迟全局真值，而真实多台边缘代理各自维护局部计数，容易因观测滞后同步切向同一枚空闲 Cell 引发共振。生产应结合 Envoy 本地活跃请求数（Active Requests Least-Request LB）、服务端 ORCA 响应头回传实时队列水位以及短周期异常摘除（Outlier Detection）[[14]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/zone_aware)[[17]](https://aws.amazon.com/builders-library/implementing-health-checks/)，并在候选 Cell 内加入微小随机扰动打散同步切流。
+3. **仿真队列无界且未叠加缓存冷启动与重试放大**：真实跨区切流溢出时，接管区域常同时承受原始流量翻倍、本地缓存全冷回源与客户端盲目重试三重夹击（参见《SRE 控制工程》[CTL-20｜全局切流作为控制器：切流速率、缓存冷启动与切回迟滞](https://zyaochen.github.io/sre-control/20-global-traffic-shift-control/)）。生产必须按静态稳定原则预留 $`N/(N-1)`$ 冗余容量（如 3 可用区平时单区峰值严控在 60%–65% 以下），并在每个 Cell 入口部署有界队列、租户级并发限额与入口弃载[[7]](https://aws.amazon.com/builders-library/fairness-in-multi-tenant-systems/)[[18]](https://aws.amazon.com/builders-library/avoiding-overload-in-distributed-systems-by-putting-the-smaller-service-in-control/)，既防止单个异常配置把自身 2 个 Cell 塞到 OOM，也杜绝切流触发亚稳态重试风暴。
+4. **生产映射须采用跨故障域的哈希均匀 Shuffle Sharding**：参照《分布式算法演进录》[DIST-09｜分片与路由的演化](https://zyaochen.github.io/distributed-algorithms/09-consistent-hashing-sharding/) 与 Grafana Mimir 实践[[15]](https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/)，以加密哈希在一致性环上按可用区约束无放回抽取 $`k`$ 枚 Cell（Zone-Aware Shuffle Sharding），让同一租户的候选单元强制跨越不同物理可用区，同时免疫单租户异常流量与单可用区整区断电。
 
 ### 4.3 跨层联合验证与生产防线对照
 
@@ -393,24 +393,41 @@ python3 tools/sim.py cell_failover --export-plot figures/14-cell-failover-shuffl
 
 ## 参考文献
 
-[1] Colm MacCárthaigh, AWS Builders' Library. *Workload isolation using shuffle sharding* (https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)
-[2] AWS Well-Architected Guidance. *Reducing Scope of Impact with Cell-Based Architecture* (https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)
-[3] Becky Weiss, Mike Furr, AWS Builders' Library. *Static stability using Availability Zones* (https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)
-[4] Colm MacCárthaigh, AWS Builders' Library. *Reliability, constant work, and a good cup of coffee* (https://aws.amazon.com/builders-library/reliability-and-constant-work/)
-[5] David Yanacek, AWS Builders' Library. *Fairness in multi-tenant systems* (https://aws.amazon.com/builders-library/fairness-in-multi-tenant-systems/)
-[6] Jacob Gabrielson, AWS Builders' Library. *Avoiding fallback in distributed systems* (https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)
-[7] David Yanacek, AWS Builders' Library. *Avoiding overload in distributed systems by putting the smaller service in control* (https://aws.amazon.com/builders-library/avoiding-overload-in-distributed-systems-by-putting-the-smaller-service-in-control/)
-[8] David Yanacek, AWS Builders' Library. *Implementing health checks* (https://aws.amazon.com/builders-library/implementing-health-checks/)
-[9] Amazon Web Services Documentation. *Amazon Route 53 Concepts* (https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html)
-[10] Grafana Labs Documentation. *Grafana Mimir: Configure shuffle sharding* (https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/)
-[11] Envoy Proxy Documentation. *Zone aware routing* (https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/zone_aware)
-[12] Envoy Proxy Documentation. *Load Balancing Subsets* (https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/subsets)
-[13] Michael Mitzenmacher, IEEE TPDS (2001). *The Power of Two Choices in Randomized Load Balancing* (https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf)
-[14] Leslie Lamport (2002). *Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers* (https://lamport.azurewebsites.net/tla/book.html)
-[15] Leslie Lamport, Yuan Yu. *The TLC Model Checker* (https://lamport.azurewebsites.net/tla/tools.html)
-[16] Chris Newcombe et al., Communications of the ACM (2015). *How Amazon Web Services Uses Formal Methods* (https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
-[17] Betsy Beyer et al., Google SRE Book Ch.22. *Addressing Cascading Failures* (https://sre.google/sre-book/addressing-cascading-failures/)
-[18] Martin Kleppmann (2016). *How to do distributed locking* (https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
+[1] Colm MacCárthaigh, AWS Builders' Library. *Workload isolation using shuffle sharding* [https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)
+
+[2] AWS Well-Architected Guidance. *Reducing Scope of Impact with Cell-Based Architecture* [https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)
+
+[3] Becky Weiss, Mike Furr, AWS Builders' Library. *Static stability using Availability Zones* [https://aws.amazon.com/builders-library/static-stability-using-availability-zones/](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)
+
+[4] Betsy Beyer et al., Google SRE Book Ch.22. *Addressing Cascading Failures* [https://sre.google/sre-book/addressing-cascading-failures/](https://sre.google/sre-book/addressing-cascading-failures/)
+
+[5] Jacob Gabrielson, AWS Builders' Library. *Avoiding fallback in distributed systems* [https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)
+
+[6] Envoy Proxy Documentation. *Load Balancing Subsets* [https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/subsets](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/subsets)
+
+[7] David Yanacek, AWS Builders' Library. *Fairness in multi-tenant systems* [https://aws.amazon.com/builders-library/fairness-in-multi-tenant-systems/](https://aws.amazon.com/builders-library/fairness-in-multi-tenant-systems/)
+
+[8] Amazon Web Services Documentation. *Amazon Route 53 Concepts* [https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html)
+
+[9] Michael Mitzenmacher, IEEE TPDS (2001). *The Power of Two Choices in Randomized Load Balancing* [https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf)
+
+[10] Leslie Lamport (2002). *Specifying Systems: The TLA+ Language and Tools for Hardware and Software Engineers* [https://lamport.azurewebsites.net/tla/book.html](https://lamport.azurewebsites.net/tla/book.html)
+
+[11] Chris Newcombe et al., Communications of the ACM (2015). *How Amazon Web Services Uses Formal Methods* [https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)
+
+[12] Martin Kleppmann (2016). *How to do distributed locking* [https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
+
+[13] Leslie Lamport, Yuan Yu. *The TLC Model Checker* [https://lamport.azurewebsites.net/tla/tools.html](https://lamport.azurewebsites.net/tla/tools.html)
+
+[14] Envoy Proxy Documentation. *Zone aware routing* [https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/zone_aware](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/zone_aware)
+
+[15] Grafana Labs Documentation. *Grafana Mimir: Configure shuffle sharding* [https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/](https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/)
+
+[16] Colm MacCárthaigh, AWS Builders' Library. *Reliability, constant work, and a good cup of coffee* [https://aws.amazon.com/builders-library/reliability-and-constant-work/](https://aws.amazon.com/builders-library/reliability-and-constant-work/)
+
+[17] David Yanacek, AWS Builders' Library. *Implementing health checks* [https://aws.amazon.com/builders-library/implementing-health-checks/](https://aws.amazon.com/builders-library/implementing-health-checks/)
+
+[18] David Yanacek, AWS Builders' Library. *Avoiding overload in distributed systems by putting the smaller service in control* [https://aws.amazon.com/builders-library/avoiding-overload-in-distributed-systems-by-putting-the-smaller-service-in-control/](https://aws.amazon.com/builders-library/avoiding-overload-in-distributed-systems-by-putting-the-smaller-service-in-control/)
 
 ---
 
