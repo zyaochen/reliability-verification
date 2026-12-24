@@ -31,7 +31,7 @@
 
 今天，行业标准与零信任体系已彻底终结长周期静态证书时代。在公网侧，IETF 通过 ACME 协议（RFC 8555）将证书申请、校验与续期标准化为机器完整链路[[9]](https://datatracker.ietf.org/doc/html/rfc8555)；2025 年 4 月，CA/Browser Forum 正式通过 Ballot SC-081v3，确立公共 TLS 证书最大有效期分阶段缩减至 2029 年的 47 天（域名验证复用周期压缩至 10 天）[[10]](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)。在数据中心与云原生集群内部，SPIFFE 与 SPIRE 默认签发小时级短周期 X.509-SVID 并高频轮换根/中间 CA[[11]](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)[[12]](https://spiffe.io/docs/latest/spire-about/spire-concepts/)，HashiCorp Vault PKI 引擎也以秒级动态签发短生命周期叶证书来替代沉重的 CRL/OCSP 吊销链路[[13]](https://developer.hashicorp.com/vault/docs/secrets/pki)。
 
-然而，高频自动化治好「遗忘过期」之后，在共享 PKI 与动态准入控制交织的集群里催生出烈度更高的并发故障：证书轮换期间的信任撕裂与准入 Webhook 环路自锁。自动化续期水线与历史过期事故复盘可对照 SEC-04｜全自动证书生命周期；本章重点把这一自锁机理抽炼为可执行状态机，用模型检验锁定永不自锁的充要条件。
+然而，高频自动化治好「遗忘过期」之后，在共享 PKI 与动态准入控制交织的集群里催生出烈度更高的并发故障：证书轮换期间的信任撕裂与准入 Webhook 环路自锁。自动化续期水线与历史过期事故复盘可对照 ；本章重点把这一自锁机理抽炼为可执行状态机，用模型检验锁定永不自锁的充要条件。
 
 ### 1.1 X.509 信任锚交集与分布式轮换的异步时间窗
 
@@ -59,7 +59,7 @@ $$
 2. **API 写通道被 Webhook 同步拦截**：在安全合规集群中，核心 `ValidatingWebhookConfiguration` 与 `MutatingWebhookConfiguration` 常设 `failurePolicy: Fail`；若 `namespaceSelector` 未排除 `kube-system` 与 `cert-manager`，上述自愈写请求都会被同步转发给 Webhook 审批。
 3. **Webhook 审批反过来依赖集群信任包与自身存活**：一旦 API Server 将信任包单根切为 `{2}` 而 Webhook 仍持 `webhookCA = 1`，或 Webhook 正在重载新证书重启（`webhookUp = FALSE`），`kube-apiserver` 调用 Webhook 即因 TLS 验签失败或连接拒绝而硬性拦断所有写请求。
 
-这种「恢复基础设施的工具卡在已失灵的同一层基础设施上」的 Tier-0 依赖循环，与网络骨干层的经典物理自锁——PM-01｜Meta 2021 全球断联：骨干命令、BGP 撤回与物理自锁——在控制论拓扑上完全同构；云原生准入自锁的真实复盘与 `failurePolicy` 权衡详见 SEC-15｜准入控制保护机制与防死锁设计。
+这种「恢复基础设施的工具卡在已失灵的同一层基础设施上」的 Tier-0 依赖循环，与网络骨干层的经典物理自锁—— 2021 全球断联：骨干命令、BGP 撤回与物理自锁——在控制论拓扑上完全同构；云原生准入自锁的真实复盘与 `failurePolicy` 权衡详见 。
 
 ![从长周期静态证书到双根重叠与逃生门：三代集群 CA 轮换防自锁演进](assets/07-cert-rotation-webhook-lockout/fig-01.svg)
 
@@ -330,7 +330,7 @@ TLC 返回 PASS 证明的是模型抽象世界内的安全性；真实生产事�
 2. **每步即时验签 vs TLS 1.3 长连接复用的假绿盲区**：HTTP/2、gRPC 与数据库连接池只在初建握手时校验 X.509 证书链[[5]](https://datatracker.ietf.org/doc/html/rfc8446)。哪怕遗漏慢收敛客户端就提前删旧根，只要长连接未断，监控可在数小时内维持假绿，待早高峰扩容或 LB 排空连接时才集中引爆。
 3. **离散世代编号 vs 物理时钟偏置与 `notBefore` 拒签**：规约省去了 RFC 5280 的 `notBefore`/`notAfter` 墙钟校验[[6]](https://datatracker.ietf.org/doc/html/rfc5280)。在小时级 SVID 或 6 天短周期证书下，节点 NTP 偏慢几分钟就会把新签发的 `nextCA` 叶证书判为尚未生效。签发器必须对 `notBefore` 回拨宽限（如 `now - 5m`），配合全节点时钟偏移治理。
 4. **静态布尔 `systemExempt` vs 安全合规与逃生范围张力**：生产中豁免范围过窄（漏掉 `cert-manager`、CNI 网络插件或 DNS 命名空间）仍会掐断自愈链路；过宽（豁免业务命名空间或全局 `failurePolicy: Ignore`）则会洞穿安全准入防线[[3]](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/)。豁免必须收口在 Tier-0 控制面命名空间并配以严格 RBAC。
-5. **单一根 CA 树 vs 多条独立 PKI 信任链隐式交叉**：真实集群并行存在 `etcd` CA、API Server 客户端 CA、`front-proxy-ca`、Webhook 内部 CA 与 Service Mesh CA[[14]](https://kubernetes.io/docs/setup/best-practices/certificates/)。若只对主 CA 做双根却忽略 `cainjector` 向 Webhook 单根覆盖写入[[15]](https://cert-manager.io/docs/concepts/ca-injector/)，或忽略内部中间 CA 的 CRL/OCSP 吊销硬失败雪崩，轮换仍会在跨树边界锁死，详见 SEC-03｜内部 PKI 与吊销雪崩。
+5. **单一根 CA 树 vs 多条独立 PKI 信任链隐式交叉**：真实集群并行存在 `etcd` CA、API Server 客户端 CA、`front-proxy-ca`、Webhook 内部 CA 与 Service Mesh CA[[14]](https://kubernetes.io/docs/setup/best-practices/certificates/)。若只对主 CA 做双根却忽略 `cainjector` 向 Webhook 单根覆盖写入[[15]](https://cert-manager.io/docs/concepts/ca-injector/)，或忽略内部中间 CA 的 CRL/OCSP 吊销硬失败雪崩，轮换仍会在跨树边界锁死，详见 PKI 与吊销雪崩。
 6. **仅证安全性、未证活性（Liveness）与僵尸节点阻塞**：规约未建模离线边缘节点或 `CrashLoopBackOff` 孤儿 Pod 永不完成 `RotateWorkloadCert(w)` 的情形。若控制器死等 100% 就绪才触发 `ReadyToPrune`，整个集群会卡死在 `RotateCerts` 直至旧根自然过期。生产编排器必须在旧根剩余寿命 25%/10% 处设置告警与强制驱逐掉队节点的水线，保全整体活性。
 
 ### 4.2 主流工业组件对照：双根窗与逃生门如何落在云原生生态
@@ -341,7 +341,7 @@ TLC 返回 PASS 证明的是模型抽象世界内的安全性；真实生产事�
 
 - **Kubernetes 原生 CA 轮换**：官方《Manual Rotation of CA Certificates》明确要求先拼接新旧 CA 写入信任包并滚动重启 API Server，再全量重签控制面、kubelet 与工作负载，核验完毕后再删旧根做第二轮重启[[16]](https://kubernetes.io/docs/tasks/tls/manual-rotation-of-ca-certificates/)——这正是 `CertRotationLockFixed.cfg` 的人工版，且宿主机静态 Pod 天然具备不经动态 Webhook 的带外逃生属性。
 - **cert-manager + trust-manager**：单独使用 `cert-manager` 的 `cainjector` 监听单根 CA 注入 Webhook `caBundle` 时会触发单根覆写[[15]](https://cert-manager.io/docs/concepts/ca-injector/)；必须叠加 `trust-manager` 的 `Bundle` CRD 声明式合并 `{oldCA, nextCA}` 双根包分发全集群[[2]](https://cert-manager.io/docs/trust/trust-manager/)，并按最佳实践为 cert-manager Webhook 部署多副本、PDB 及控制面命名空间排除规则[[17]](https://cert-manager.io/docs/installation/best-practice/)。
-- **SPIFFE / SPIRE**：SPIRE 原生内置 `Prepare → Activate → Prune` 三阶段 CA 轮换——在 `1/2 TTL` 生成新根并通过 Workload API 流式推送双根 Trust Bundle，`5/6 TTL` 切换新根签发短周期 X.509-SVID，待旧 SVID 全部自然过期后自动裁剪旧根[[11]](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)[[12]](https://spiffe.io/docs/latest/spire-about/spire-concepts/)，进程零重启热更，工程细节见 SEC-07｜零信任网络与工作负载身份。
+- **SPIFFE / SPIRE**：SPIRE 原生内置 `Prepare → Activate → Prune` 三阶段 CA 轮换——在 `1/2 TTL` 生成新根并通过 Workload API 流式推送双根 Trust Bundle，`5/6 TTL` 切换新根签发短周期 X.509-SVID，待旧 SVID 全部自然过期后自动裁剪旧根[[11]](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/)[[12]](https://spiffe.io/docs/latest/spire-about/spire-concepts/)，进程零重启热更，工程细节见 。
 - **Envoy SDS 与服务网格**：Envoy 经由 SDS 动态推送 `TlsCertificate` 与多根 `CertificateValidationContext`[[18]](https://www.envoyproxy.io/docs/envoy/latest/configuration/security/secret)，在内存中实现双根验签与连接无缝排空；网格场景需严防 Sidecar 注入 Webhook 拦截控制面自身命名空间（如 `istio-system`）。
 - **HashiCorp Vault PKI**：支持单挂载点 Multi-Issuer 多代根共存与旧根对新中间 CA 的交叉签名（Cross-Signing）[[13]](https://developer.hashicorp.com/vault/docs/secrets/pki)，把双根重叠窗平滑延伸到难以批量刷新信任包的遗留边缘节点。
 - **OPA Gatekeeper / Kyverno 与原生 CEL 准入**：外部策略引擎是 `CanSelfHeal = FALSE` 的首要诱因，OPA Gatekeeper 明确要求通过 `exempt-namespaces` 与 Webhook `namespaceSelector` 排除 `kube-system` 等系统空间[[4]](https://open-policy-agent.github.io/gatekeeper/website/docs/exempt-namespaces/)；而 Kubernetes GA 的 `ValidatingAdmissionPolicy` 直接在 `kube-apiserver` 进程内执行 CEL 求值[[1]](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)，从拓扑上彻底消除了外部 Webhook 的网络与 TLS 证书依赖。
@@ -437,8 +437,8 @@ and
 min_over_time((sum(cert_active_endpoint_info{issuer_sha256="$OLD_CA_SHA256"}) == bool 0)[2h:1m]) == 1
 ```
 
-- **建设零集群内依赖的带外 Break-Glass 通道**：应急通道绝不能依赖集群内 ArgoCD、经 Webhook 校验的工单系统或已失步业务 CA，而应在双人审批的离线保险库中托管独立静态根签发的应急凭证（或宿主机 `super-admin.conf`），配合定期演练的离线摘除故障 Webhook 脚本在 5 分钟内破环，详见 PLT-08｜应急变更通道与 Break-Glass 工程 与 PLT-20｜区域级冷启动与零依赖 Bootstrap。
-- **将 5 步反例与 Webhook 重载固化为季度演练**：每季度在演练集群跑完两轮短周期 CA 换根（`1 → 2 → 3`），并在 `RotateCerts` 半途删除全部策略 Webhook Pod 验收续签与逃生时效；白板推演可配套练习 DRILL-08｜证书轮换自锁、洁净室恢复与观测失明五题推演。
+- **建设零集群内依赖的带外 Break-Glass 通道**：应急通道绝不能依赖集群内 ArgoCD、经 Webhook 校验的工单系统或已失步业务 CA，而应在双人审批的离线保险库中托管独立静态根签发的应急凭证（或宿主机 `super-admin.conf`），配合定期演练的离线摘除故障 Webhook 脚本在 5 分钟内破环，详见 Break-Glass 工程 与 Bootstrap。
+- **将 5 步反例与 Webhook 重载固化为季度演练**：每季度在演练集群跑完两轮短周期 CA 换根（`1 → 2 → 3`），并在 `RotateCerts` 半途删除全部策略 Webhook Pod 验收续签与逃生时效；白板推演可配套练习 。
 
 至此，本书第一条验证轴「形式化状态机（VER-01 至 VER-07）」收官。即便协议状态机 100% 严密，突发流量、重试正反馈、连接池耗尽、缓存惊群与扩缩滞后依然会把系统拖入亚稳态雪崩。下一篇 [VER-08](./08-des-engine-tail-latency.md) 将切换至第二条验证轴「离散事件仿真（DES）」，拆解纯标准库优先队列内核与瞬态尾延迟相变曲线。
 

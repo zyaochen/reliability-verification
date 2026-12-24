@@ -72,13 +72,13 @@ $$\omega_c (\tau_{\text{lag}} + \tau_{\text{cold}}) \ge \pi \implies T_{\text{os
 
 ### 1.3 工业界真实镜像：反向缩容与自动扩缩风暴
 
-真实生产事故多次印证了这种控制环失稳。2021 年 1 月 4 日 Slack 复工日停机复盘中，云厂商 Transit Gateway 短暂丢包先阻塞了前端流量，导致后端应用收到的请求量骤降；自动扩缩环路读到滞后且失真的低载信号后触发了反向缩容，待网络恢复、重连潮反扑时，缩瘪后的集群根本跨不过分钟级冷启动门槛，陷入长时间供给亚稳态[[11]](https://slack.engineering/slacks-outage-on-january-4th-2021/)。同年底 AWS `us-east-1` 内部网络拥塞同样暴露了多路自动扩缩控制器在监控滞后下的级联风暴（两起事故的完整时间线剖析见 PM-13｜Slack 2021 复工瘫痪 与 PM-08｜AWS us-east-1 2021 内部网络拥塞）。单元测试只验证静态公式取整，稳态压测通常提前扩好副本，二者天然看不见双滞后交错；唯有把控制环写进离散事件仿真器，才能在上线前亲眼捕获并标定稳态边界。
+真实生产事故多次印证了这种控制环失稳。2021 年 1 月 4 日 Slack 复工日停机复盘中，云厂商 Transit Gateway 短暂丢包先阻塞了前端流量，导致后端应用收到的请求量骤降；自动扩缩环路读到滞后且失真的低载信号后触发了反向缩容，待网络恢复、重连潮反扑时，缩瘪后的集群根本跨不过分钟级冷启动门槛，陷入长时间供给亚稳态[[11]](https://slack.engineering/slacks-outage-on-january-4th-2021/)。同年底 AWS `us-east-1` 内部网络拥塞同样暴露了多路自动扩缩控制器在监控滞后下的级联风暴（两起事故的完整时间线剖析见）。单元测试只验证静态公式取整，稳态压测通常提前扩好副本，二者天然看不见双滞后交错；唯有把控制环写进离散事件仿真器，才能在上线前亲眼捕获并标定稳态边界。
 
 ---
 
 ## 第 2 章 · 离散事件控制环建模
 
-在《SRE 控制工程》的 CTL-09｜自动扩缩控制环 与 CTL-04｜控制器振荡与稳定性 中，我们已经建立了自动扩缩完整链路的工程框架。本节将其离散化为 `tools/sim.py hpa_oscillation` 的可执行代码模型，拆解事件偏序、激进与稳态双支路的差分方程，并导出反应式扩缩的物理过载下界。
+在《SRE 控制工程》的 中，我们已经建立了自动扩缩完整链路的工程框架。本节将其离散化为 `tools/sim.py hpa_oscillation` 的可执行代码模型，拆解事件偏序、激进与稳态双支路的差分方程，并导出反应式扩缩的物理过载下界。
 
 ### 2.1 `tools/sim.py hpa_oscillation` 场景口径与三类离散事件
 
@@ -271,7 +271,7 @@ python3 tools/sim.py hpa_oscillation --seed 42 \
 
 ### 3.3 冷启动时延与指标滞后双维度扫参：检验物理下界
 
-为覆盖轻量网关（15s 冷启）、中型 JVM/Python 服务（45–90s）直至大模型权重拉取（`120s+`，见 AI-12｜大模型冷启动、权重分发与推理自动伸缩）的全谱系，我们在 `seed=42` 下执行两轮正交扫参：固定 `metric_lag=30s` 扫描 `cold_start ∈ [0, 120] s`，以及固定 `cold_start=45s` 扫描 `metric_lag ∈ [0, 90] s`。
+为覆盖轻量网关（15s 冷启）、中型 JVM/Python 服务（45–90s）直至大模型权重拉取（`120s+`，见）的全谱系，我们在 `seed=42` 下执行两轮正交扫参：固定 `metric_lag=30s` 扫描 `cold_start ∈ [0, 120] s`，以及固定 `cold_start=45s` 扫描 `metric_lag ∈ [0, 90] s`。
 
 ![冷启动时延扫参（0–120s）：稳定窗 HPA 贴合线性物理下界，激进 HPA 陷入混沌过载带](assets/12-hpa-delay-oscillation/fig-05.svg)
 
@@ -392,7 +392,7 @@ spec:
 
 #### 4. 承认反应式极限：三层跨时间尺度协同备用保护
 
-面对快于物理下界 $`\tau_{\text{lag}} + \tau_{\text{cold}}`$ 的整点秒杀或切流洪峰，任何纯反应式 HPA 都不可能在前 90 s 保住 SLO，必须由三层防线分工承接：分钟至小时尺度靠定时预热与预测扩缩（如 Google Autopilot 历史周期预置[[16]](https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/)，见 CTL-10｜预测式扩缩与容量缓冲）；秒至分钟尺度由本章四重阻尼 HPA 稳态追踪，并在大促前将实测滞后与历史流量代入 `tools/sim.py hpa_oscillation` 同构模型做离线扫参校验机制；毫秒至秒尺度则由静态 `headroom` 与入口自适应并发限制（见下一篇 `VER-13`）兜住有效吞吐，为冷启动赢得宝贵的 60–120 s 缓冲窗。
+面对快于物理下界 $`\tau_{\text{lag}} + \tau_{\text{cold}}`$ 的整点秒杀或切流洪峰，任何纯反应式 HPA 都不可能在前 90 s 保住 SLO，必须由三层防线分工承接：分钟至小时尺度靠定时预热与预测扩缩（如 Google Autopilot 历史周期预置[[16]](https://research.google/pubs/autopilot-workload-autoscaling-at-google-scale/)，见｜预测式扩缩与容量缓冲）；秒至分钟尺度由本章四重阻尼 HPA 稳态追踪，并在大促前将实测滞后与历史流量代入 `tools/sim.py hpa_oscillation` 同构模型做离线扫参校验机制；毫秒至秒尺度则由静态 `headroom` 与入口自适应并发限制（见下一篇 `VER-13`）兜住有效吞吐，为冷启动赢得宝贵的 60–120 s 缓冲窗。
 
 ![生产环境自动扩缩防振荡选型与调参决策树](assets/12-hpa-delay-oscillation/fig-06.svg)
 

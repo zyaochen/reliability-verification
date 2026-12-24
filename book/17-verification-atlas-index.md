@@ -1,6 +1,6 @@
 # VER-17｜索引｜10 套 TLA+ 验证清单、11 个 DES 相变阈值速查与方法选型树
 
-> 架构评审会里最昂贵的幻觉，是把「白板上看起来没问题」当成「并发交错与过载相变下真的不会坏」。全书十七篇正文（`VER-01`–`VER-16` 与 `VER-18`）把分布式的安全证明与排队动力学拆进两条零商业依赖的机器验证轴：10 套双配置 TLA+ 状态机（20 个 `.cfg`）用广度优先搜索在 5–9 步内把脑裂、僵尸写、异常配置扩散、证书自锁、热修旁路与拜占庭多 Agent 多数票误杀抓出确定性反例，再以 26,529 个生成状态的穷举证明修复边界；11 个纯 Python 标准库离散事件仿真器（`tools/sim.py`）用确定性优先队列与 MT19937 伪随机数复现重尾排空、重试滞回锁死、连接池僵尸、缓存惊群、HPA 锯齿振荡、洗牌分片爆炸半径、万卡训推抢占以及多 Agent 防欺骗仲裁的精确相变拐点。本总索引将全部实跑数据、判据公式、四层验证方法选型决策树，以及编外体系与十二卷 SRE 正传的全景互链压缩为一份可随时反查的工程总手册。
+> 架构评审会里最昂贵的幻觉，是把「白板上看起来没问题」当成「并发交错与过载相变下真的不会坏」。全书十七篇正文（`VER-01`–`VER-16` 与 `VER-18`）把分布式的安全证明与排队动力学拆进两条零商业依赖的机器验证轴：10 套双配置 TLA+ 状态机（20 个 `.cfg`）用广度优先搜索在 5–9 步内把脑裂、僵尸写、异常配置扩散、证书自锁、热修旁路与拜占庭多 Agent 多数票误杀抓出确定性反例，再以 26,529 个生成状态的穷举证明修复边界；11 个纯 Python 标准库离散事件仿真器（`tools/sim.py`）用确定性优先队列与 MT19937 伪随机数复现重尾排空、重试滞回锁死、连接池僵尸、缓存惊群、HPA 锯齿振荡、洗牌分片爆炸半径、万卡训推抢占以及多 Agent 防欺骗仲裁的精确相变拐点。本总索引将全部实跑数据、判据公式、四层验证方法选型决策树，以及验证与实战体系与十二大基础设施域的全景映射压缩为一份可随时反查的工程总手册。
 
 ## 核心结论
 
@@ -8,7 +8,7 @@
 - **状态机缺陷在广度优先 5–9 步内即暴露，修复后全部在数秒内完成全空间证明**：运行 `python3 labs/tla/run_tlc.py --verify`（基于 `tla2tools.jar v1.8.0`[[1]](https://lamport.azurewebsites.net/tla/book.html)[[2]](https://lamport.azurewebsites.net/tla/tools.html)），10 套 Buggy 配置合计仅生成 1,065 个状态（唯一状态 595 个）即 100% 违背各自安全不变量（退出码 12），最短反例长度全部落在 5 步至 9 步之间；开启对应架构防线后，10 套 Fixed 配置合计穷举 26,529 个生成状态（唯一状态 5,979 个，最大深度 25），全程零违背通过（退出码 0）。
 - **纯标准库 DES 仿真把「直觉定性争论」转化为 11 组可断言的相变阈值**：运行 `python3 tools/sim.py --verify-all`（默认 `--seed 42`），11 个仿真器 11/11 断言全绿，量化揭露了无界重试令恢复后 Goodput 跌至 0.0%、无 Deadline 传播令僵尸请求占比高达 100.0%、同步 TTL 惊群将 DB 推至 81 req/s（`P999 = 844.92 ms`）、激进 HPA 在 75 秒总滞后下折返 4 次产生 123 pods 变更、固定分片令异常配置邻租户 `P99` 飙至 6950.58 ms、PD 共置令长 Prompt 突发期 `TPOT P99` 劣化至 508.38 ms/token，以及高共模（$`\beta = 0.35`$）下同质 3-Agent 多数投票误杀率飙升至 57.4% 等真实动力学悬崖。
 - **单测、TLA+、DES 与确定性故障仿真（DST）各守不可替代的抽象层，工具错配是最大的成本黑洞**：单测与属性测试（PBT）[[3]](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf)[[4]](https://joss.theoj.org/papers/10.21105/joss.01891)负责单机确定性逻辑与编解码边界；TLA+ 用 1–3 天百行规约斩断并发协议的安全硬伤[[5]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)[[6]](https://pron.github.io/posts/tlaplus_part1)；纯 stdlib DES 用 1–2 天锁定排队拥塞与反馈控制的相变参数；只有高频迭代的核心存储、共识或调度基础设施才值得投入数周构建 FoundationDB / TigerBeetle 风格的单进程 DST[[7]](https://www.foundationdb.org/files/fdb-paper.pdf)[[8]](https://docs.tigerbeetle.com/concepts/safety/)，并配合 Trace 校验[[9]](https://www.vldb.org/pvldb/vol13/p1346-davis.pdf)与三锁 CI 校验堵死规约漂移。
-- **本卷为四卷 SRE 编外体系的收官卷，与十二卷 SRE 正传构成 16 卷立体互链完整链路**：遇到协议起源查《分布式算法演进录》，遇到真实跨层雪崩查《世界级生产事故解剖录》，准备架构评审与白板定量推演查《SRE 架构评审与故障推演》，需要机器级反例证明与相变仿真用本卷，最终回到十二卷 SRE 正传落地告警、参数与值班 Runbook。
+- **本卷为可靠性验证体系的收官卷，与十二大基础设施域构成 16 卷立体映射完整链路**：遇到协议起源查，遇到真实跨层雪崩查，准备架构评审与白板定量推演查，需要机器级反例证明与相变仿真用本卷，最终回到十二大基础设施域落地告警、参数与值班 Runbook。
 
 ### 全书验证资产统计总览卡
 
@@ -21,7 +21,7 @@
 | 离散事件仿真内核与子命令 | `tools/sim.py`（纯 Python 3 标准库），注册 11 个仿真器 | `python3 tools/sim.py --verify-all` |
 | 确定性手绘矢量配图 | 全书 18 篇 × 6 张 = 108 张纯标准库 Excalidraw 风格原生 SVG | `python3 tools/sketch_svg.py --check` |
 | 权威文献引用 | 正文 17 篇合计 311 条次引用 + 本索引 19 条核心文献（共 330 条次），全部 1:1 严格对账 | `check_book.py` 自动核验 `[[n]](url)` |
-| 跨书立体互链 | 覆盖 12 本正传与编外姊妹书的精确回链 | `check_book.py` 自动校验 `VER` 跨书链接 |
+| 跨层立体映射 | 覆盖十二大基础设施域与关联领域的精确映射 | `check_book.py` 自动校验 `VER` 跨层链接 |
 
 ![全书双轴三阶段全景：9 套 TLA+ 规约与 10 个 DES 仿真如何拼成机器验证完整链路](assets/17-verification-atlas-index/fig-01.svg)
 
@@ -194,56 +194,56 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 
 ## 第 4 章 · 形式化验证覆盖域与工程落点映射
 
-本卷不是一座孤立的形式化方法孤岛。在整套 16 卷 SRE 工程电子书架构中，十二卷 SRE 正传按基础设施技术层纵向沉淀底层原理、配置参数、监控算术与值班 Runbook，而四卷编外体系则从四个横向切面与之咬合：理论演进、真实事故、评审推演、机器验证。本卷作为四卷编外体系的收官卷，把前三卷提出的关键协议命题、事故放大器与白板假说全部推进到可一键运行的机器证明与定量仿真。
+形式化状态机与离散事件仿真并非脱离生产的学术工具，而是与协议不变量、跨层故障机理和架构评审假说紧密咬合的定量验证中枢。本卷把最易在并发交错或过载相变中失效的核心保护机制全部收敛为可一键运行的 TLA+ 规约与确定性 DES 仿真，为工程落地提供机器级证据。
 
-![四卷 SRE 编外体系协同 × 十二卷 SRE 正传全景互链拓扑](assets/17-verification-atlas-index/fig-06.svg)
+![从架构假说到机器证明的闭环：四层验证载体与工程护栏落地路径](assets/17-verification-atlas-index/fig-06.svg)
 
-### 4.1 形式化验证与工程实践协同维度
+### 4.1 四类验证载体与工程闭环
 
-| 编外专著（在线入口） | 核心使命与体裁 | 在 `VER-01`–`VER-16` 回链密度 | 代表性精确互链章节（与本卷可执行载体的对应关系） |
-|---|---|---|---|
-| 《分布式算法演进录》（24 篇） | 1978–2026 共识、时钟、事务与亚稳态的协议起源与工业源码分叉 | 覆盖 11 个唯一章节 | DIST-06｜Raft 设计 ↔ `SimpleFailover.tla`；DIST-14｜锁与租约 ↔ `LeaseFencing.tla`；DIST-18｜TLA+ 与 DST ↔ `CIWorkflow.tla` + `mini_chaos_dst`；DIST-23｜亚稳态控制 ↔ `retry_storm` |
-| 《世界级生产事故解剖录》（23 篇） | 2012–2025 共 22 起公开生产事故的逐分钟全栈时间线与跨层级联解剖 | 覆盖 13 个唯一章节 | PM-11｜GitHub 脑裂 ↔ `RegionFailover.tla`；PM-09｜AWS DNS 竞态 ↔ `LeaseFencing.tla`；PM-05｜特征翻倍 ↔ `ConfigRollout.tla`；PM-13｜Slack 亚稳态 ↔ `retry_storm`；PM-18｜CrowdStrike ↔ `CIWorkflow.tla` |
-| 《SRE 架构评审与故障推演》（11 篇 50 题） | 覆盖 12 层基础设施的开放评审推演、快速量级估算与三档考官标尺 | 覆盖 7 个唯一章节 | DRILL-01｜多活单元化 ↔ `cell_failover`；DRILL-03｜在线迁移 ↔ `DualWriteMigration.tla`；DRILL-05｜控制回路 ↔ `retry_storm` + `hpa_oscillation`；DRILL-08｜证书自锁 ↔ `CertRotationLock.tla`；DRILL-10｜万卡 AI ↔ `ai_training_ettr` |
-| 《可靠性形式化验证与故障仿真》（本卷，18 篇） | 10 套双配置 TLA+ 状态机 + 11 个纯标准库 DES 仿真，把可靠性推进到机器可证明 | 编外收官卷（向下覆盖 12 正传与多 Agent 仲裁） | 承接前三卷协议不变量、真实事故与评审假说，产出可一键复现的反例与相变阈值，回填正传工程落点 |
+| 验证层次 | 核心载体与能力 | 代表性本卷可执行资产 |
+| --- | --- | --- |
+| 协议状态机检验 | TLA+ / TLC 广度优先穷举，定位并发交错、脑裂与租约失灵的最短反例轨迹 | `SimpleFailover.tla`、`LeaseFencing.tla`、`RegionFailover.tla`、`DualWriteMigration.tla`、`SagaCompensation.tla` |
+| 控制面与发布状态机 | 验证全局配置推送、短周期证书双信任窗、切流互斥与多 Agent 仲裁安全不变量 | `ConfigRollout.tla`、`CertRotationLock.tla`、`CellRouting.tla`、`CIWorkflow.tla`、`ByzantineArbitration.tla` |
+| 离散事件相变仿真 | 纯 Python 标准库确定性 DES，定量刻画滞回环、排队拐点、振荡周期与雪崩阈值 | `retry_storm`、`conn_pool`、`cache_stampede`、`hpa_oscillation`、`adaptive_limit`、`cell_failover`、`ai_training_ettr` |
+| 持续回归与 DST 门禁 | 将双配置模型检验与确定性混沌种子接入 CI，防止代码与规约长期漂移 | `labs/tla/run_tlc.py --verify`、`tools/sim.py --verify-all`、`mini_chaos_dst` |
 
-### 4.2 十二大基础设施域 × 本卷验证载体反查总表
+### 4.2十二大基础设施域 × 本卷验证载体反查总表
 
-当你阅读十二卷 SRE 正传并希望亲手运行对应故障的机器证明或相变仿真，或者在本卷跑完反例后需要查阅生产级参数配置与值班 Runbook，请按本表双向跳转（全部链接均与 12 本正传真实目录逐一核对）：
+下表按十二大基础设施域归纳本卷 10 套 TLA+ 规约与 11 个 DES 仿真器的覆盖范围，便于按故障域快速定位对应可执行载体：
 
-| SRE 正传卷名 | 已覆唯一章 | 对应本卷篇目与可执行载体 | 精确回链的核心工程落地章节 |
-|---|---:|---|---|
-| SRE-Control | 15 章 | `VER-06` (`ConfigRollout.tla`)、`VER-08`–`VER-15` (8 DES) | CTL-03｜亚稳态故障、CTL-05｜自适应并发、CTL-09｜自动扩缩环 |
-| SRE-Data | 11 章 | `VER-01`–`VER-05` (5 TLA+)、`VER-10`/11/14/16 | DATA-07｜租约防脑裂、DATA-09｜2PC 与 Saga、DATA-11｜在线双写 |
-| SRE-Runtime | 9 章 | `VER-02`/04–06、`VER-08`–10、`VER-12` | RT-01｜JVM 与 GC 停顿、RT-09｜客户端连接池、RT-15｜持久化工作流 |
-| SRE-RunBook | 8 章 | `VER-01`/03/06、`VER-08`–11/13/14/16 | SRE-10｜容量与排队、SRE-12｜多活单元化、SRE-15｜依赖治理 |
-| SRE-Platform | 7 章 | `VER-01`/04/06/07/14/16 | PLT-05｜CI/CD 自依赖、PLT-08｜Break-Glass、PLT-09｜多集群 Cell |
-| SRE-AI Infra | 7 章 | `VER-08`、`VER-12`、`VER-15` (`ai_training_ettr` + `ai_inference_pd`) | AI-07｜Checkpoint 与 ETTR、AI-10｜PD 分离部署 |
-| SRE-Security | 4 章 | `VER-07` (`CertRotationLock.tla`) | SEC-04｜全自动证书轮换、SEC-15｜准入 Webhook 防死锁 |
-| SRE-Network | 2 章 | `VER-03` (`RegionFailover.tla`)、`VER-15` | NET-12｜多活与跨地域网络、NET-20｜万卡集群织网 |
-| SRE-Edge | 2 章 | `VER-11` (`cache_stampede`) | EDGE-05｜多层缓存护源、EDGE-07｜请求合并防惊群 |
-| SRE-Facility | 1 章 | `VER-15` (`ai_training_ettr`) | FAC-18｜GPU 机群硬件故障统计（锚定万卡 MTBF 参数） |
-| SRE-System | 1 章 | `VER-15` (`ai_training_ettr`) | SYS-19｜AI 存储与 Checkpoint 工程（锚定百 GB 异步落盘内核路径） |
-| SRE-Observability | 1 章 | `VER-08` (`des_queue`) | OBS-01｜遥测数学基础设施与直方图分位数（揭示均值如何掩盖重尾毛刺） |
+| 基础设施域 | 覆盖子主题数 | 对应本卷篇目与可执行载体 |
+| --- | ---: | --- |
+| 控制论与反馈回路工程 | 15 章 | `VER-06` (`ConfigRollout.tla`)、`VER-08`–`VER-15` (8 DES) |
+| 存储与数据面工程 | 11 章 | `VER-01`–`VER-05` (5 TLA+)、`VER-10`/11/14/16 |
+| 语言运行时工程 | 9 章 | `VER-02`/04–06、`VER-08`–10、`VER-12` |
+| 通用运维与 SLO 治理 | 8 章 | `VER-01`/03/06、`VER-08`–11/13/14/16 |
+| 平台与交付工程 | 7 章 | `VER-01`/04/06/07/14/16 |
+| AI 基础设施工程 | 7 章 | `VER-08`、`VER-12`、`VER-15` (`ai_training_ettr` + `ai_inference_pd`) |
+| 安全与韧性工程 | 4 章 | `VER-07` (`CertRotationLock.tla`) |
+| 网络与边界工程 | 2 章 | `VER-03` (`RegionFailover.tla`)、`VER-15` |
+| 全球边缘与端侧工程 | 2 章 | `VER-11` (`cache_stampede`) |
+| 数据中心物理设施工程 | 1 章 | `VER-15` (`ai_training_ettr`) |
+| Linux 系统与内核工程 | 1 章 | `VER-15` (`ai_training_ettr`) |
+| 可观测性工程 | 1 章 | `VER-08` (`des_queue`) |
 
 ### 4.3 按一线实战症状反向查表（30 秒定位命令与篇目）
 
-在架构评审或线上定界现场，按症状直接查下表即可在 30 秒内定位到应立刻运行的验证命令、本卷深度解析篇目以及正传/编外对照锚点：
+在架构评审或线上定界现场，按症状直接查下表即可在 30 秒内定位到应立刻运行的机器验证命令与本卷对应解析篇目：
 
-| 评审或现场遇到的典型症状 | 第一时间运行的机器验证命令 | 本卷篇目 | 同步对照锚点 |
-|---|---|---|---|
-| 心跳假超时或跨区光缆闪断疑似切出双主脑裂 | `run_tlc.py --spec SimpleFailover.tla --config SimpleFailoverBuggy.cfg`（或 `RegionFailover`） | [VER-01](./01-why-formal-and-tlc-workflow.md) / [VER-03](./03-region-failover-split-brain.md) | `PM-11` · `DATA-10` |
-| 分布式锁已设租约 TTL，仍担心 GC 停顿引发旧主僵尸写 | `run_tlc.py --spec LeaseFencing.tla --config LeaseFencingBuggy.cfg` | [VER-02](./02-lease-gc-fencing-tokens.md) / [VER-16](./16-from-spec-to-dst-ci.md) | `DIST-14` · `DATA-07` |
-| 在线双写切库同时跑历史回填，担心旧快照覆写新写入 | `run_tlc.py --spec DualWriteMigration.tla --config DualWriteMigrationBuggy.cfg` | [VER-04](./04-dual-write-online-migration.md) | `DRILL-03` · `DATA-11` |
-| 分布式编排器崩溃重启后偶发重复扣款或漏执行补偿 | `run_tlc.py --spec SagaCompensation.tla --config SagaCompensationBuggy.cfg` | [VER-05](./05-2pc-saga-idempotent-workflow.md) | `DIST-13` · `DATA-09` |
-| 全局配置秒级推送担心异常配置压垮全网，或证书轮换触发自锁 | `run_tlc.py --spec ConfigRollout.tla` / `CertRotationLock.tla`（Buggy 对照） | [VER-06](./06-config-rollout-poison-pill.md) / [VER-07](./07-cert-rotation-webhook-lockout.md) | `PM-05` · `CTL-13` · `SEC-04` |
-| 故障早已恢复但下游仍被重试压死、僵尸请求塞满连接池 | `python3 tools/sim.py retry_storm --json` 与 `python3 tools/sim.py conn_pool --json` | [VER-09](./09-metastable-retry-storm.md) / [VER-10](./10-connection-pool-hol-blocking.md) | `PM-13` · `CTL-03` · `DATA-04` |
-| 热点 Key 过期瞬间打爆 DB，纠结 Singleflight 还是 XFetch | `python3 tools/sim.py cache_stampede --json` | [VER-11](./11-cache-stampede-coalescing.md) | `DRILL-04` · `EDGE-07` |
-| HPA 扩容反复过冲与缩容锯齿振荡，或熔断器半开期越探越崩 | `python3 tools/sim.py hpa_oscillation --json` 与 `python3 tools/sim.py adaptive_limit --json` | [VER-12](./12-hpa-delay-oscillation.md) / [VER-13](./13-circuit-breaker-adaptive-limit.md) | `CTL-05` · `CTL-09` |
-| 多租户单元化既要防跨区切流双写又要量化洗牌分片爆炸半径 | `run_tlc.py --spec CellRouting.tla` + `python3 tools/sim.py cell_failover --json` | [VER-14](./14-cell-failover-shuffle-sharding.md) | `DRILL-01` · `SRE-12` |
-| 万卡训练评估异步 Checkpoint 收益，或大模型推理评估 PD 分离 | `python3 tools/sim.py ai_training_ettr --json` 与 `python3 tools/sim.py ai_inference_pd --json` | [VER-15](./15-ai-cluster-ettr-inference-des.md) | `AI-07` · `AI-10` · `FAC-18` |
-| 担心形式化规约上线后漂移失效，需落地 DST 缺陷排查与三锁 CI | `run_tlc.py --spec CIWorkflow.tla` + `python3 tools/sim.py mini_chaos_dst --json` | [VER-16](./16-from-spec-to-dst-ci.md) | `DIST-18` · `PLT-05` |
-| 多 Agent 自动值班仲裁面临间接提示注入、共模幻觉与无签名探针误杀 | `run_tlc.py --spec AgentArbiter.tla` + `python3 tools/sim.py agent_arbiter --json` | [VER-18](./18-byzantine-agent-arbitration-tla.md) | `SRE-RunBook` · `SRE-Security` · `SRE-Control` |
+| 评审或现场遇到的典型症状 | 第一时间运行的机器验证命令 | 本卷篇目 |
+| --- | --- | --- |
+| 心跳假超时或跨区光缆闪断疑似切出双主脑裂 | `run_tlc.py --spec SimpleFailover.tla --config SimpleFailoverBuggy.cfg`（或 `RegionFailover`） | [VER-01](./01-why-formal-and-tlc-workflow.md) / [VER-03](./03-region-failover-split-brain.md) |
+| 分布式锁已设租约 TTL，仍担心 GC 停顿引发旧主僵尸写 | `run_tlc.py --spec LeaseFencing.tla --config LeaseFencingBuggy.cfg` | [VER-02](./02-lease-gc-fencing-tokens.md) / [VER-16](./16-from-spec-to-dst-ci.md) |
+| 在线双写切库同时跑历史回填，担心旧快照覆写新写入 | `run_tlc.py --spec DualWriteMigration.tla --config DualWriteMigrationBuggy.cfg` | [VER-04](./04-dual-write-online-migration.md) |
+| 分布式编排器崩溃重启后偶发重复扣款或漏执行补偿 | `run_tlc.py --spec SagaCompensation.tla --config SagaCompensationBuggy.cfg` | [VER-05](./05-2pc-saga-idempotent-workflow.md) |
+| 全局配置秒级推送担心异常配置压垮全网，或证书轮换触发自锁 | `run_tlc.py --spec ConfigRollout.tla` / `CertRotationLock.tla`（Buggy 对照） | [VER-06](./06-config-rollout-poison-pill.md) / [VER-07](./07-cert-rotation-webhook-lockout.md) |
+| 故障早已恢复但下游仍被重试压死、僵尸请求塞满连接池 | `python3 tools/sim.py retry_storm --json` 与 `python3 tools/sim.py conn_pool --json` | [VER-09](./09-metastable-retry-storm.md) / [VER-10](./10-connection-pool-hol-blocking.md) |
+| 热点 Key 过期瞬间打爆 DB，纠结 Singleflight 还是 XFetch | `python3 tools/sim.py cache_stampede --json` | [VER-11](./11-cache-stampede-coalescing.md) |
+| HPA 扩容反复过冲与缩容锯齿振荡，或熔断器半开期越探越崩 | `python3 tools/sim.py hpa_oscillation --json` 与 `python3 tools/sim.py adaptive_limit --json` | [VER-12](./12-hpa-delay-oscillation.md) / [VER-13](./13-circuit-breaker-adaptive-limit.md) |
+| 多租户单元化既要防跨区切流双写又要量化洗牌分片爆炸半径 | `run_tlc.py --spec CellRouting.tla` + `python3 tools/sim.py cell_failover --json` | [VER-14](./14-cell-failover-shuffle-sharding.md) |
+| 万卡训练评估异步 Checkpoint 收益，或大模型推理评估 PD 分离 | `python3 tools/sim.py ai_training_ettr --json` 与 `python3 tools/sim.py ai_inference_pd --json` | [VER-15](./15-ai-cluster-ettr-inference-des.md) |
+| 担心形式化规约上线后漂移失效，需落地 DST 缺陷排查与三锁 CI | `run_tlc.py --spec CIWorkflow.tla` + `python3 tools/sim.py mini_chaos_dst --json` | [VER-16](./16-from-spec-to-dst-ci.md) |
+| 多 Agent 自动值班仲裁面临间接提示注入、共模幻觉与无签名探针误杀 | `run_tlc.py --spec AgentArbiter.tla` + `python3 tools/sim.py agent_arbiter --json` | [VER-18](./18-byzantine-agent-arbitration-tla.md) |
 
 ---
 
