@@ -72,7 +72,7 @@ $$L_{B,\text{fault}} = 200\text{ req/s} \times 0.123\text{ s} = 24.6\text{ conne
 | 观测特征签名 | TCP 重传率飙升、不相关小响应同步卡顿、多连接分片即缓解 | TCP 零重传、下游数据库 CPU/QPS 持续满载、连接池 `wait_time` 飙破客户端超时线且 Goodput 归零 |
 | 真实治理原语 | QUIC / HTTP/3、多连接分片、拥塞控制调优 | 连接池水位对齐、全链路剩余 Deadline 传播、有界 Adaptive LIFO / CoDel 与快速弃载[[10]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)[[11]](https://datatracker.ietf.org/doc/html/rfc8289) |
 
-在多接口共享同一连接池的真实服务里，这种应用层 HoL 还会引发跨接口连带受波及：只需 40 req/s 耗时 500 ms 的低频报表导出查询，就能按 Little 定律（$`40 \times 0.500 = 20`$）吞光全部 20 根连接槽，把同池里占比 90% 的健康核心交易一并堵死。这类资源池耗尽引发的连带受波及，正是 OSDI 2022 实证研究与 AWS Kinesis 2020 扩容崩塌事故（见 [PM-07｜AWS Kinesis 2020 扩容崩塌](https://zyaochen.github.io/outage-anatomy/07-aws-kinesis-2020-threads/)）反复解剖的经典放大器[[2]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)。
+在多接口共享同一连接池的真实服务里，这种应用层 HoL 还会引发跨接口连带受波及：只需 40 req/s 耗时 500 ms 的低频报表导出查询，就能按 Little 定律（$`40 \times 0.500 = 20`$）吞光全部 20 根连接槽，把同池里占比 90% 的健康核心交易一并堵死。这类资源池耗尽引发的连带受波及，正是 OSDI 2022 实证研究与 AWS Kinesis 2020 扩容崩塌事故反复解剖的经典放大器[[2]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)。
 
 ---
 
@@ -415,17 +415,6 @@ t=33s 这一秒极具排障警示意义：慢查询刚在 t=32s 修复，无传�
 | 下游队列深度 / 活跃并发比 | `c_wait` 与 `c_busy / pool_size` | `c_wait ≈ 0` | B 池不排队而 `c_wait` 飙升说明上游总池过度扩容，须收敛 `P_pod` |
 | 入口与出队快速弃载率 | `bin_fast_shed / bin_arrivals` | 0% | 故障窗平滑上升属正常止血；健康期非零则说明闸门设得过激误杀 |
 | 服务端僵尸完成占比 | `bin_zombie / (bin_goodput + bin_zombie)` | < 1% | 服务端返回 `200 OK` 时已越过 `grpc-timeout` 比例超 50%，说明跨跳传播断链 |
-
-### 4.3 延伸阅读与跨书索引
-
-本章从离散事件仿真的视角定量验证了连接池耗尽、FIFO 队头老化、盲目扩池反噬与全链路 Deadline 传播动力学，如需结合存储内核、运行时协议栈、控制理论或真实事故时间线继续深入，可跳转以下兄弟书目章节：
-
-- 存储连接池与慢查询雪崩实践：《SRE 数据工程》[DATA-04｜连接池、执行计划与雪崩保护：Little 定律算池容量、统计失真、计划跳变与 SQL 熔断](https://zyaochen.github.io/sre-data/04-pool-slowquery-overload/)。
-- 过载控制与截止时间传播理论：《SRE 控制工程》[CTL-06｜弃载：自适应 LIFO 与 CoDel、优先级与按成本弃载、弃载点选在哪一层](https://zyaochen.github.io/sre-control/06-load-shedding/)、[CTL-07｜重试预算与截止时间传播：重试放大算术、客户端自适应限流与 deadline 透传](https://zyaochen.github.io/sre-control/07-retry-budget-deadline/)。
-- 运行时线程池、舱壁与 HTTP/gRPC 客户端运维：《SRE 应用运行时》[RT-05｜线程池、工作窃取与进程内舱壁：队列无界、父子任务死锁与上下文切换崩塌](https://zyaochen.github.io/sre-runtime/05-thread-pools-bulkheads/)、[RT-09｜HTTP/1.1、HTTP/2 与 gRPC 客户端运维：长连接失衡、多路复用队头阻塞与保活断流](https://zyaochen.github.io/sre-runtime/09-http-grpc-client-pooling/)。
-- SRE 依赖治理总纲：《SRE 工程手册》[SRE-15｜依赖治理：超时、重试预算、熔断、降级与亚稳态故障](https://zyaochen.github.io/sre-runbook/15-dependency-governance/)。
-- 真实工业界连接与线程耗尽连带受波及事故：《世界级生产事故解剖录》[PM-07｜AWS Kinesis 2020 扩容崩塌：全连接线程撞墙与跨服务连带受波及](https://zyaochen.github.io/outage-anatomy/07-aws-kinesis-2020-threads/)。
-- 60 分钟架构推演题组：《SRE 架构评审与故障推演》[DRILL-05｜重试亚稳态、HPA 振荡与熔断器五题推演](https://zyaochen.github.io/sre-review-drills/05-metastable-control-loops/)。
 
 ---
 

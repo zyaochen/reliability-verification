@@ -29,13 +29,13 @@
 
 在上一篇 [VER-02](./02-lease-gc-fencing-tokens.md) 中，我们证明了单集群内的两个进程如何因 GC 停顿与网络排队，在 9 步之内击穿基于物理时钟的分布式租约。当容灾半径从同机房放大到相隔数千公里的跨区域（Multi-Region）主备机房——例如美东（`us_east`）作主写区、美西（`us_west`）作热备区——脑裂的破坏力会跃升数个量级。单机僵尸写顶多污染少量记录；跨区域双主脑裂（Split-Brain）会让两个相隔数千公里的数据中心同时承接数百万笔互不兼容的写入，留下无法自动合并的分叉历史。
 
-为了满足主区故障时 30–60 秒内完成接管的 RTO 目标（容灾分级与成本算术见 [SRE-11｜容灾的目标：RTO/RPO、容灾等级与成本](https://zyaochen.github.io/sre-runbook/11-dr-objectives/)），常见设计是在备区部署自动化切换控制器：沿跨区专线每隔 1 秒向主区发心跳，连续 10 次超时便自动解除备库只读锁将其升主，并改写全局流量权重。在「手动关停主区进程」的常规演练中，这套脚本总能漂亮通过；但面对广域网最常见的骨干光缆闪断与网络分区，它却会瞬间变成制造双主脑裂的灾难放大器。
+为了满足主区故障时 30–60 秒内完成接管的 RTO 目标（容灾分级与成本算术见 SRE-11｜容灾的目标：RTO/RPO、容灾等级与成本），常见设计是在备区部署自动化切换控制器：沿跨区专线每隔 1 秒向主区发心跳，连续 10 次超时便自动解除备库只读锁将其升主，并改写全局流量权重。在「手动关停主区进程」的常规演练中，这套脚本总能漂亮通过；但面对广域网最常见的骨干光缆闪断与网络分区，它却会瞬间变成制造双主脑裂的灾难放大器。
 
 ### 1.1 双区域直连心跳的对称性死结：崩溃与分区的不可区分性
 
 站到备区 `us_west` 探测器的局部视角看，当跨区心跳连续 10 秒无回应时，真实物理世界里至少存在三种截然不同的情形：其一是主区 `us_east` 彻底断电或全部崩溃；其二是跨区骨干专线被挖断或 BGP 路由错误，而 `us_east` 机房与公网入口运转如常、仍在全速接收用户写流量；其三是单向链路出现高丢包拥塞或灰故障，仅心跳探针超时而业务平面正常[[9]](https://aws.amazon.com/builders-library/implementing-health-checks/)。
 
-Fischer、Lynch 与 Paterson 在 1985 年的 FLP 不可能定理中证明：在存在任意消息延迟的异步系统里，任何确定性算法都无法仅凭有限时间内的静默，区分「远端节点已经崩溃」与「远端节点存活但链路挂起」[[2]](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)。Gilbert 与 Lynch 在 2002 年进一步将 CAP 定理形式化：当跨区域分区把全局切割为互不连通的 $`G_1 = \{\text{us\_east}\}`$ 与 $`G_2 = \{\text{us\_west}\}`$ 时，若 $`G_1`$ 继续接受写入 $`W_1`$ 且 $`G_2`$ 自动升主接受写入 $`W_2`$，两条隔离演化的写历史立刻打破全局线性一致性[[1]](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)，完整理论推导参见 [DIST-03｜不可能三角与现实边界：FLP、CAP、PACELC 与故障模型](https://zyaochen.github.io/distributed-algorithms/03-flp-cap-pacelc/)。
+Fischer、Lynch 与 Paterson 在 1985 年的 FLP 不可能定理中证明：在存在任意消息延迟的异步系统里，任何确定性算法都无法仅凭有限时间内的静默，区分「远端节点已经崩溃」与「远端节点存活但链路挂起」[[2]](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)。Gilbert 与 Lynch 在 2002 年进一步将 CAP 定理形式化：当跨区域分区把全局切割为互不连通的 $`G_1 = \{\text{us\_east}\}`$ 与 $`G_2 = \{\text{us\_west}\}`$ 时，若 $`G_1`$ 继续接受写入 $`W_1`$ 且 $`G_2`$ 自动升主接受写入 $`W_2`$，两条隔离演化的写历史立刻打破全局线性一致性[[1]](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)，完整理论推导。
 
 对于仅有两座机房的双区域拓扑，总票数 $`N = 2`$，多数派法定人数门槛为：
 
@@ -49,7 +49,7 @@ $$
 
 2018 年 10 月 21 日，GitHub 美国东海岸网络枢纽与美东主数据中心之间的光链路发生了一次仅持续 43 秒的中断[[5]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。若系统按兵不动，用户最多承受不到一分钟的抖动；但彼时运行的自动化 MySQL 高可用组件（Orchestrator）在东西海岸跨区心跳中断后迅速将美西备库集群提升为新主。几乎同一时刻，美东原主数据中心并未宕机，残留写入仍在落盘，短短数十秒内东西海岸两侧数据库产生了彼此冲突的已提交写入。
 
-43 秒后跨区网络恢复，SRE 团队面对的不再是一次短时闪断，而是长达 24 小时 11 分钟的全站降级与手工数据修复——被迫锁死写入、停用自动恢复，逐库从备份与二进制日志比对并重建拓扑，完整复盘见 [PM-11｜GitHub 2018 43 秒闪断：美东光链路中断如何演变为 24 小时 MySQL 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/)。这起事故清晰划出一条工程底线：在不满足多数派仲裁与旧主硬隔离的前提下，把自动切主做得越快，越容易在骨干网抖动时将分钟级故障放大上千倍。
+43 秒后跨区网络恢复，SRE 团队面对的不再是一次短时闪断，而是长达 24 小时 11 分钟的全站降级与手工数据修复——被迫锁死写入、停用自动恢复，逐库从备份与二进制日志比对并重建拓扑，完整复盘见 PM-11｜GitHub 2018 43 秒闪断：美东光链路中断如何演变为 24 小时 MySQL 脑裂。这起事故清晰划出一条工程底线：在不满足多数派仲裁与旧主硬隔离的前提下，把自动切主做得越快，越容易在骨干网抖动时将分钟级故障放大上千倍。
 
 ### 1.3 引入第三站点 Witness：用不对称仲裁打破偶数票僵局
 
@@ -310,10 +310,10 @@ TLC 返回 PASS 证明的是「在模型刻画的抽象前提下零脑裂」；�
 ### 4.1 诚实拆解 `RegionFailover.tla` 的五道抽象边界
 
 1. **`SelfFence` 原子性与真实停写窗口缝隙**：规约中 `WitnessRevoke` 直接读取跨节点状态 `regState[witnessOwner] # "Active"`，而真实广域网中 Witness 只能靠租约超时 $`T_{\text{wit\_lease}}`$ 推断旧主已停写[[3]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)。若旧主遭遇内核阻塞、Full GC 或 NTP 时钟跳变导致停写耗时 $`\Delta_{\text{fence}} > T_{\text{wit\_lease}}`$，在 $`[T_{\text{wit\_lease}}, \Delta_{\text{fence}}]`$ 窗口内仍会发生双主重叠。生产必须双保险闭合：旧主侧配置硬倒计时看门狗（如 Linux `softdog` 或硬件 IPMI Watchdog）满足 $`T_{\text{watchdog}} + \epsilon_{\text{clock}} < T_{\text{wit\_lease}}`$；数据面侧把 `witnessEpoch` 作为单调 Fencing Token 压入存储条件写，拦截一切迟到写报文，详见 [VER-02](./02-lease-gc-fencing-tokens.md)。
-2. **Witness 自身的单点与隐蔽故障域共因**：规约假定 Witness 永不宕机且双区外联彼此独立。真实生产中 Witness 必须部署为跨多可用区的奇数节点 Raft/Paxos 共识集群（3 或 5 节点）[[14]](https://raft.github.io/raft.pdf)[[15]](https://sre.google/sre-book/managing-critical-state/)，且其电力、骨干光缆出口、BGP ASN、云账户控制面与权威 DNS 必须与双业务区彻底解耦；跨地域物理网络与静态稳定性边界参见 [NET-12｜多活与跨地域网络：光速时延下限、同城双活、异地单元化与流量逃逸](https://zyaochen.github.io/sre-network/12-multi-dc-ha/) 与 AWS 静态稳定性指南[[16]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)。
-3. **跨区域复制延迟与 RPO 权衡**：规约仅验证控制面单主互斥，未建模异步数据复制丢数。跨大陆 30–150 ms 的光速 RTT 迫使架构师在两条路径中做显式选择：采用跨区同步多数派提交（如跨区 Raft/Paxos）可实现 $`\text{RPO} = 0`$ 且新主必含全部已提交日志（参见 [DIST-06｜Raft 的可理解性革命：任期、日志匹配与教科书里的四个暗礁](https://zyaochen.github.io/distributed-algorithms/06-raft-design/)），代价是每笔写入承受跨区 RTT；采用异步复制（如 MySQL 半同步退化或 Aurora Global DB）虽换取本地低写延迟，但非计划切换存在 $`\text{RPO} > 0`$，旧主降级回流时必须截断或旁路归档未同步日志，详见 [DATA-10｜主从复制与高可用切换](https://zyaochen.github.io/sre-data/10-mysql-pg-replication-ha/)。
-4. **入口流量收敛滞后（DNS TTL 与长连接残留）**：即便数据库控制面已严格单主，下游运营商递归 DNS 缓存与既有 HTTP/2、gRPC 长连接仍会在降级后持续数分钟向旧主区灌流。旧主数据面接入层必须直接订阅 `Fenced` 状态并主动断开连接拒写，全局切流动力学与迟滞控制参见 [CTL-20｜全局切流作为控制器：切流速率、缓存冷启动、惊群与切回的迟滞](https://zyaochen.github.io/sre-control/20-global-traffic-shift-control/)。
-5. **向多活单元化演进时的分片级约束**：超大规模业务往往按租户拆分为多个单元（Cell），实现「全局多活、单分片单主」，每个分片单元内部的跨区切主依然服从本章的 Witness 任期与自隔离定理，相关验证与双向对账可延伸至 [VER-14](./14-cell-failover-shuffle-sharding.md) 与 [DATA-13｜异地多活数据面：单元化分片路由、CRDT/LWW 双向同步冲突、CDC 延迟保护机制与跨地域对账](https://zyaochen.github.io/sre-data/13-multi-region-data-reconcile/)。
+2. **Witness 自身的单点与隐蔽故障域共因**：规约假定 Witness 永不宕机且双区外联彼此独立。真实生产中 Witness 必须部署为跨多可用区的奇数节点 Raft/Paxos 共识集群（3 或 5 节点）[[14]](https://raft.github.io/raft.pdf)[[15]](https://sre.google/sre-book/managing-critical-state/)，且其电力、骨干光缆出口、BGP ASN、云账户控制面与权威 DNS 必须与双业务区彻底解耦；跨地域物理网络与静态稳定性边界与 AWS 静态稳定性指南[[16]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)。
+3. **跨区域复制延迟与 RPO 权衡**：规约仅验证控制面单主互斥，未建模异步数据复制丢数。跨大陆 30–150 ms 的光速 RTT 迫使架构师在两条路径中做显式选择：采用跨区同步多数派提交（如跨区 Raft/Paxos）可实现 $`\text{RPO} = 0`$ 且新主必含全部已提交日志，代价是每笔写入承受跨区 RTT；采用异步复制（如 MySQL 半同步退化或 Aurora Global DB）虽换取本地低写延迟，但非计划切换存在 $`\text{RPO} > 0`$，旧主降级回流时必须截断或旁路归档未同步日志，详见 DATA-10｜主从复制与高可用切换。
+4. **入口流量收敛滞后（DNS TTL 与长连接残留）**：即便数据库控制面已严格单主，下游运营商递归 DNS 缓存与既有 HTTP/2、gRPC 长连接仍会在降级后持续数分钟向旧主区灌流。旧主数据面接入层必须直接订阅 `Fenced` 状态并主动断开连接拒写，全局切流动力学与迟滞控制。
+5. **向多活单元化演进时的分片级约束**：超大规模业务往往按租户拆分为多个单元（Cell），实现「全局多活、单分片单主」，每个分片单元内部的跨区切主依然服从本章的 Witness 任期与自隔离定理，相关验证与双向对账可延伸至 [VER-14](./14-cell-failover-shuffle-sharding.md) 与 DATA-13｜异地多活数据面：单元化分片路由、CRDT/LWW 双向同步冲突、CDC 延迟保护机制与跨地域对账。
 
 ### 4.2 主流工业系统对照：仲裁、自隔离与单调任期如何落地
 
@@ -323,7 +323,7 @@ TLC 返回 PASS 证明的是「在模型刻画的抽象前提下零脑裂」；�
 
 五类成熟工业体系的关键设计取舍如下：
 
-- **Google Cloud Spanner（多区域 Witness 副本标杆）**：官方原生提供只投票不存完整数据的 Witness 副本（如两读写区各 2 副本加第三独立区 1 Witness 构成 5 节点 Paxos 组）[[12]](https://cloud.google.com/spanner/docs/replication)。单数据区整区失联时剩余 3 节点仍满足多数派、自动选主且保持 $`\text{RPO} = 0`$；旧 Leader 借 TrueTime 硬件有界误差保证租约物理过期停写，算法演进参见 [DIST-08｜松弛法定人数与存算分离：Flexible Paxos、Shared Log 与云原生共识](https://zyaochen.github.io/distributed-algorithms/08-flexible-quorum-shared-log/)。
+- **Google Cloud Spanner（多区域 Witness 副本标杆）**：官方原生提供只投票不存完整数据的 Witness 副本（如两读写区各 2 副本加第三独立区 1 Witness 构成 5 节点 Paxos 组）[[12]](https://cloud.google.com/spanner/docs/replication)。单数据区整区失联时剩余 3 节点仍满足多数派、自动选主且保持 $`\text{RPO} = 0`$；旧 Leader 借 TrueTime 硬件有界误差保证租约物理过期停写，算法演进。
 - **Amazon Route 53 ARC（独立五集群路由控制面）**：为避免切流控制面与故障业务区同归于尽，Route 53 ARC 用 5 个地理隔离集群运行分布式 Raft 控制面管理各区路由开关，并通过内置 Safety Rule 断言禁止误关最后一个活跃区或破坏排他约束[[17]](https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html)。须注意 ARC 仅治理入口路由，底层存储仍需独立任期栅栏。
 - **Amazon Aurora Global Database（克制的半自动边界）**：Aurora 在主辅区之间行异步存储复制，官方刻意不提供无人工确认的非计划全自动切主[[6]](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)。计划内演练走 Managed Planned Failover（先停写追平日志确保 $`\text{RPO} = 0`$ 再翻转）；意外灾难走显式触发的 Unplanned Failover。若强行在外围挂载无仲裁自动切主脚本，立刻退化为 `RegionFailoverBuggy.cfg`。
 - **Patroni + 跨三站点 DCS（PostgreSQL 自动防脑裂范式）**：Patroni 依托跨三故障域部署的 etcd / Consul / ZooKeeper 维护带 TTL 的 Leader Key 与单调递增的 PostgreSQL Timeline[[18]](https://patroni.readthedocs.io/en/latest/ha_multi_dc.html)。主库失联 DCS 时先尝试降级只读，若因操作系统卡死未按时喂狗，Linux 内核 Watchdog 会在 DCS 租约过期前硬重启机器落实 `SelfFence`。生产事故几乎全部源于把 DCS 全部署在主区或禁用了 Watchdog。
@@ -345,7 +345,7 @@ TLC 返回 PASS 证明的是「在模型刻画的抽象前提下零脑裂」；�
 - **把三元守卫与超时不等式写进启动期强校验**：切换控制器启动时强制校验 Witness 多数派配置、禁止任何 `allow_failover_without_witness` 降级开关，并自动核验 $`T_{\text{fence\_max}} + \epsilon_{\text{clock\_skew}} < T_{\text{witness\_ttl}}`$，参数不合规直接拒绝启动。
 - **在季度混沌演练中必测「纯专线分区（双区连 Witness 均通）」反例**：把第 3.2 节的 5 步反例固化为负面验收用例——通过防火墙仅阻断 `us_east` 与 `us_west` 间的跨区专线、保持两区到 Witness 及公网入口畅通并持续超 3 倍心跳超时。验收红线是备区 100% 维持 `Standby` 不乱切、原主区写入 100% 成功。
 - **单独实测 `SelfFence` 停写耗时与网络恢复降级回流完整链路**：切断主区到 Witness 出口同时持续压测旧主，精确度量旧主最后一笔写入被拒时刻是否严格早于新主拿到 `Epoch 2` 开放写入的时刻，再恢复旧主网络确认其自动以 `Standby` 回流而非复辟；把此类 TLC 反例固化为持续集成确定性仿真回归的方法将在 [VER-16](./16-from-spec-to-dst-ci.md) 中系统展开。
-- **定期审计 Witness 隐蔽共因并在架构评审中前置白板拷问**：按季度核查 Witness 的物理光缆、BGP ASN、DNS 与云控制面是否穿过双业务区故障域；多区域容灾架构评审中的 60 分钟交互式推演可配合演练 [DRILL-01｜多活切流、单元化路由与灰故障五题推演](https://zyaochen.github.io/sre-review-drills/01-multi-region-cell-failover/)。下一篇 [VER-04](./04-dual-write-online-migration.md) 将把形式化状态机转向数据面变更的另一大高危战场——在线双写迁移与历史回填，解剖 TLC 如何在 5 步内捕获静默历史数据覆盖漏洞。
+- **定期审计 Witness 隐蔽共因并在架构评审中前置白板拷问**：按季度核查 Witness 的物理光缆、BGP ASN、DNS 与云控制面是否穿过双业务区故障域；多区域容灾架构评审中的 60 分钟交互式推演可配合演练 DRILL-01｜多活切流、单元化路由与灰故障五题推演。下一篇 [VER-04](./04-dual-write-online-migration.md) 将把形式化状态机转向数据面变更的另一大高危战场——在线双写迁移与历史回填，解剖 TLC 如何在 5 步内捕获静默历史数据覆盖漏洞。
 
 ---
 

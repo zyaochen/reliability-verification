@@ -76,7 +76,7 @@ $$W_{q,\text{full}} = \frac{Q_{\max}}{C_{\text{healthy}}} = \frac{280}{833.33\te
 
 这就构成了亚稳态故障最反直觉的物理特征：在同一套系统参数、同一组健康硬件和同一水平 500 req/s 业务流量下，系统同时存在两个稳定平衡点（Bistability）——一个是排队接近于零、P99 约 55 ms、有效吞吐 100% 的健康平衡点；另一个是队列锁死在 280、P99 锁死在 495 ms、有效吞吐 0% 的故障平衡点[[5]](https://brooker.co.za/blog/2021/05/24/metastable.html)。两个平衡点之间横亘着一道势垒，一次短暂的 20 秒扰动就能把系统推过山脊滚进故障深坑；而一旦落坑，撤除最初的扰动并不会让它自动爬回山脊。
 
-在真实工业界事故里，这种滞回锁死并不罕见。2021 年 1 月 4 日 Slack 复工日瘫痪事故中，云厂商 Transit Gateway 的短暂丢包先充当了触发器，引发健康检查失败与客户端重连重试放大，随后资源供给与负载均衡控制环路的滞后又构成维持效应，即便底层网络丢包早已消除，系统仍在亚稳态里持续挣扎了数小时[[6]](https://slack.engineering/slacks-outage-on-january-4th-2021/)。这类问题在《世界级生产事故解剖录》的 [PM-13｜Slack 2021 复工瘫痪与资源供给亚稳态](https://zyaochen.github.io/outage-anatomy/13-slack-2021-tgw-metastable/) 与《SRE 控制工程》的 [CTL-03｜亚稳态故障：触发与维持效应、迟滞环与降载深度](https://zyaochen.github.io/sre-control/03-metastable-failures/) 中都有从事故复盘与控制论视角的剖析；本章其余部分将把这套动力学翻译成逐行可执行的离散事件代码，亲手把相变曲线与临界阈值跑出来。
+在真实工业界事故里，这种滞回锁死并不罕见。2021 年 1 月 4 日 Slack 复工日瘫痪事故中，云厂商 Transit Gateway 的短暂丢包先充当了触发器，引发健康检查失败与客户端重连重试放大，随后资源供给与负载均衡控制环路的滞后又构成维持效应，即便底层网络丢包早已消除，系统仍在亚稳态里持续挣扎了数小时[[6]](https://slack.engineering/slacks-outage-on-january-4th-2021/)。这类问题在《世界级生产事故解剖录》的 PM-13｜Slack 2021 复工瘫痪与资源供给亚稳态 与《SRE 控制工程》的 CTL-03｜亚稳态故障：触发与维持效应、迟滞环与降载深度 中都有从事故复盘与控制论视角的剖析；本章其余部分将把这套动力学翻译成逐行可执行的离散事件代码，亲手把相变曲线与临界阈值跑出来。
 
 ---
 
@@ -408,24 +408,13 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 除客户端预算外，生产架构还须补齐四道协同保护机制：
 
 1. **严守幂等边界**：IETF RFC 9110 第 9.2.2 节区分了幂等 HTTP 方法（`GET`/`HEAD`/`PUT`/`DELETE`）与非幂等方法（`POST`/`PATCH`）[[17]](https://datatracker.ietf.org/doc/html/rfc9110)。支付、扣库存等非幂等写操作，只有在协议层强制全局唯一幂等键并完成服务端持久化去重后，才允许有限重试[[12]](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/)。
-2. **多层链路收口为单层重试**：在 $`d = 4`$ 跳微服务链路里，严禁每层独立开启重试；只在最外层业务边界或幂等叶子层保留受预算约束的重试，中间层仅透传剩余 Deadline 与快速向上传递错误（见下一篇 `VER-10` 与 [CTL-07｜重试预算与截止时间传播](https://zyaochen.github.io/sre-control/07-retry-budget-deadline/)）。
+2. **多层链路收口为单层重试**：在 $`d = 4`$ 跳微服务链路里，严禁每层独立开启重试；只在最外层业务边界或幂等叶子层保留受预算约束的重试，中间层仅透传剩余 Deadline 与快速向上传递错误。
 3. **服务端以 LIFO/CoDel 与 `Retry-After` 反向破局**：队列积压时由 FIFO 切为受控 LIFO + CoDel，优先服务最新鲜请求以挽救 Goodput[[18]](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)；服务端返回 429/503 时附带标准 `Retry-After` 响应头，且严禁将过载拒绝码放进客户端无脑重试白名单[[17]](https://datatracker.ietf.org/doc/html/rfc9110)。
 4. **对冲请求（Hedged Requests）共享重试预算池**：Dean 与 Barroso 提出的对冲请求同样属于按延迟触发的二次流量注入[[16]](https://research.google/pubs/the-tail-at-scale/)，必须与重试共扣同一令牌桶以防过载期演变为第二条维持效应通道[[9]](https://github.com/grpc/proposal/blob/master/A6-client-retries.md)。
 
 ![生产环境重试保护机制设计与亚稳态逃逸选型决策树](assets/09-metastable-retry-storm/fig-06.svg)
 
 图 6 将上述判断逻辑浓缩为一张面向架构评审与线上排障的选型决策树：先卡幂等语义，再卡调用链深度，最后区分事前防线（10% 预算 + Full Jitter + 服务端 Deadline 取消）与事后逃逸（强制深度弃载至 $`\lambda < C/(1+k)`$ + 切断重试 + 排空队列）。
-
-### 4.3 延伸阅读与跨书索引
-
-本章从确定性离散事件仿真的角度证明了亚稳态重试风暴的滞回环与相变悬崖，如需从控制理论、运行时机制、真实事故时间线或架构白板推演等相邻视角继续深入，可按需跳转以下兄弟书目章节：
-
-- 控制论与过载数学基础设施：《SRE 控制工程》[CTL-03｜亚稳态故障：触发与维持效应、迟滞环、重试放大与恢复所需的降载深度](https://zyaochen.github.io/sre-control/03-metastable-failures/)、[CTL-06｜弃载：自适应 LIFO 与 CoDel、优先级与按成本弃载](https://zyaochen.github.io/sre-control/06-load-shedding/)、[CTL-07｜重试预算与截止时间传播](https://zyaochen.github.io/sre-control/07-retry-budget-deadline/)。
-- SRE 依赖治理实践：《SRE 工程手册》[SRE-15｜依赖治理：超时、重试预算、熔断、降级与亚稳态故障](https://zyaochen.github.io/sre-runbook/15-dependency-governance/)。
-- 进程内队列与背压机制：《SRE 应用运行时》[RT-08｜进程内队列、缓冲与背压：Bounded Queue 与慢消费者内存拖垮](https://zyaochen.github.io/sre-runtime/08-inprocess-backpressure-memory-queues/)。
-- 真实工业界亚稳态事故解剖：《世界级生产事故解剖录》[PM-13｜Slack 2021 复工瘫痪：TGW 丢包、反向缩容与资源供给亚稳态](https://zyaochen.github.io/outage-anatomy/13-slack-2021-tgw-metastable/)。
-- 60 分钟白板推演题组：《SRE 架构评审与故障推演》[DRILL-05｜重试亚稳态、HPA 振荡与熔断器五题推演](https://zyaochen.github.io/sre-review-drills/05-metastable-control-loops/)。
-- 分布式算法视角背压综述：《分布式算法演进录》[DIST-23｜亚稳态故障与背压控制：为什么协议完全正确的系统照样雪崩](https://zyaochen.github.io/distributed-algorithms/23-metastable-overload-control/)。
 
 ---
 

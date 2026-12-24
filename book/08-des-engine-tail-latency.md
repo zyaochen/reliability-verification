@@ -419,18 +419,6 @@ $$\sigma\!\left(\frac{W_{\text{total}}}{c}\right) = \frac{\sqrt{N_b \cdot (E[S])
 
 图 6 将上述判断浓缩为一张可落地于架构评审与线上诊断的选型决策树：先判是否存在超临界突发或反馈环路，再判服务时间重尾度 $`C_s^2`$，最后把问题精准路由到解析定界、舱壁隔离或多种子 DES 验证，避开「无界 FIFO 混跑 + 只看均值/P50」的经典反模式。
 
-### 4.3 延伸阅读与跨书索引
-
-本章搭建了全书离散事件仿真轴的共享内核 `DESEngine`，并用 M/G/c 重尾突发验证了均值模型的失效边界。沿着这套引擎往后，[VER-09](./09-metastable-retry-storm.md) 将在队列之上叠加超时与重试反馈环路，[VER-10](./10-connection-pool-hol-blocking.md) 将把单跳队列扩展为多跳连接池与全链路 Deadline 传播。如需从控制理论、运行时线程池、监控直方图或真实生产事故视角延展阅读，可参考以下兄弟书目章节：
-
-- 排队论与控制器约束：《SRE 控制工程》[CTL-02｜排队论给控制器的约束：利特尔定律、利用率拐点、尾延迟放大与滞后信号](https://zyaochen.github.io/sre-control/02-queueing-for-controllers/)、[CTL-06｜弃载：自适应 LIFO 与 CoDel、优先级与按成本弃载](https://zyaochen.github.io/sre-control/06-load-shedding/)。
-- SRE 容量规划基础设施：《SRE 工程手册》[SRE-10｜容量与过载：排队论、利用率与压测](https://zyaochen.github.io/sre-runbook/10-capacity-overload/)。
-- 进程内线程池与队列背压：《SRE 应用运行时》[RT-05｜线程池、工作窃取与进程内舱壁：队列无界、父子任务死锁与上下文切换崩塌](https://zyaochen.github.io/sre-runtime/05-thread-pools-bulkheads/)、[RT-08｜进程内队列、缓冲与背压：Bounded Queue、对象池副作用与慢消费者内存拖垮](https://zyaochen.github.io/sre-runtime/08-inprocess-backpressure-memory-queues/)。
-- 尾延迟分位数遥测数学：《SRE 可观测性工程》[OBS-01｜遥测数学基础设施：Counter 外推陷阱、均值失真、线性分桶误差与 Native Histogram / DDSketch 算术](https://zyaochen.github.io/sre-observability/01-telemetry-math-histograms/)。
-- 重尾输出与 AI 推理排队：《SRE AI 基础设施》[AI-09｜推理服务的排队论与显存动力学：Continuous Batching、抢占抖动与重尾输出尾延迟](https://zyaochen.github.io/sre-ai-infra/09-inference-queueing-kv-memory/)。
-- 确定性仿真在分布式系统中的全景位置：《分布式算法演进录》[DIST-18｜分布式算法的验钞机：TLA+、确定性仿真与 Jepsen](https://zyaochen.github.io/distributed-algorithms/18-verification-testing/)。
-- 真实线程池撞墙级联事故与白板推演：《世界级生产事故解剖录》[PM-07｜AWS Kinesis 2020 扩容崩塌：全连接线程撞墙与跨服务连带受波及](https://zyaochen.github.io/outage-anatomy/07-aws-kinesis-2020-threads/)、《SRE 架构评审与故障推演》[DRILL-05｜重试亚稳态、HPA 振荡与熔断器五题推演](https://zyaochen.github.io/sre-review-drills/05-metastable-control-loops/)。
-
 ---
 
 ## 参考文献

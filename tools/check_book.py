@@ -112,11 +112,6 @@ NUMERIC_CODE_SPAN = re.compile(
 
 TLA_REF = re.compile(r"labs/tla/([A-Za-z0-9_]+\.tla)")
 SIM_REF = re.compile(r"tools/sim\.py\s+([a-z0-9_]+|--verify-all)")
-VER_CROSS_LINK = re.compile(
-    r"https://zyaochen\.github\.io/"
-    r"(?:sre-[a-z-]+|outage-anatomy|sre-review-drills|distributed-algorithms)/"
-    r"[^\s)\]>\"']*"
-)
 
 
 def valid_simulators():
@@ -322,11 +317,6 @@ def check_article(path, strict_links=True):
         if valid_artifacts < 1:
             errors.append(
                 "missing reference to at least 1 real labs/tla/*.tla or tools/sim.py <subcmd>"
-            )
-        cross_links = set(VER_CROSS_LINK.findall(text))
-        if len(cross_links) < 3:
-            errors.append(
-                f"only {len(cross_links)} unique cross-book links, need at least 3"
             )
 
     # links to other articles must resolve; the footer links the index

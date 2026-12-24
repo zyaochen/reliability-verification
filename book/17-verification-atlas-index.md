@@ -192,39 +192,39 @@ python3 tools/sim.py retry_storm --export-plot figures/09-metastable-retry-storm
 
 ---
 
-## 第 4 章 · 四卷 SRE 编外体系 × 十二卷 SRE 正传全景互链地图
+## 第 4 章 · 形式化验证覆盖域与工程落点映射
 
 本卷不是一座孤立的形式化方法孤岛。在整套 16 卷 SRE 工程电子书架构中，十二卷 SRE 正传按基础设施技术层纵向沉淀底层原理、配置参数、监控算术与值班 Runbook，而四卷编外体系则从四个横向切面与之咬合：理论演进、真实事故、评审推演、机器验证。本卷作为四卷编外体系的收官卷，把前三卷提出的关键协议命题、事故放大器与白板假说全部推进到可一键运行的机器证明与定量仿真。
 
 ![四卷 SRE 编外体系协同 × 十二卷 SRE 正传全景互链拓扑](assets/17-verification-atlas-index/fig-06.svg)
 
-### 4.1 四卷 SRE 编外体系分工与精确互链总表
+### 4.1 形式化验证与工程实践协同维度
 
 | 编外专著（在线入口） | 核心使命与体裁 | 在 `VER-01`–`VER-16` 回链密度 | 代表性精确互链章节（与本卷可执行载体的对应关系） |
 |---|---|---|---|
-| [《分布式算法演进录》](https://zyaochen.github.io/distributed-algorithms/)（24 篇） | 1978–2026 共识、时钟、事务与亚稳态的协议起源与工业源码分叉 | 覆盖 11 个唯一章节 | [DIST-06｜Raft 设计](https://zyaochen.github.io/distributed-algorithms/06-raft-design/) ↔ `SimpleFailover.tla`；[DIST-14｜锁与租约](https://zyaochen.github.io/distributed-algorithms/14-locks-leases-fencing/) ↔ `LeaseFencing.tla`；[DIST-18｜TLA+ 与 DST](https://zyaochen.github.io/distributed-algorithms/18-verification-testing/) ↔ `CIWorkflow.tla` + `mini_chaos_dst`；[DIST-23｜亚稳态控制](https://zyaochen.github.io/distributed-algorithms/23-metastable-overload-control/) ↔ `retry_storm` |
-| [《世界级生产事故解剖录》](https://zyaochen.github.io/outage-anatomy/)（23 篇） | 2012–2025 共 22 起公开生产事故的逐分钟全栈时间线与跨层级联解剖 | 覆盖 13 个唯一章节 | [PM-11｜GitHub 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/) ↔ `RegionFailover.tla`；[PM-09｜AWS DNS 竞态](https://zyaochen.github.io/outage-anatomy/09-aws-useast1-2025-dynamodb-dns/) ↔ `LeaseFencing.tla`；[PM-05｜特征翻倍](https://zyaochen.github.io/outage-anatomy/05-cloudflare-2025-bot-feature/) ↔ `ConfigRollout.tla`；[PM-13｜Slack 亚稳态](https://zyaochen.github.io/outage-anatomy/13-slack-2021-tgw-metastable/) ↔ `retry_storm`；[PM-18｜CrowdStrike](https://zyaochen.github.io/outage-anatomy/18-crowdstrike-2024-kernel-bsod/) ↔ `CIWorkflow.tla` |
-| [《SRE 架构评审与故障推演》](https://zyaochen.github.io/sre-review-drills/)（11 篇 50 题） | 覆盖 12 层基础设施的开放评审推演、快速量级估算与三档考官标尺 | 覆盖 7 个唯一章节 | [DRILL-01｜多活单元化](https://zyaochen.github.io/sre-review-drills/01-multi-region-cell-failover/) ↔ `cell_failover`；[DRILL-03｜在线迁移](https://zyaochen.github.io/sre-review-drills/03-database-ha-online-migration/) ↔ `DualWriteMigration.tla`；[DRILL-05｜控制回路](https://zyaochen.github.io/sre-review-drills/05-metastable-control-loops/) ↔ `retry_storm` + `hpa_oscillation`；[DRILL-08｜证书自锁](https://zyaochen.github.io/sre-review-drills/08-security-lockout-obs-blind/) ↔ `CertRotationLock.tla`；[DRILL-10｜万卡 AI](https://zyaochen.github.io/sre-review-drills/10-ai-training-inference-agents/) ↔ `ai_training_ettr` |
+| 《分布式算法演进录》（24 篇） | 1978–2026 共识、时钟、事务与亚稳态的协议起源与工业源码分叉 | 覆盖 11 个唯一章节 | DIST-06｜Raft 设计 ↔ `SimpleFailover.tla`；DIST-14｜锁与租约 ↔ `LeaseFencing.tla`；DIST-18｜TLA+ 与 DST ↔ `CIWorkflow.tla` + `mini_chaos_dst`；DIST-23｜亚稳态控制 ↔ `retry_storm` |
+| 《世界级生产事故解剖录》（23 篇） | 2012–2025 共 22 起公开生产事故的逐分钟全栈时间线与跨层级联解剖 | 覆盖 13 个唯一章节 | PM-11｜GitHub 脑裂 ↔ `RegionFailover.tla`；PM-09｜AWS DNS 竞态 ↔ `LeaseFencing.tla`；PM-05｜特征翻倍 ↔ `ConfigRollout.tla`；PM-13｜Slack 亚稳态 ↔ `retry_storm`；PM-18｜CrowdStrike ↔ `CIWorkflow.tla` |
+| 《SRE 架构评审与故障推演》（11 篇 50 题） | 覆盖 12 层基础设施的开放评审推演、快速量级估算与三档考官标尺 | 覆盖 7 个唯一章节 | DRILL-01｜多活单元化 ↔ `cell_failover`；DRILL-03｜在线迁移 ↔ `DualWriteMigration.tla`；DRILL-05｜控制回路 ↔ `retry_storm` + `hpa_oscillation`；DRILL-08｜证书自锁 ↔ `CertRotationLock.tla`；DRILL-10｜万卡 AI ↔ `ai_training_ettr` |
 | 《可靠性形式化验证与故障仿真》（本卷，18 篇） | 10 套双配置 TLA+ 状态机 + 11 个纯标准库 DES 仿真，把可靠性推进到机器可证明 | 编外收官卷（向下覆盖 12 正传与多 Agent 仲裁） | 承接前三卷协议不变量、真实事故与评审假说，产出可一键复现的反例与相变阈值，回填正传工程落点 |
 
-### 4.2 十二卷 SRE 正传 × 本卷验证载体精确反查总表
+### 4.2 十二大基础设施域 × 本卷验证载体反查总表
 
 当你阅读十二卷 SRE 正传并希望亲手运行对应故障的机器证明或相变仿真，或者在本卷跑完反例后需要查阅生产级参数配置与值班 Runbook，请按本表双向跳转（全部链接均与 12 本正传真实目录逐一核对）：
 
 | SRE 正传卷名 | 已覆唯一章 | 对应本卷篇目与可执行载体 | 精确回链的核心工程落地章节 |
 |---|---:|---|---|
-| [SRE-Control](https://zyaochen.github.io/sre-control/) | 15 章 | `VER-06` (`ConfigRollout.tla`)、`VER-08`–`VER-15` (8 DES) | [CTL-03｜亚稳态故障](https://zyaochen.github.io/sre-control/03-metastable-failures/)、[CTL-05｜自适应并发](https://zyaochen.github.io/sre-control/05-adaptive-concurrency/)、[CTL-09｜自动扩缩环](https://zyaochen.github.io/sre-control/09-autoscaling-loops/) |
-| [SRE-Data](https://zyaochen.github.io/sre-data/) | 11 章 | `VER-01`–`VER-05` (5 TLA+)、`VER-10`/11/14/16 | [DATA-07｜租约防脑裂](https://zyaochen.github.io/sre-data/07-clock-lease-fencing/)、[DATA-09｜2PC 与 Saga](https://zyaochen.github.io/sre-data/09-2pc-saga-outbox/)、[DATA-11｜在线双写](https://zyaochen.github.io/sre-data/11-sharding-online-ddl/) |
-| [SRE-Runtime](https://zyaochen.github.io/sre-runtime/) | 9 章 | `VER-02`/04–06、`VER-08`–10、`VER-12` | [RT-01｜JVM 与 GC 停顿](https://zyaochen.github.io/sre-runtime/01-jvm-memory-gc-sre/)、[RT-09｜客户端连接池](https://zyaochen.github.io/sre-runtime/09-http-grpc-client-pooling/)、[RT-15｜持久化工作流](https://zyaochen.github.io/sre-runtime/15-durable-execution-workflows/) |
-| [SRE-RunBook](https://zyaochen.github.io/sre-runbook/) | 8 章 | `VER-01`/03/06、`VER-08`–11/13/14/16 | [SRE-10｜容量与排队](https://zyaochen.github.io/sre-runbook/10-capacity-overload/)、[SRE-12｜多活单元化](https://zyaochen.github.io/sre-runbook/12-multi-active-cells/)、[SRE-15｜依赖治理](https://zyaochen.github.io/sre-runbook/15-dependency-governance/) |
-| [SRE-Platform](https://zyaochen.github.io/sre-platform/) | 7 章 | `VER-01`/04/06/07/14/16 | [PLT-05｜CI/CD 自依赖](https://zyaochen.github.io/sre-platform/05-cicd-pipeline-resilience/)、[PLT-08｜Break-Glass](https://zyaochen.github.io/sre-platform/08-break-glass-emergency-delivery/)、[PLT-09｜多集群 Cell](https://zyaochen.github.io/sre-platform/09-multi-cluster-fleet-architecture/) |
-| [SRE-AI Infra](https://zyaochen.github.io/sre-ai-infra/) | 7 章 | `VER-08`、`VER-12`、`VER-15` (`ai_training_ettr` + `ai_inference_pd`) | [AI-07｜Checkpoint 与 ETTR](https://zyaochen.github.io/sre-ai-infra/07-checkpoint-orchestration-ettr/)、[AI-10｜PD 分离部署](https://zyaochen.github.io/sre-ai-infra/10-prefill-decode-disaggregation/) |
-| [SRE-Security](https://zyaochen.github.io/sre-security/) | 4 章 | `VER-07` (`CertRotationLock.tla`) | [SEC-04｜全自动证书轮换](https://zyaochen.github.io/sre-security/04-cert-rotation-outages/)、[SEC-15｜准入 Webhook 防死锁](https://zyaochen.github.io/sre-security/15-admission-webhook-resilience/) |
-| [SRE-Network](https://zyaochen.github.io/sre-network/) | 2 章 | `VER-03` (`RegionFailover.tla`)、`VER-15` | [NET-12｜多活与跨地域网络](https://zyaochen.github.io/sre-network/12-multi-dc-ha/)、[NET-20｜万卡集群织网](https://zyaochen.github.io/sre-network/20-gpu-fabric-sre/) |
-| [SRE-Edge](https://zyaochen.github.io/sre-edge/) | 2 章 | `VER-11` (`cache_stampede`) | [EDGE-05｜多层缓存护源](https://zyaochen.github.io/sre-edge/05-multi-tier-cache-origin-shield/)、[EDGE-07｜请求合并防惊群](https://zyaochen.github.io/sre-edge/07-request-coalescing-thundering-herd/) |
-| [SRE-Facility](https://zyaochen.github.io/sre-facility/) | 1 章 | `VER-15` (`ai_training_ettr`) | [FAC-18｜GPU 机群硬件故障统计](https://zyaochen.github.io/sre-facility/18-gpu-fleet-hardware-failures/)（锚定万卡 MTBF 参数） |
-| [SRE-System](https://zyaochen.github.io/sre-system/) | 1 章 | `VER-15` (`ai_training_ettr`) | [SYS-19｜AI 存储与 Checkpoint 工程](https://zyaochen.github.io/sre-system/19-ai-storage-checkpoint/)（锚定百 GB 异步落盘内核路径） |
-| [SRE-Observability](https://zyaochen.github.io/sre-observability/) | 1 章 | `VER-08` (`des_queue`) | [OBS-01｜遥测数学基础设施与直方图分位数](https://zyaochen.github.io/sre-observability/01-telemetry-math-histograms/)（揭示均值如何掩盖重尾毛刺） |
+| SRE-Control | 15 章 | `VER-06` (`ConfigRollout.tla`)、`VER-08`–`VER-15` (8 DES) | CTL-03｜亚稳态故障、CTL-05｜自适应并发、CTL-09｜自动扩缩环 |
+| SRE-Data | 11 章 | `VER-01`–`VER-05` (5 TLA+)、`VER-10`/11/14/16 | DATA-07｜租约防脑裂、DATA-09｜2PC 与 Saga、DATA-11｜在线双写 |
+| SRE-Runtime | 9 章 | `VER-02`/04–06、`VER-08`–10、`VER-12` | RT-01｜JVM 与 GC 停顿、RT-09｜客户端连接池、RT-15｜持久化工作流 |
+| SRE-RunBook | 8 章 | `VER-01`/03/06、`VER-08`–11/13/14/16 | SRE-10｜容量与排队、SRE-12｜多活单元化、SRE-15｜依赖治理 |
+| SRE-Platform | 7 章 | `VER-01`/04/06/07/14/16 | PLT-05｜CI/CD 自依赖、PLT-08｜Break-Glass、PLT-09｜多集群 Cell |
+| SRE-AI Infra | 7 章 | `VER-08`、`VER-12`、`VER-15` (`ai_training_ettr` + `ai_inference_pd`) | AI-07｜Checkpoint 与 ETTR、AI-10｜PD 分离部署 |
+| SRE-Security | 4 章 | `VER-07` (`CertRotationLock.tla`) | SEC-04｜全自动证书轮换、SEC-15｜准入 Webhook 防死锁 |
+| SRE-Network | 2 章 | `VER-03` (`RegionFailover.tla`)、`VER-15` | NET-12｜多活与跨地域网络、NET-20｜万卡集群织网 |
+| SRE-Edge | 2 章 | `VER-11` (`cache_stampede`) | EDGE-05｜多层缓存护源、EDGE-07｜请求合并防惊群 |
+| SRE-Facility | 1 章 | `VER-15` (`ai_training_ettr`) | FAC-18｜GPU 机群硬件故障统计（锚定万卡 MTBF 参数） |
+| SRE-System | 1 章 | `VER-15` (`ai_training_ettr`) | SYS-19｜AI 存储与 Checkpoint 工程（锚定百 GB 异步落盘内核路径） |
+| SRE-Observability | 1 章 | `VER-08` (`des_queue`) | OBS-01｜遥测数学基础设施与直方图分位数（揭示均值如何掩盖重尾毛刺） |
 
 ### 4.3 按一线实战症状反向查表（30 秒定位命令与篇目）
 

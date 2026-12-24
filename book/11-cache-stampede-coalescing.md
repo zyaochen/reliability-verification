@@ -69,7 +69,7 @@ $$E[N_{\text{herd}}] \approx \lambda \cdot E[T_{\text{open}}] \approx 800 \times
 
 ### 1.3 三种缓存故障辨析与「TTL 随机抖动万能论」的失效边界
 
-架构评审中常将三类机理迥异的缓存故障混为一谈（存储内核运维细节见《SRE 数据系统》[DATA-14｜内存缓存高可用](https://zyaochen.github.io/sre-data/14-redis-cache-anomalies/)）：
+架构评审中常将三类机理迥异的缓存故障混为一谈（存储内核运维细节见《SRE 数据系统》DATA-14｜内存缓存高可用）：
 
 - **缓存雪崩（Cache Avalanche）**：成千上万个不同 Key 因批量定时写入相同固定 TTL 或整机重启而在同一时刻集中失效，根因是跨 Key 相位同步。
 - **缓存击穿 / 热 Key 惊群（Cache Breakdown / Stampede）**：单个或少数超级热 Key 过期后在短暂空窗内承受高并发穿透（$`\lambda \cdot T_{\text{open}} \gg 1`$）。
@@ -88,7 +88,7 @@ $$E[N_{\text{herd}}] \approx \lambda \cdot E[T_{\text{open}}] \approx 800 \times
 
 ### 1.4 从微观惊群到宏观亚稳态的二次点火
 
-在纯基线模型里，DB 单次耗时固定且客户端不重试，残余队列约 1 秒后仍可排空。真实线上事故之所以常被一次热 Key 过期直接打瘫半小时，是因为存在两条正反馈点火通道[[2]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)[[3]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)：其一是 DB 锁争用与 Buffer Pool 争抢使查询耗时随并发恶化（$`\Delta(N)`$ 正斜率），直接拉宽回填空窗 $`T_{\text{open}}`$ 并放进数倍穿透流量[[7]](https://brooker.co.za/blog/2021/05/24/metastable.html)；其二是上游客户端对 350–982 ms 的队尾请求触发超时重试（参见 `VER-09`），将瞬态脉冲锁死为故障撤除后仍无法自愈的亚稳态死锁[[8]](https://sre.google/sre-book/addressing-cascading-failures/)（控制论分析详见《SRE 控制工程》[CTL-03｜亚稳态故障](https://zyaochen.github.io/sre-control/03-metastable-failures/)）。
+在纯基线模型里，DB 单次耗时固定且客户端不重试，残余队列约 1 秒后仍可排空。真实线上事故之所以常被一次热 Key 过期直接打瘫半小时，是因为存在两条正反馈点火通道[[2]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)[[3]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)：其一是 DB 锁争用与 Buffer Pool 争抢使查询耗时随并发恶化（$`\Delta(N)`$ 正斜率），直接拉宽回填空窗 $`T_{\text{open}}`$ 并放进数倍穿透流量[[7]](https://brooker.co.za/blog/2021/05/24/metastable.html)；其二是上游客户端对 350–982 ms 的队尾请求触发超时重试（参见 `VER-09`），将瞬态脉冲锁死为故障撤除后仍无法自愈的亚稳态死锁[[8]](https://sre.google/sre-book/addressing-cascading-failures/)（控制论分析详见《SRE 控制工程》CTL-03｜亚稳态故障）。
 
 ---
 
@@ -408,7 +408,7 @@ func FetchWithCoalescing(ctx context.Context, g *singleflight.Group, key string)
 
 #### 2. 分布式缓存层租约：Facebook Memcache Lease（NSDI 2013）
 
-Nishtala 等人提出的 Lease 机制以一枚 64 位单调令牌同时化解跨机惊群与 Stale Set 脏写[[13]](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf)：多台无状态客户端同时读到缓存缺失时，Memcache 按 Key 限速只向第一台客户端颁发有效 Lease，通知其余客户端退避数毫秒后重读缓存，把集群级并发回源压回严格 1 次；期间若有写操作触发 `delete`，对应未决 Lease 立即作废，迟到的旧回源携过期令牌执行 `set` 时被直接拒写（详见《SRE 数据系统》[DATA-15｜缓存与数据库一致性与 Lease 租约保护机制](https://zyaochen.github.io/sre-data/15-cache-db-consistency/)）。
+Nishtala 等人提出的 Lease 机制以一枚 64 位单调令牌同时化解跨机惊群与 Stale Set 脏写[[13]](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf)：多台无状态客户端同时读到缓存缺失时，Memcache 按 Key 限速只向第一台客户端颁发有效 Lease，通知其余客户端退避数毫秒后重读缓存，把集群级并发回源压回严格 1 次；期间若有写操作触发 `delete`，对应未决 Lease 立即作废，迟到的旧回源携过期令牌执行 `set` 时被直接拒写。
 
 #### 3. 协议与网关层标准：RFC 5861、NGINX、Varnish 与边缘代理
 
@@ -422,7 +422,7 @@ proxy_cache_use_stale updating error timeout invalid_header http_500 http_502 ht
 proxy_cache_background_update on;
 ```
 
-同理，Varnish Cache 通过 VCL `beresp.grace` 后台异步请求合并 Fetch 抹平尾延迟脉冲[[16]](https://www.varnish.org/docs/users-guide/vcl-grace/)；Fastly Request Collapsing 与 Cloudflare Pingora 在全球 CDN POP 与 Origin Shield 上实现海量并发合并，并配套 Hit-for-Pass 自动放行 `private` / `Set-Cookie` 等不可缓存对象以防次生队头串行阻塞[[17]](https://www.fastly.com/documentation/guides/concepts/cache/request-collapsing/)[[18]](https://blog.cloudflare.com/pingora-open-source/)（详见《SRE 边缘与端侧可靠性》[EDGE-07｜请求合并与回源惊群治理](https://zyaochen.github.io/sre-edge/07-request-coalescing-thundering-herd/)）。
+同理，Varnish Cache 通过 VCL `beresp.grace` 后台异步请求合并 Fetch 抹平尾延迟脉冲[[16]](https://www.varnish.org/docs/users-guide/vcl-grace/)；Fastly Request Collapsing 与 Cloudflare Pingora 在全球 CDN POP 与 Origin Shield 上实现海量并发合并，并配套 Hit-for-Pass 自动放行 `private` / `Set-Cookie` 等不可缓存对象以防次生队头串行阻塞[[17]](https://www.fastly.com/documentation/guides/concepts/cache/request-collapsing/)[[18]](https://blog.cloudflare.com/pingora-open-source/)。
 
 #### 4. Redis 应用层双过期时间（逻辑 TTL + 物理硬 TTL）封装
 
@@ -432,14 +432,7 @@ proxy_cache_background_update on;
 
 ![生产级缓存防惊群架构选型决策树：从多 Key 雪崩到单热 Key 零尾延迟](assets/11-cache-stampede-coalescing/fig-06.svg)
 
-图 6 将工程选型收敛为四条实操原则：多 Key 批量同步失效靠 `±15%–25%` TTL 抖动与预热；可容忍秒级软陈旧的超级热 Key 首选双 TTL XFetch（$`\beta \in [1.0, 1.8]`$）或代理层 SWR + `updating` 配合 Singleflight 备用保护冷 Key；不允许返旧值的强一致多实例读链路必须升级为一致性哈希路由、Origin Shield 或分布式 Lease；发生整群冷启动或跨区切流时（详见《SRE 控制工程》[CTL-20｜全局切流作为控制器](https://zyaochen.github.io/sre-control/20-global-traffic-shift-control/)），必须同步叠加渐进式切流、负缓存、布隆过滤器与数据库并发限流舱壁[[8]](https://sre.google/sre-book/addressing-cascading-failures/)。
-
-### 4.3 延伸阅读与跨书索引
-
-- 内存缓存内核与一致性：《SRE 数据系统》[DATA-14｜内存缓存高可用：Redis 单线程阻塞、大 Key/热 Key、穿透击穿雪崩与槽迁移](https://zyaochen.github.io/sre-data/14-redis-cache-anomalies/)、[DATA-15｜缓存与数据库一致性：Cache-Aside 并发脏写与 Lease 租约保护机制](https://zyaochen.github.io/sre-data/15-cache-db-consistency/)。
-- 边缘代理与 CDN 回源合并：《SRE 边缘与端侧可靠性》[EDGE-05｜多层 CDN 缓存与 Origin Shield](https://zyaochen.github.io/sre-edge/05-multi-tier-cache-origin-shield/)、[EDGE-07｜请求合并与回源惊群治理：Collapsed Forwarding 与 stale-while-revalidate](https://zyaochen.github.io/sre-edge/07-request-coalescing-thundering-herd/)。
-- 亚稳态动力学与冷启动切流：《SRE 控制工程》[CTL-03｜亚稳态故障：触发与维持效应、迟滞环与降载深度](https://zyaochen.github.io/sre-control/03-metastable-failures/)、[CTL-20｜全局切流作为控制器：切流速率、缓存冷启动与惊群](https://zyaochen.github.io/sre-control/20-global-traffic-shift-control/)。
-- 数据面高可用与白板推演：《SRE 工程手册》[SRE-14｜数据面高可用：数据库、缓存、KV 的副本与故障域](https://zyaochen.github.io/sre-runbook/14-data-plane-ha/)；《SRE 架构评审与故障推演》[DRILL-04｜缓存击穿、消息队列重平衡与流处理反压五题推演](https://zyaochen.github.io/sre-review-drills/04-cache-mq-streaming-overload/)。
+图 6 将工程选型收敛为四条实操原则：多 Key 批量同步失效靠 `±15%–25%` TTL 抖动与预热；可容忍秒级软陈旧的超级热 Key 首选双 TTL XFetch（$`\beta \in [1.0, 1.8]`$）或代理层 SWR + `updating` 配合 Singleflight 备用保护冷 Key；不允许返旧值的强一致多实例读链路必须升级为一致性哈希路由、Origin Shield 或分布式 Lease；发生整群冷启动或跨区切流时，必须同步叠加渐进式切流、负缓存、布隆过滤器与数据库并发限流舱壁[[8]](https://sre.google/sre-book/addressing-cascading-failures/)。
 
 ---
 
