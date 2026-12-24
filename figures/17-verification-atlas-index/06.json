@@ -1,46 +1,46 @@
 {
   "type": "state_machine",
-  "title": "四卷 SRE 编外体系协同 × 十二卷 SRE 正传全景互链拓扑",
-  "subtitle": "三卷编外姊妹书提供协议原理、真实事故与评审假说，汇入本卷机器验证后回填十二卷 SRE 正传工程基础设施",
+  "title": "从架构假说到机器证明的闭环：四层验证载体与工程护栏落地路径",
+  "subtitle": "将并发协议缺陷、真实级联模式与评审假说收敛为可执行 TLA+ 状态机与 DES 相变仿真，反哺架构防线",
   "width": 1080,
   "row_height": 185,
   "states": [
     {
-      "id": "dist",
-      "label": "分布式算法演进录",
-      "sub": "24 篇 · 共识/时钟/事务原理与源码分叉",
+      "id": "proto",
+      "label": "分布式协议不变量",
+      "sub": "租约、共识任期、Fencing 与提交顺序约束",
       "row": 0,
       "col": 0,
       "tone": "purple"
     },
     {
-      "id": "pm",
-      "label": "世界级生产事故解剖录",
-      "sub": "23 篇 · 22 起公开事故逐分钟跨层复盘",
+      "id": "cascade",
+      "label": "跨层级联失效模式",
+      "sub": "脑裂、重试滞回、异常配置扩散与自锁放大",
       "row": 0,
       "col": 1,
       "tone": "red"
     },
     {
-      "id": "drill",
-      "label": "SRE 架构评审与故障推演",
-      "sub": "11 篇 50 题 · 评审标尺与快速量级估算",
+      "id": "review",
+      "label": "架构评审边界假说",
+      "sub": "变更切流、容量余量与过载阈值假设",
       "row": 0,
       "col": 2,
       "tone": "amber"
     },
     {
       "id": "ver",
-      "label": "可靠性形式化验证与故障仿真（本卷）",
-      "sub": "17 篇 · 9 套 TLA+ × 10 个 DES 机器可证明收官",
+      "label": "可执行验证中枢（TLA+ × DES）",
+      "sub": "10 套双配置 TLC 状态机 × 11 个确定性 DES 仿真器",
       "row": 1,
       "col": 1,
       "tone": "green"
     },
     {
-      "id": "canon",
-      "label": "SRE 正传十二书（核心工程基础设施）",
-      "sub": "RunBook / Network / System / Data / Security / Obs / Control / Facility / AI / Runtime / Platform / Edge",
+      "id": "guard",
+      "label": "生产架构与控制面硬护栏",
+      "sub": "单调 Epoch / 分环熔断 / 重试预算 / 仲裁安全壳 / 门禁回归",
       "row": 2,
       "col": 1,
       "tone": "blue",
@@ -49,37 +49,32 @@
   ],
   "transitions": [
     {
-      "from": "dist",
+      "from": "proto",
       "to": "ver",
-      "label": "协议不变量（11 章）",
+      "label": "提取状态不变量",
       "tone": "purple",
       "curve": 45
     },
     {
-      "from": "pm",
+      "from": "cascade",
       "to": "ver",
-      "label": "真实级联（13 章）",
+      "label": "建模放大动力学",
       "tone": "red",
       "curve": 0
     },
     {
-      "from": "drill",
+      "from": "review",
       "to": "ver",
-      "label": "推演假说（7 章）",
+      "label": "检验临界边界",
       "tone": "amber",
       "curve": -45
     },
     {
       "from": "ver",
-      "to": "canon",
-      "label": "安全证明与相变阈值双向回填 12 正传（68 唯一章）",
-      "tone": "green",
+      "to": "guard",
+      "label": "Buggy 反例 → Fixed 零违背 → 落地工程护栏",
+      "tone": "blue",
       "curve": 0
     }
-  ],
-  "guards": [
-    "VER-01..16 已建立 174 条跨书链接，覆盖 12 本正传（68 唯一章）与 3 本编外姊妹卷（31 唯一章），合计 99 个唯一目标章节",
-    "阅读完整链路：查协议原理去《算法演进录》→ 看真实失效去《事故解剖录》→ 练评审权衡去《架构评审推演》→ 跑机器证明用本卷 → 落地 Runbook 回正传十二书"
-  ],
-  "note": "本卷为四卷 SRE 编外体系的收官卷，与其余三卷编外专著及十二卷 SRE 正传构成 16 卷立体互链知识网络。"
+  ]
 }

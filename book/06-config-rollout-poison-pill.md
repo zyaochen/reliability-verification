@@ -341,12 +341,12 @@ TLC 返回 PASS 证明的是「在规约刻画的抽象世界里，安全不变�
 
 ### 4.1 诚实拆解 `ConfigRollout.tla` 的六道抽象边界
 
-1. **金丝雀流量代表性与潜伏型异常配置边界**：`PushCanary` 用确定性分支假设异常配置在金丝雀上必然立即崩溃。但真实异常配置常依赖特定低频请求特征、边缘编码或大客户策略组合触发（如 Fastly 2021[[2]](https://www.fastly.com/blog/summary-of-june-8-outage)）。若金丝雀只接内部或合成流量，异常配置会在金丝雀伪装为 `"Healthy"` 骗取 `ApproveCanary`。生产金丝雀必须采样具有统计代表性的真实流量切片，并结合序贯假设检验控制漏检率[[16]](https://sre.google/workbook/canarying-releases/)，详见 CTL-15｜金丝雀的统计判定。
+1. **金丝雀流量代表性与潜伏型异常配置边界**：`PushCanary` 用确定性分支假设异常配置在金丝雀上必然立即崩溃。但真实异常配置常依赖特定低频请求特征、边缘编码或大客户策略组合触发（如 Fastly 2021[[2]](https://www.fastly.com/blog/summary-of-june-8-outage)）。若金丝雀只接内部或合成流量，异常配置会在金丝雀伪装为 `"Healthy"` 骗取 `ApproveCanary`。生产金丝雀必须采样具有统计代表性的真实流量切片，并结合序贯假设检验控制漏检率[[16]](https://sre.google/workbook/canarying-releases/)，详见 。
 2. **隐蔽旁路同步通道边界**：规约假定 `PublishConfig` 是全网唯一入口，但现实中数据库周期导出的特征文件（Cloudflare 2025[[5]](https://blog.cloudflare.com/18-november-2025-outage/)）、跨区异步复制的配额策略表（Google Cloud 2025[[4]](https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW)）与安全通道文件（CrowdStrike 2024[[3]](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)）常绕开发布控制面直推全球。任何能改写关键路径执行流的数据同步都必须收拢进同一套波次状态机。
 3. **带内回滚自依赖边界**：`RollbackCell(c)` 假设崩溃中的单元仍可接收控制面下发的 `lastGoodVer`。一旦异常配置撤回骨干 BGP 路由（Cloudflare 2022[[14]](https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/)）、令配置拉取进程在启动期 CrashLoop 或令内核态直接蓝屏（CrowdStrike 2024[[3]](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf)），控制面通往受害节点的带内通信链路会被异常配置亲手剪断，远端回滚彻底瘫痪，必须依靠节点本地自愈或带外应急通道破局。
 4. **回滚本身非绝对安全边界**：AWS Builders' Library 明确指出，回滚本质上是反方向的新发布[[8]](https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/)——若新配置期间已写入不可逆 Schema、新二进制已移除旧配置项，或集群存在类似 Knight Capital 2012 年的漏发漂移，不对称回滚反而会放大故障。
 5. **慢速异常配置与 Bake Time 观测滞后边界**：模型将健康变化压缩进单步原子转移，省略了物理时间。针对缓慢内存泄漏、连接池渐进耗尽或缓存命中率缓降等慢速异常配置，金丝雀必须设立足够覆盖故障时间常数的强制 Bake Time，且健康探针须覆盖 CPU、堆内存斜率、GC 停顿与 P99 尾延迟而非仅盯 5xx[[17]](https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)。
-6. **单 Cell 内部非原子与进程内配置撕裂边界**：真实 Cell 含数百台实例且进程常订阅多份关联配置；若进程热重载缺少原子不可变快照替换（RCU / Atomic Pointer Swap），请求会读到「旧路由配新鉴权」的内存撕裂态，详见 RT-18｜热配置加载、SDK 依赖与进程内故障半径。
+6. **单 Cell 内部非原子与进程内配置撕裂边界**：真实 Cell 含数百台实例且进程常订阅多份关联配置；若进程热重载缺少原子不可变快照替换（RCU / Atomic Pointer Swap），请求会读到「旧路由配新鉴权」的内存撕裂态，详见 依赖与进程内故障半径。
 
 ### 4.2 经典异常配置事故与工业级配置推送系统的防线对照
 
@@ -358,7 +358,7 @@ TLC 返回 PASS 证明的是「在规约刻画的抽象世界里，安全不变�
 
 - **Meta Configerator（消灭旁路 + 统一波次 + 本地磁盘快照）**：Tang 等人（SOSP 2015）介绍 Meta 将数十万项配置统一收敛进单一 Config-as-Code 仓库与语义校验流水线，强制走「沙箱 → 单小流量集群 → 逐区域扩展」的硬金丝雀波次，并在宿主机本地磁盘缓存 LKG 快照，确保全局配置控制面彻底宕机时业务重启仍维持静态稳定[[9]](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)[[12]](https://research.facebook.com/publications/holistic-configuration-management-at-facebook/)。
 - **Envoy xDS 协议（严格单调 `version_info` + 数据面 `ACK/NACK` 拒收）**：Envoy xDS 每次下发 `DiscoveryResponse` 携带严格单调的 `version_info` 与唯一 `nonce`[[7]](https://www.envoyproxy.io/docs/envoy/latest/api-docs/xds_protocol)。数据面先在内存沙箱完整校验并预构建路由图谱，校验通过才原子切指针并回传新 `version_info` 的 `ACK`；一旦发现非法或越界配置，原地拒收、继续用旧 LKG 无损服务，并回传携带旧 `version_info` 与 `error_detail` 的 `NACK` 触发控制面熔断。
-- **AWS AppConfig 与 hands-off 多波次流水线**：AWS 将不可变单调版本、JSON Schema/Lambda 语义校验、按 AZ/Region 隔离的渐进部署策略、强制 `FinalBakeTimeInMinutes` 与 CloudWatch 告警自动回滚整合为托管状态机[[17]](https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)[[18]](https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-aws-appconfig.html)。云原生渐进交付与大规模 GitOps 协调详见 CTL-14｜渐进发布控制器 与 PLT-07｜大规模 GitOps 协调运维。
+- **AWS AppConfig 与 hands-off 多波次流水线**：AWS 将不可变单调版本、JSON Schema/Lambda 语义校验、按 AZ/Region 隔离的渐进部署策略、强制 `FinalBakeTimeInMinutes` 与 CloudWatch 告警自动回滚整合为托管状态机[[17]](https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/)[[18]](https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-aws-appconfig.html)。云原生渐进交付与大规模 GitOps 协调详见 GitOps 协调运维。
 
 ### 4.3 控制面与数据面双端落地的四类标准工程约定
 
@@ -407,7 +407,7 @@ func (c *RolloutController) AuthorizeCellVersion(cell CellID) (uint64, error) {
 - **季度清点并物理封堵「伪装成数据的动态配置旁路」**：把 WAF 规则、BGP 策略、特征文件、配额策略表与内核内容包全部登记为一级发布资产，通过 IAM 与网络策略撤销上游作业直写全球广播总线的权限。
 - **彻底删除常驻 `--skip-canary` 参数，紧急变更走「双人审批缩窄 Bake Time」**：即使面对 P0 止损，也只允许经双人审批将金丝雀烘烤时长从 30 分钟压至 2 分钟（至少完成 1 个真实流量金丝雀节点加载存活与零 NACK 核验），绝不把 `EnableCanaryGate` 置为 `FALSE`。
 - **把 TLC 5 步反例与断网 LKG 自愈固化为 CI 并发测试与月度演练**：将第 3.2 节的 5 步反例编入控制面 CI——在金丝雀注入崩溃的同时并发向 `cell_a` 发起推/拉请求并断言必须被硬守卫拦截；同时每月在金丝雀单元执行断网异常配置演练，实测本地 `lkg.cfg` 看门狗能否在 1 次重启周期内自主回退。如何将 TLA+ 反例持续接入确定性故障仿真 CI 流水线，将在 [VER-16](./16-from-spec-to-dst-ci.md) 系统展开。
-- **架构评审必答两问**：每次评审全局配置或规则热推设计时，追问设计者两句话——第一，当语法合法但致崩的异常配置进入发布流，哪一行强一致守卫代码保证它在金丝雀拿到当前版本健康签章前绝不可能流向第二个生产单元；第二，若该异常配置在启动第 1 秒即致节点断网崩溃，节点如何不依赖远端控制面自主回到 LKG。配合练习 DRILL-07｜IaC 爆炸半径、多集群升级与零依赖冷启动五题推演 可巩固白板推演直觉；而在下一篇 [VER-07](./07-cert-rotation-webhook-lockout.md) 中，我们将剖析另一类高危控制面依赖环路——短周期 TLS 证书轮换与 Kubernetes 准入 Webhook 耦合时，单步替换信任包如何在 5 步内把整个集群反锁在门外。
+- **架构评审必答两问**：每次评审全局配置或规则热推设计时，追问设计者两句话——第一，当语法合法但致崩的异常配置进入发布流，哪一行强一致守卫代码保证它在金丝雀拿到当前版本健康签章前绝不可能流向第二个生产单元；第二，若该异常配置在启动第 1 秒即致节点断网崩溃，节点如何不依赖远端控制面自主回到 LKG。配合练习 爆炸半径、多集群升级与零依赖冷启动五题推演 可巩固白板推演直觉；而在下一篇 [VER-07](./07-cert-rotation-webhook-lockout.md) 中，我们将剖析另一类高危控制面依赖环路——短周期 TLS 证书轮换与 Kubernetes 准入 Webhook 耦合时，单步替换信任包如何在 5 步内把整个集群反锁在门外。
 
 ---
 

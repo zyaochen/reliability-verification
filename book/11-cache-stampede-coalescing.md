@@ -69,7 +69,7 @@ $$E[N_{\text{herd}}] \approx \lambda \cdot E[T_{\text{open}}] \approx 800 \times
 
 ### 1.3 三种缓存故障辨析与「TTL 随机抖动万能论」的失效边界
 
-架构评审中常将三类机理迥异的缓存故障混为一谈（存储内核运维细节见《SRE 数据系统》DATA-14｜内存缓存高可用）：
+架构评审中常将三类机理迥异的缓存故障混为一谈（存储内核运维细节见《SRE 数据系统》）：
 
 - **缓存雪崩（Cache Avalanche）**：成千上万个不同 Key 因批量定时写入相同固定 TTL 或整机重启而在同一时刻集中失效，根因是跨 Key 相位同步。
 - **缓存击穿 / 热 Key 惊群（Cache Breakdown / Stampede）**：单个或少数超级热 Key 过期后在短暂空窗内承受高并发穿透（$`\lambda \cdot T_{\text{open}} \gg 1`$）。
@@ -88,7 +88,7 @@ $$E[N_{\text{herd}}] \approx \lambda \cdot E[T_{\text{open}}] \approx 800 \times
 
 ### 1.4 从微观惊群到宏观亚稳态的二次点火
 
-在纯基线模型里，DB 单次耗时固定且客户端不重试，残余队列约 1 秒后仍可排空。真实线上事故之所以常被一次热 Key 过期直接打瘫半小时，是因为存在两条正反馈点火通道[[2]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)[[3]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)：其一是 DB 锁争用与 Buffer Pool 争抢使查询耗时随并发恶化（$`\Delta(N)`$ 正斜率），直接拉宽回填空窗 $`T_{\text{open}}`$ 并放进数倍穿透流量[[7]](https://brooker.co.za/blog/2021/05/24/metastable.html)；其二是上游客户端对 350–982 ms 的队尾请求触发超时重试（参见 `VER-09`），将瞬态脉冲锁死为故障撤除后仍无法自愈的亚稳态死锁[[8]](https://sre.google/sre-book/addressing-cascading-failures/)（控制论分析详见《SRE 控制工程》CTL-03｜亚稳态故障）。
+在纯基线模型里，DB 单次耗时固定且客户端不重试，残余队列约 1 秒后仍可排空。真实线上事故之所以常被一次热 Key 过期直接打瘫半小时，是因为存在两条正反馈点火通道[[2]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)[[3]](https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf)：其一是 DB 锁争用与 Buffer Pool 争抢使查询耗时随并发恶化（$`\Delta(N)`$ 正斜率），直接拉宽回填空窗 $`T_{\text{open}}`$ 并放进数倍穿透流量[[7]](https://brooker.co.za/blog/2021/05/24/metastable.html)；其二是上游客户端对 350–982 ms 的队尾请求触发超时重试（参见 `VER-09`），将瞬态脉冲锁死为故障撤除后仍无法自愈的亚稳态死锁[[8]](https://sre.google/sre-book/addressing-cascading-failures/)（控制论分析详见《SRE 控制工程》）。
 
 ---
 

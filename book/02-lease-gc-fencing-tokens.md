@@ -347,7 +347,7 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 1. **有限界与同客户端并发写假设**：规约将客户端限定在 `{"c1", "c2"}`，并用 `pendingWrite[c] = 0` 约束每客户端同时至多一条在途写。真实主节点往往是多协程并发写入，若任期内部不串行化，两条携带相同令牌的写请求仍会在存储端乱序覆盖。因此 Fencing Token 只解决「跨任期僵尸写隔离」，任期内部并发写仍需主节点串行队列或行级乐观锁（`version = old_version + 1`）保序。
 2. **锁服务跨崩溃单调持久化假设**：`lockToken' = lockToken + 1` 假定发号器永不回卷。若用单机内存 Redis 发号且重启丢 AOF，`lockToken` 倒退回低于存储端 `maxToken` 会导致新主合法写入被误杀；异步主从切换丢锁键甚至可能重发相同号[[14]](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)。因此发号器必须建在 Raft/Paxos/ZAB 多数派复制状态机上并使用 64 位无符号整数空间。
 3. **单一原子存储节点的假设**：规约把存储抽象为单一原子变量对 `(storageVal, maxToken)`，生产中常在三处被打破：
-   - **主从异步切换丢水位**：MySQL 主库刚写 `maxToken = 105` 便宕机、异步 binlog 未到从库，升主后水位退回 104，迟到的 104 僵尸写将穿透栅栏。水位元数据表须开启 Raft 或半同步 `AFTER_SYNC` 无损切换，与 PM-11｜GitHub 2018 43 秒闪断与 MySQL 脑裂。
+ - **主从异步切换丢水位**：MySQL 主库刚写 `maxToken = 105` 便宕机、异步 binlog 未到从库，升主后水位退回 104，迟到的 104 僵尸写将穿透栅栏。水位元数据表须开启 Raft 或半同步 `AFTER_SYNC` 无损切换，与 2018 43 秒闪断与 MySQL 脑裂。
    - **多存储分片 / 跨异构存储写**：临界区涉及多个分片或先写库再写对象存储时，每一个写入目标都必须独立持久校验 `maxToken`，不能留下无栅栏旁门。
    - **内存级非持久水位**：若 `maxToken` 只放内存不随数据同事务落盘，存储进程重启即清空水位，放行在途旧包。
 4. **活性（Liveness）与无活锁假设**：双配置仅检验安全性，未验证活性。若 TTL 设得过短导致续约频繁超时，集群会陷入「抢租 → 超时 → 被 Fencing 拒写」的活锁风暴——零数据损坏但吞吐归零。工程上通常要求续约周期 $`T_{\text{renew}} \le T_{\text{lease}} / 3`$ 且 GC P99.9 远小于 $`T_{\text{lease}}`$，运行时停顿治理。
@@ -363,9 +363,9 @@ LeaseFencing.tla + LeaseFencingFixed.cfg: PASS | generated=803 distinct=421 dept
 
 - **Google Chubby（Sequencer 标杆）**：Burrows 在 OSDI 2006 论文中明确把 Chubby 锁定位为「建议性锁」[[3]](https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf)。持锁客户端可申请包含锁路径、模式与 64 位单调 generation 的 Sequencer 附带给下游文件服务器校验；对于无法改协议的遗留服务虽提供最长 1 分钟的 `lock-delay` 延迟放锁，但作者明确警告那只是降概率权宜之计，唯独存储端验 Sequencer 才保证安全不变量。
 - **Apache ZooKeeper（临时顺序节点与 `zxid`）**：ZooKeeper 通过 ZAB 维持全局 64 位单调 `zxid`，临时顺序节点也具严格单调序号[[4]](https://www.usenix.org/legacy/event/atc10/tech/full_papers/Hunt.pdf)。最常见的生产误用是仅靠 Watcher 监听会话断开便直写外部数据库——Full GC 同样会冻结 Watcher 回调，架构上退化为 `LeaseFencingBuggy.cfg`。
-- **etcd v3（`CreateRevision` 与 `Txn`）**：etcd v3 由 Raft MVCC 为每次写分配全局单调 64 位 `Revision`[[5]](https://etcd.io/docs/v3.5/learning/data_model/)，客户端经 `LeaseGrant`/`KeepAlive` 竞得锁键后获得唯一 `CreateRevision`[[15]](https://etcd.io/docs/v3.5/learning/api/)。同集群写可用 `Txn If(CreateRevision(lockKey) == myToken)` 在单条 Raft 日志内完成验号落盘；跨到外部数据库时必须透传该版本号，元数据控制面陷阱详见 DATA-08｜元数据控制面高可用。
-- **Kubernetes Lease 与控制器选主**：`coordination.k8s.io/v1` 的 `Lease` 对象与 `client-go leaderelection` 通过 `renewTime` 续约并在切主时递增 `leaseTransitions`[[16]](https://kubernetes.io/docs/concepts/architecture/leases/)。修改 K8s 资源可借 `resourceVersion` 乐观锁，但调用外部云 API 时若缺代际校验，旧主滞后指令仍会与新主冲突；AWS Builders' Library 同样强调选主租约只降并发频率，护数据必须靠单调令牌或条件写[[17]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)，详见 CTL-12｜协调循环与自动化爆炸半径。
-- **Redis Redlock 论战与真实定位**：Redis 官方文档已将 Redlock 与 Kleppmann 质疑并列呈现[[14]](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)。Redlock 依赖多台独立实例的物理时钟 TTL 与随机 `nonce`，既无共识状态机也无法颁发全局单调令牌[[2]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)[[11]](https://antirez.com/news/101)，应严格定位为「效率锁」；完整演进史与时钟防线可回链 DIST-14｜分布式锁、租约与防脑裂：从 Chubby 到 Redlock 论战 与 DATA-07｜物理时钟、租约与脑裂防护。
+- **etcd v3（`CreateRevision` 与 `Txn`）**：etcd v3 由 Raft MVCC 为每次写分配全局单调 64 位 `Revision`[[5]](https://etcd.io/docs/v3.5/learning/data_model/)，客户端经 `LeaseGrant`/`KeepAlive` 竞得锁键后获得唯一 `CreateRevision`[[15]](https://etcd.io/docs/v3.5/learning/api/)。同集群写可用 `Txn If(CreateRevision(lockKey) == myToken)` 在单条 Raft 日志内完成验号落盘；跨到外部数据库时必须透传该版本号，元数据控制面陷阱详见 。
+- **Kubernetes Lease 与控制器选主**：`coordination.k8s.io/v1` 的 `Lease` 对象与 `client-go leaderelection` 通过 `renewTime` 续约并在切主时递增 `leaseTransitions`[[16]](https://kubernetes.io/docs/concepts/architecture/leases/)。修改 K8s 资源可借 `resourceVersion` 乐观锁，但调用外部云 API 时若缺代际校验，旧主滞后指令仍会与新主冲突；AWS Builders' Library 同样强调选主租约只降并发频率，护数据必须靠单调令牌或条件写[[17]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)，详见 。
+- **Redis Redlock 论战与真实定位**：Redis 官方文档已将 Redlock 与 Kleppmann 质疑并列呈现[[14]](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)。Redlock 依赖多台独立实例的物理时钟 TTL 与随机 `nonce`，既无共识状态机也无法颁发全局单调令牌[[2]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)[[11]](https://antirez.com/news/101)，应严格定位为「效率锁」；完整演进史与时钟防线可映射 Chubby 到 Redlock 论战 与 。
 
 ### 4.3 存储端落地的三种标准代码约定与无条件写逃生方案
 
@@ -399,7 +399,7 @@ WHERE resource_id = :rid
 - **接口签名强制透传而非隐式上下文**：在存储客户端 SDK 与 RPC 协议（Protobuf / Thrift）中，将 `fencing_token` 设为必填字段（`required` 或服务端强校验 > 0），拒绝任何未携带或携带 0 令牌的写入请求进入受保护表。这样任何新增业务路径如果忘记传递令牌，会在单元测试与编译期直接报错，而不是退化成无保护盲写。
 - **把 `fencing_token` 单调约束写进数据库触发器或存储中间件断言**：不要把 `WHERE fencing_token <= :tok` 的约束仅仅寄托在每个研发人员自觉写对 SQL 上；在核心元数据表上可以通过数据库 `BEFORE UPDATE` 触发器或统一的存储访问拦截器强制断言 `NEW.fencing_token >= OLD.fencing_token`，一旦出现逆向写入直接抛出异常并打点告警，把 TLA+ 里的 `NoStaleWrite` 不变量直接编译成生产运行时的实时保护机制。
 - **在 CI 与混沌演练中固化「9 步反例回归用例」**：直接把第 3.2 节 TLC 发现的 9 步反例翻译成一个确定性集成测试或确定性仿真用例（在 `PrepareWrite` 后用测试钩子挂起 `c1` 的写协程、让 `c2` 完成续租落盘、再放行 `c1` 的旧写包并断言其必须收到明确拒绝且存储数据仍为 `c2` 的值）。这套「先让 TLC 找最短反例，再把反例固化为代码级回归测试与确定性仿真种子」的完整链路流水线，将在 [VER-16](./16-from-spec-to-dst-ci.md) 中进一步展开。
-- **在架构评审与故障推演中前置核验「租约过期窗」**：每次评审带主从选主、定时调度或双写迁移的方案时，直接抛出「如果当前主节点在检查完租约后的下一微秒进入 30 秒 Full GC，存储层凭什么拒收它的迟到写入」这一必答题，对照本文决策树逐项确认发号器单调性与存储端校验点。关于数据库高可用与在线切换中的白板推演方法，可配合练习 DRILL-03｜数据库高可用、在线迁移与冷备 RTO 五题推演；而在下一篇 [VER-03](./03-region-failover-split-brain.md) 中，我们将把单节点租约与僵尸写问题进一步放大到跨地域（Multi-Region）网络分区场景，用 TLC 验证当两个区域互相失联时，为什么缺乏外部仲裁任期必然触发双活脑裂。
+- **在架构评审与故障推演中前置核验「租约过期窗」**：每次评审带主从选主、定时调度或双写迁移的方案时，直接抛出「如果当前主节点在检查完租约后的下一微秒进入 30 秒 Full GC，存储层凭什么拒收它的迟到写入」这一必答题，对照本文决策树逐项确认发号器单调性与存储端校验点。关于数据库高可用与在线切换中的白板推演方法，可配合练习 RTO 五题推演；而在下一篇 [VER-03](./03-region-failover-split-brain.md) 中，我们将把单节点租约与僵尸写问题进一步放大到跨地域（Multi-Region）网络分区场景，用 TLC 验证当两个区域互相失联时，为什么缺乏外部仲裁任期必然触发双活脑裂。
 
 ---
 

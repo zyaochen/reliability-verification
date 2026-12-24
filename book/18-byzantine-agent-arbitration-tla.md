@@ -33,7 +33,7 @@
 
 ### 1.1 控制面盲区：$`N = 3, f = 1`$ 拜占庭临界陷阱与虚假法定人数
 
-古典分布式共识把故障严格区分为「崩溃停止（Crash-Stop）」与「拜占庭任意行为（Byzantine）」两类[[1]](https://lamport.azurewebsites.net/pubs/byz.pdf)（算法谱系可对照《分布式算法演进录》）。崩溃模型下，3 个节点只要有 2 个存活就能达成多数派；但一旦允许故障节点主动撒谎、向不同接收者发送伪造声明或抢在诚实节点前提交极具说服力的错误结论，Lamport、Shostak 与 Pease 在 1982 年证明的无签名下界立刻生效：容忍 $`f`$ 个拜占庭叛徒至少需要 $`N \ge 3f + 1`$ 个节点，当 $`N = 3, f = 1`$ 时不存在仅靠节点间消息交换就能保证一致安全性的无鉴证协议[[1]](https://lamport.azurewebsites.net/pubs/byz.pdf)[[2]](https://lamport.azurewebsites.net/pubs/reaching.pdf)。
+古典分布式共识把故障严格区分为「崩溃停止（Crash-Stop）」与「拜占庭任意行为（Byzantine）」两类[[1]](https://lamport.azurewebsites.net/pubs/byz.pdf)（算法谱系可对照）。崩溃模型下，3 个节点只要有 2 个存活就能达成多数派；但一旦允许故障节点主动撒谎、向不同接收者发送伪造声明或抢在诚实节点前提交极具说服力的错误结论，Lamport、Shostak 与 Pease 在 1982 年证明的无签名下界立刻生效：容忍 $`f`$ 个拜占庭叛徒至少需要 $`N \ge 3f + 1`$ 个节点，当 $`N = 3, f = 1`$ 时不存在仅靠节点间消息交换就能保证一致安全性的无鉴证协议[[1]](https://lamport.azurewebsites.net/pubs/byz.pdf)[[2]](https://lamport.azurewebsites.net/pubs/reaching.pdf)。
 
 面向生产事故的 LLM Agent 委员会面临的恰恰是典型的拜占庭威胁面，而非温和的崩溃故障：
 
@@ -64,7 +64,7 @@ $$P_{\text{unsafe}}^{\text{maj}}(q, \beta) = (1 - \beta)\bigl(3 r_0(q)^2 - 2 r_0
 
 ### 1.3 为什么必须「TLA+ 形式化状态机 + DES 离散事件仿真」双轴联合验证
 
-针对多 Agent 自动自愈系统的安全评审，常规手段只能覆盖冰山一角：单元测试只覆盖程序员想得到的正常分支；红队 Prompt 评测只能证明「某几十条已知注入样本被拦住了」，无法证明协议状态机里不存在绕过门控的隐蔽路径；而静态数学期望公式则看不到异步抢答、探针超时与安全遏制切换之间的时间竞态（关于线上故障的复现实验方法，可参阅《生产故障现场取证与排障实录》）。
+针对多 Agent 自动自愈系统的安全评审，常规手段只能覆盖冰山一角：单元测试只覆盖程序员想得到的正常分支；红队 Prompt 评测只能证明「某几十条已知注入样本被拦住了」，无法证明协议状态机里不存在绕过门控的隐蔽路径；而静态数学期望公式则看不到异步抢答、探针超时与安全遏制切换之间的时间竞态（关于线上故障的复现实验方法，可参阅）。
 
 因此，验证拜占庭多 Agent 告警仲裁必须采用正交的双验证轴：
 - **控制面协议安全性交给 TLA+ / TLC 全状态空间穷举**：无论拜占庭 Agent 在哪一步被劫持、按何种顺序抢答、是否尝试伪造未签名探针、或者试图把上一轮 Epoch 的合法签名回执重放到新一轮仲裁，TLC 都会用广度优先搜索（BFS）穷举全部可达状态，要么在几秒内打出最短反例轨迹，要么给出有限模型下全路径零违背的机器证明[[8]](https://lamport.azurewebsites.net/tla/book.html)[[9]](https://lamport.azurewebsites.net/tla/tools.html)[[10]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。

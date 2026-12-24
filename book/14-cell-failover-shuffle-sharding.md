@@ -29,7 +29,7 @@
 
 在线多租户平台扩张到千万级 QPS 后，单体大集群与传统主备架构迟早会撞上两堵硬墙。第一堵墙是故障爆炸半径随集群规模线性膨胀：无论是一条错误配置、一次大客户突发流量，还是单个可用区的局部灰故障，只要租户共享无边界的计算与存储池，局部拥塞就会沿共享连接池、线程池与队列演化成全站级联雪崩[[4]](https://sre.google/sre-book/addressing-cascading-failures/)。第二堵墙是跨区容灾切流本身的反噬：紧急切流一旦在收敛窗口内让新旧单元同时接纳同一租户的写入，底层状态就会发生难以自动愈合的分叉脑裂；一旦备用单元被冷启动流量或随之迁入的异常配置请求压垮，切流本身就成了把灾难跨区扩散的放大器[[5]](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/)。
 
-云原生架构界为此发展出单元化架构（Cell-Based Architecture）与组合分片隔离（Shuffle Sharding）两套互补范式[[2]](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)[[1]](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)。在《SRE 实战手册》的 SRE-12｜多活与单元化：从主备到 cell 架构、SRE-13｜流量调度与故障切换 与《SRE 平台工程》的 PLT-09｜多集群舰队架构与规模拐点 中，我们已系统论述过 Cell 的故障域边界与多集群调度。但真正把单元化与 Shuffle Sharding 搬上生产时，最致命的两类缺陷恰恰隐蔽在传统测试与容量估算的盲区里。
+云原生架构界为此发展出单元化架构（Cell-Based Architecture）与组合分片隔离（Shuffle Sharding）两套互补范式[[2]](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)[[1]](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/)。在《SRE 实战手册》的 cell 架构、《SRE 平台工程》的 中，我们已系统论述过 Cell 的故障域边界与多集群调度。但真正把单元化与 Shuffle Sharding 搬上生产时，最致命的两类缺陷恰恰隐蔽在传统测试与容量估算的盲区里。
 
 ### 1.1 控制面盲区：边缘路由异步收敛窗与跨 Cell 双写
 
@@ -360,7 +360,7 @@ python3 tools/sim.py cell_failover --export-plot figures/14-cell-failover-shuffl
 
 1. **未建模永不排空的僵尸长事务**：规约假设 `FinishWrite` 总能在有限步内发生，但生产数据库里一条锁死 10 分钟的慢事务或彻底失联的灰故障 Cell 会让 `Draining` 无限挂起。生产上必须在 `FenceOldCell` 后为在途写设置硬排空超时（如 5–15 s），超时由旧单元主动中断残留事务；若旧单元网络分区失联，则须依托跨区仲裁租约（VER-03）或存储端单调 Fencing Token（VER-02）确保其事后苏醒也无法落盘[[12]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。
 2. **假设 `cellEpoch` 持久不回退**：若路由水位仅存于应用进程内存，旧 Cell 围栏后一旦发生 OOM 重启就会水位归零、重新放行旧 `epoch=1` 写包。生产必须把 `routing_epoch` 持久化至 Cell 内部强一致存储或元数据表，并在数据面写路径通过原子条件写 `WHERE routing_epoch <= :req_epoch` 拦截过期请求[[10]](https://lamport.azurewebsites.net/tla/book.html)。
-3. **未建模异步复制追平与跨单元数据同步**：对于有状态多活数据库，旧单元排空停写后，还必须把最后一条 WAL / Binlog 完整同步并回放到目标单元，才能避免目标单元基于旧快照覆写最新提交（参阅《SRE 数据工程》DATA-13｜异地多活数据面：单元化分片路由与跨地域对账）。工程上应在 `Draining` 与 `CompleteDrainAndOpen` 之间插入显式的 GTID / LSN 复制位点栅栏。
+3. **未建模异步复制追平与跨单元数据同步**：对于有状态多活数据库，旧单元排空停写后，还必须把最后一条 WAL / Binlog 完整同步并回放到目标单元，才能避免目标单元基于旧快照覆写最新提交（参阅《SRE 数据工程》）。工程上应在 `Draining` 与 `CompleteDrainAndOpen` 之间插入显式的 GTID / LSN 复制位点栅栏。
 4. **假设控制面自身恒常可用**：若路由下发控制面与业务 Cell 共享故障域或依赖被切流的故障区，紧急逃逸时控制面会同步失灵。生产必须贯彻静态稳定性与恒定工作量原则[[3]](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)[[16]](https://aws.amazon.com/builders-library/reliability-and-constant-work/)：薄路由层纯内存本地查表，控制面部署于独立故障域并以恒定包大小周期刷新路由快照，绝不在故障峰值按租户数动态拼装大报文。
 
 ### 4.2 数据面 DES 模型省略了什么，如何封堵切流溢出与异常配置穿透
@@ -370,7 +370,7 @@ python3 tools/sim.py cell_failover --export-plot figures/14-cell-failover-shuffl
 1. **有状态租户不可直接跨 $`k=2`$ 单元自由写逃逸**：本仿真适用于无状态计算、只读检索或共享多活复制基础设施的接入层（如 Route 53、Grafana Mimir 的 Ingester/Querier 环[[15]](https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/) 与 API 网关）。对强一致单主有状态租户，须分层解耦：无状态接入与计算层用 Shuffle Sharding $`C(N, k)`$ + 最小负载路由挡异常配置，有状态存储层用物理隔离 Cell + TLA+ Epoch 排空状态机保互斥。
 2. **真实负载观测存在采集滞后与多网关视角分裂**：仿真中的 `cell_busy[c] + len(cell_q[c])` 是零延迟全局真值，而真实多台边缘代理各自维护局部计数，容易因观测滞后同步切向同一枚空闲 Cell 引发共振。生产应结合 Envoy 本地活跃请求数（Active Requests Least-Request LB）、服务端 ORCA 响应头回传实时队列水位以及短周期异常摘除（Outlier Detection）[[14]](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/zone_aware)[[17]](https://aws.amazon.com/builders-library/implementing-health-checks/)，并在候选 Cell 内加入微小随机扰动打散同步切流。
 3. **仿真队列无界且未叠加缓存冷启动与重试放大**：真实跨区切流溢出时，接管区域常同时承受原始流量翻倍、本地缓存全冷回源与客户端盲目重试三重夹击。生产必须按静态稳定原则预留 $`N/(N-1)`$ 冗余容量（如 3 可用区平时单区峰值严控在 60%–65% 以下），并在每个 Cell 入口部署有界队列、租户级并发限额与入口弃载[[7]](https://aws.amazon.com/builders-library/fairness-in-multi-tenant-systems/)[[18]](https://aws.amazon.com/builders-library/avoiding-overload-in-distributed-systems-by-putting-the-smaller-service-in-control/)，既防止单个异常配置把自身 2 个 Cell 塞到 OOM，也杜绝切流触发亚稳态重试风暴。
-4. **生产映射须采用跨故障域的哈希均匀 Shuffle Sharding**：参照《分布式算法演进录》DIST-09｜分片与路由的演化 与 Grafana Mimir 实践[[15]](https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/)，以加密哈希在一致性环上按可用区约束无放回抽取 $`k`$ 枚 Cell（Zone-Aware Shuffle Sharding），让同一租户的候选单元强制跨越不同物理可用区，同时免疫单租户异常流量与单可用区整区断电。
+4. **生产映射须采用跨故障域的哈希均匀 Shuffle Sharding**：参照Grafana Mimir 实践[[15]](https://grafana.com/docs/mimir/latest/configure/configure-shuffle-sharding/)，以加密哈希在一致性环上按可用区约束无放回抽取 $`k`$ 枚 Cell（Zone-Aware Shuffle Sharding），让同一租户的候选单元强制跨越不同物理可用区，同时免疫单租户异常流量与单可用区整区断电。
 
 ### 4.3 跨层联合验证与生产防线对照
 
