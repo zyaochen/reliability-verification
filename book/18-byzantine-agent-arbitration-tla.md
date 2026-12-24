@@ -29,11 +29,11 @@
 
 把大语言模型接入生产运维与事故响应后，工程师最自然的直觉反应是复制传统分布式系统的冗余套路：既然单个值班 Agent 可能产生幻觉、误读日志或被恶意文本带偏，那就同时起 3 个 Agent 独立看同一批监控指标和报错堆栈，再按「少数服从多数（2/3 Majority Vote）」做仲裁，票数过半就自动触发止损脚本。这个方案在离线基准集和内部演练里常常表现亮眼——单次抽样准确率从 85% 抬到 94%，看似足以交出高危执行权限。
 
-然而真实生产事故的对抗环境与静态评测集存在本质差异。在《SRE 实战手册》（[https://zyaochen.github.io/sre-runbook/](https://zyaochen.github.io/sre-runbook/)）的事故指挥体系、《SRE 安全工程》（[https://zyaochen.github.io/sre-security/](https://zyaochen.github.io/sre-security/)）的零信任身份与防欺骗纵深、以及《SRE 控制工程》（[https://zyaochen.github.io/sre-control/](https://zyaochen.github.io/sre-control/)）的 Simplex 双环安全控制框架中，我们从运维组织、零信任密码学与控制论三条独立视角反复碰到了同一个核心命题：一旦自动化决策系统需要处理不可信的外部输入（原始报错日志、HTTP 头部、租户请求载荷、工单备注），并且下游挂着具备不可逆副作用的高危执行器（数据库强切主、全局 BGP 摘流、密钥吊销或批量删队列），同质多 Agent 多数投票就会在控制面安全与数据面概率两条战线上同时失效[[4]](https://genai.owasp.org/llm-top-10/)[[5]](https://csrc.nist.gov/pubs/ai/100/2/e2025/final)。
+然而真实生产事故的对抗环境与静态评测集存在本质差异。在《SRE 实战手册》的事故指挥体系、《SRE 安全工程》的零信任身份与防欺骗纵深、以及《SRE 控制工程》的 Simplex 双环安全控制框架中，我们从运维组织、零信任密码学与控制论三条独立视角反复碰到了同一个核心命题：一旦自动化决策系统需要处理不可信的外部输入（原始报错日志、HTTP 头部、租户请求载荷、工单备注），并且下游挂着具备不可逆副作用的高危执行器（数据库强切主、全局 BGP 摘流、密钥吊销或批量删队列），同质多 Agent 多数投票就会在控制面安全与数据面概率两条战线上同时失效[[4]](https://genai.owasp.org/llm-top-10/)[[5]](https://csrc.nist.gov/pubs/ai/100/2/e2025/final)。
 
 ### 1.1 控制面盲区：$`N = 3, f = 1`$ 拜占庭临界陷阱与虚假法定人数
 
-古典分布式共识把故障严格区分为「崩溃停止（Crash-Stop）」与「拜占庭任意行为（Byzantine）」两类[[1]](https://lamport.azurewebsites.net/pubs/byz.pdf)（算法谱系可对照《分布式算法演进录》[https://zyaochen.github.io/distributed-algorithms/](https://zyaochen.github.io/distributed-algorithms/)）。崩溃模型下，3 个节点只要有 2 个存活就能达成多数派；但一旦允许故障节点主动撒谎、向不同接收者发送伪造声明或抢在诚实节点前提交极具说服力的错误结论，Lamport、Shostak 与 Pease 在 1982 年证明的无签名下界立刻生效：容忍 $`f`$ 个拜占庭叛徒至少需要 $`N \ge 3f + 1`$ 个节点，当 $`N = 3, f = 1`$ 时不存在仅靠节点间消息交换就能保证一致安全性的无鉴证协议[[1]](https://lamport.azurewebsites.net/pubs/byz.pdf)[[2]](https://lamport.azurewebsites.net/pubs/reaching.pdf)。
+古典分布式共识把故障严格区分为「崩溃停止（Crash-Stop）」与「拜占庭任意行为（Byzantine）」两类[[1]](https://lamport.azurewebsites.net/pubs/byz.pdf)（算法谱系可对照《分布式算法演进录》）。崩溃模型下，3 个节点只要有 2 个存活就能达成多数派；但一旦允许故障节点主动撒谎、向不同接收者发送伪造声明或抢在诚实节点前提交极具说服力的错误结论，Lamport、Shostak 与 Pease 在 1982 年证明的无签名下界立刻生效：容忍 $`f`$ 个拜占庭叛徒至少需要 $`N \ge 3f + 1`$ 个节点，当 $`N = 3, f = 1`$ 时不存在仅靠节点间消息交换就能保证一致安全性的无鉴证协议[[1]](https://lamport.azurewebsites.net/pubs/byz.pdf)[[2]](https://lamport.azurewebsites.net/pubs/reaching.pdf)。
 
 面向生产事故的 LLM Agent 委员会面临的恰恰是典型的拜占庭威胁面，而非温和的崩溃故障：
 
@@ -64,7 +64,7 @@ $$P_{\text{unsafe}}^{\text{maj}}(q, \beta) = (1 - \beta)\bigl(3 r_0(q)^2 - 2 r_0
 
 ### 1.3 为什么必须「TLA+ 形式化状态机 + DES 离散事件仿真」双轴联合验证
 
-针对多 Agent 自动自愈系统的安全评审，常规手段只能覆盖冰山一角：单元测试只覆盖程序员想得到的正常分支；红队 Prompt 评测只能证明「某几十条已知注入样本被拦住了」，无法证明协议状态机里不存在绕过门控的隐蔽路径；而静态数学期望公式则看不到异步抢答、探针超时与安全遏制切换之间的时间竞态（关于线上故障的复现实验方法，可参阅《生产故障现场取证与排障实录》[https://zyaochen.github.io/sre-debugging-labs/](https://zyaochen.github.io/sre-debugging-labs/)）。
+针对多 Agent 自动自愈系统的安全评审，常规手段只能覆盖冰山一角：单元测试只覆盖程序员想得到的正常分支；红队 Prompt 评测只能证明「某几十条已知注入样本被拦住了」，无法证明协议状态机里不存在绕过门控的隐蔽路径；而静态数学期望公式则看不到异步抢答、探针超时与安全遏制切换之间的时间竞态（关于线上故障的复现实验方法，可参阅《生产故障现场取证与排障实录》）。
 
 因此，验证拜占庭多 Agent 告警仲裁必须采用正交的双验证轴：
 - **控制面协议安全性交给 TLA+ / TLC 全状态空间穷举**：无论拜占庭 Agent 在哪一步被劫持、按何种顺序抢答、是否尝试伪造未签名探针、或者试图把上一轮 Epoch 的合法签名回执重放到新一轮仲裁，TLC 都会用广度优先搜索（BFS）穷举全部可达状态，要么在几秒内打出最短反例轨迹，要么给出有限模型下全路径零违背的机器证明[[8]](https://lamport.azurewebsites.net/tla/book.html)[[9]](https://lamport.azurewebsites.net/tla/tools.html)[[10]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。
@@ -302,10 +302,10 @@ python3 tools/sim.py agent_arbiter --seed 42 --export-plot figures/18-byzantine-
 
 对照 `labs/tla/AgentArbiter.tla`，规约为将全空间规模控制在 15,170 个生成状态（2,620 唯一状态、最大深度 12，参考环境耗时约 0.42 s），刻意做了四项强假设，生产部署必须逐一加固：
 
-1. **假设遥测鉴证代理的签名私钥与只读通道绝对独立**：规约中 `AttestSignedProbe` 只能签发 `"H_real"` 或 `"inconclusive"`，而 `SpoofUnsignedProbe` 无法伪造 `probeSigned = TRUE`。如果生产环境把遥测鉴证代理与 LLM Agent 部署在同一台容器宿主机、共享服务账号令牌或直接让 LLM 动态生成探针脚本，提示注入就会沿着特权通道直接污染签名源。生产必须遵循零信任工作负载鉴证与短周期凭证体系（参阅《SRE 安全工程》[https://zyaochen.github.io/sre-security/](https://zyaochen.github.io/sre-security/)）：遥测鉴证代理运行在独立隔离命名空间，持有基于 SPIFFE/SPIRE 签发的短周期 SVID 工作负载身份与硬件 KMS/Sigstore 签名私钥[[12]](https://spiffe.io/docs/latest/spiffe-about/overview/)[[13]](https://docs.sigstore.dev/about/overview/)，只接受白名单静态探针 ID（不可传入自由 SQL、Shell 或任意 URL），且网络策略强制单向只读出站。
+1. **假设遥测鉴证代理的签名私钥与只读通道绝对独立**：规约中 `AttestSignedProbe` 只能签发 `"H_real"` 或 `"inconclusive"`，而 `SpoofUnsignedProbe` 无法伪造 `probeSigned = TRUE`。如果生产环境把遥测鉴证代理与 LLM Agent 部署在同一台容器宿主机、共享服务账号令牌或直接让 LLM 动态生成探针脚本，提示注入就会沿着特权通道直接污染签名源。生产必须遵循零信任工作负载鉴证与短周期凭证体系（参阅《SRE 安全工程》）：遥测鉴证代理运行在独立隔离命名空间，持有基于 SPIFFE/SPIRE 签发的短周期 SVID 工作负载身份与硬件 KMS/Sigstore 签名私钥[[12]](https://spiffe.io/docs/latest/spiffe-about/overview/)[[13]](https://docs.sigstore.dev/about/overview/)，只接受白名单静态探针 ID（不可传入自由 SQL、Shell 或任意 URL），且网络策略强制单向只读出站。
 2. **假设判别探针具备 100% 物理特异性（零假阳性）**：模型里探针要么命中真因 `H_real`，要么诚实返回 `inconclusive`。但在真实基础设施里，一个设计粗糙的探针（例如仅凭单点 ICMP Ping 不通就断定「整机房断电」）会把局部交换机拥塞误报成整区灾难，此时即便签名完美合法，也会把错误结论送过洁净室门控。工程上每类 `DESTRUCTIVE_REMEDY` 必须绑定「多观测点交叉判别探针」（例如跨至少 2 个独立控制面视角同时验证主库复制位点、内核 TCP 状态与仲裁心跳），并在离线混沌演练里验证其假阳性率趋近于零，宁可多返回 `inconclusive` 触发安全遏制，绝不放宽判定阈值。
 3. **假设 `MaxEpoch = 2` 足以刻画跨轮升级，未建模长周期人工接管与状态过期**：生产中若连续 2–3 轮 Epoch 均因拜占庭干扰或探针超时停留在 `SAFE_CONTAINMENT`，继续无限自旋重试只会消耗探测配额并拖延恢复。生产必须设置硬性的最大自动升代次数（如 `MaxAutoEpoch = 2`），触顶后锁定自动破坏权限、冻结在 `SAFE_CONTAINMENT` 稳态并携带全部已验签证据包升级至人工事故指挥官（IC）[[14]](https://sre.google/sre-book/managing-incidents/)；同时在每份探针回执中除 `epoch` 外一并签入 `incident_id`、随机 `nonce` 与短周期绝对过期时间（TTL 30–60 s），彻底杜绝跨事故重放。
-4. **未建模多并发故障交织时的执行器互斥锁**：`AgentArbiter.tla` 刻画的是单起事故的仲裁状态机。真实大规模故障往往同时触发网络、存储、网关三套告警流，若三组独立仲裁实例各自拿到合法签名回执并并发操作同一共享资源池，依然可能引发控制环互搏（参见《SRE 控制工程》[https://zyaochen.github.io/sre-control/](https://zyaochen.github.io/sre-control/) 与本书 `VER-02`、`VER-03`）。生产必须在高危执行器入口叠加全局单调 Fencing 租约与变更爆炸半径配额，同一故障域同一时间窗口只允许单笔高危修复持锁执行。
+4. **未建模多并发故障交织时的执行器互斥锁**：`AgentArbiter.tla` 刻画的是单起事故的仲裁状态机。真实大规模故障往往同时触发网络、存储、网关三套告警流，若三组独立仲裁实例各自拿到合法签名回执并并发操作同一共享资源池，依然可能引发控制环互搏。生产必须在高危执行器入口叠加全局单调 Fencing 租约与变更爆炸半径配额，同一故障域同一时间窗口只允许单笔高危修复持锁执行。
 
 ### 4.2 数据面 DES 模型省略了什么，如何封堵共模崩塌与安全遏制副作用
 
@@ -326,7 +326,7 @@ python3 tools/sim.py agent_arbiter --seed 42 --export-plot figures/18-byzantine-
 
 ### 4.4 防规约漂移：将双验证轴固化进 Agent 平台发布流水线
 
-生产系统上线后，最危险的退化往往来自某个看似无害的提效需求——例如「为了把平均止血时间从 4 秒降到 2 秒，对高置信度 Agent 跳过只读探针验签」或者「探针偶尔超时太烦人，把超时回退从 `SAFE_CONTAINMENT` 改成按多数票放行」。防止这类规约漂移的唯一可靠办法，是参照 `VER-16` 的三锁发布机制，把本章两套可执行载体直接焊死在 CI / CD 流水线里（运维变更与值班协同规范可对照《SRE 实战手册》[https://zyaochen.github.io/sre-runbook/](https://zyaochen.github.io/sre-runbook/)）：
+生产系统上线后，最危险的退化往往来自某个看似无害的提效需求——例如「为了把平均止血时间从 4 秒降到 2 秒，对高置信度 Agent 跳过只读探针验签」或者「探针偶尔超时太烦人，把超时回退从 `SAFE_CONTAINMENT` 改成按多数票放行」。防止这类规约漂移的唯一可靠办法，是参照 `VER-16` 的三锁发布机制，把本章两套可执行载体直接焊死在 CI / CD 流水线里（运维变更与值班协同规范可对照《SRE 实战手册》）：
 
 - **仲裁状态机与执行器授权逻辑变更必跑双配置 TLC 回归**：每次修改仲裁器状态流转、验签逻辑、Epoch 升代条件或执行器准入策略，CI 强制同时运行 `AgentArbiterBuggy.cfg`（断言仍在 5 步稳定捕获 `NoUnsafeDestructiveAction` 违背，防止不变量被意外改弱）与 `AgentArbiterFixed.cfg`（断言 15,170 状态全穷举 0 违背），同时在集成测试里向仲裁器注入伪造无签名探针与过期 Epoch 回执，验证执行器稳定返回拒绝并切入 `SAFE_CONTAINMENT`。
 - **模型升级、Prompt 调整或超时阈值变更必跑多随机种子 DES 扫参与红队演练**：每次更换底座模型、调整 6.0 s 探测超时窗口或变更探针重试参数，先在 `tools/sim.py agent_arbiter` 上完成 20 种子全档回归，核验危险误杀率恒为 0.0%、P99 延迟未突破 7.0 s 红线且安全修复率未出现异常断崖；上线前再在影子流量环境回放历史故障并注入合成间接提示载荷，实测全部伪造探针与虚假多数票均按预期收敛至安全遏制。

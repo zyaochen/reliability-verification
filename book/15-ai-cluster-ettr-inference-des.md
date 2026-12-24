@@ -39,7 +39,7 @@ $$\lambda_{\text{cluster}} = N \cdot \lambda_{\text{gpu}}, \qquad \text{MTBF}_{\
 
 即使单卡及其附属链路的等效无故障时间高达 $`\text{MTBF}_{\text{gpu}} = 40{,}000\text{ h}`$（约 4.56 年才触发一次致命异常），串起 10,000 张卡后，集群均值无故障间隔立即坍缩至 4.0 h（240 min），30 天内预计经历约 180 次全群中断。
 
-公开工业界数据反复印证了这一量级：Meta 在 *The Llama 3 Herd of Models* 中披露，16,384 张 H100 GPU 连续 54 天预训练期间发生 419 次意外中断（约每 3 小时一次），其中 58.7% 来自 GPU 与 HBM3 硬件故障，靠自动化隔离与高频检查点才守住 `90%+` 有效训练时间[[2]](https://arxiv.org/abs/2407.21783)；Jiang 等人与北京大学团队在 USENIX NSDI 2024 发表的 *MegaScale*（12,288 GPU 训练 175B 模型）同样指出，万卡级高频软硬件异常迫使系统将心跳诊断、快速替换与两阶段异步快照内建为主链路能力[[3]](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)；Hu 等人在 NSDI 2024 对数据中心半年期逾 70 万 GPU 作业轨迹的统计也证实，大规模预训练的检查点与恢复开销直接主导集群有效产出[[4]](https://www.usenix.org/conference/nsdi24/presentation/hu)；DeepSeek-AI 在 *DeepSeek-V3 Technical Report* 中同样强调大规模集群容错编排对数百万 GPU 小时零不可恢复回滚的决定性作用[[5]](https://arxiv.org/abs/2412.19437)。底层 GPU 故障率与 RMA 统计可参见《SRE 物理设施工程》[FAC-18｜GPU 机群硬件故障统计](https://zyaochen.github.io/sre-facility/18-gpu-fleet-hardware-failures/)。
+公开工业界数据反复印证了这一量级：Meta 在 *The Llama 3 Herd of Models* 中披露，16,384 张 H100 GPU 连续 54 天预训练期间发生 419 次意外中断（约每 3 小时一次），其中 58.7% 来自 GPU 与 HBM3 硬件故障，靠自动化隔离与高频检查点才守住 `90%+` 有效训练时间[[2]](https://arxiv.org/abs/2407.21783)；Jiang 等人与北京大学团队在 USENIX NSDI 2024 发表的 *MegaScale*（12,288 GPU 训练 175B 模型）同样指出，万卡级高频软硬件异常迫使系统将心跳诊断、快速替换与两阶段异步快照内建为主链路能力[[3]](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)；Hu 等人在 NSDI 2024 对数据中心半年期逾 70 万 GPU 作业轨迹的统计也证实，大规模预训练的检查点与恢复开销直接主导集群有效产出[[4]](https://www.usenix.org/conference/nsdi24/presentation/hu)；DeepSeek-AI 在 *DeepSeek-V3 Technical Report* 中同样强调大规模集群容错编排对数百万 GPU 小时零不可恢复回滚的决定性作用[[5]](https://arxiv.org/abs/2412.19437)。底层 GPU 故障率与 RMA 统计可参见《SRE 物理设施工程》FAC-18｜GPU 机群硬件故障统计。
 
 ### 1.2 静态可用性公式为何算不准万卡 ETTR
 
@@ -60,7 +60,7 @@ $$\lambda_{\text{cluster}} = N \cdot \lambda_{\text{gpu}}, \qquad \text{MTBF}_{\
 
 OSDI 2022 的 *Orca* 提出迭代级连续批处理[[10]](https://www.usenix.org/conference/osdi22/presentation/yu)，SOSP 2023 的 *vLLM* 用 *PagedAttention* 消除 KV Cache 显存外碎片[[11]](https://arxiv.org/abs/2309.06180)，大幅提升了单卡吞吐。但当 Prefill 与 Decode 共置在同一张 GPU 的非抢占执行流上时，长短 Prompt 混布会引爆剧烈的跨相干扰[[8]](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)[[12]](https://www.usenix.org/conference/osdi24/presentation/agrawal)。
 
-静态均值评审同样在此失明：在 8 卡、到达率 12.0 req/s、45% 长 Prompt（均 360 ms）+ 55% 短 Prompt（均 26 ms）工况下，全集群每秒 Prefill 算力需求仅 $`12 \times 0.1763 = 2.116\text{ GPU-s/s}`$，平摊到 8 卡仅占 26.5% 算力，均值利用率远低于饱和。可落在毫秒级时间轴上，一旦某张正在流式吐字的卡接进一条 300–420 ms 的不可中断长 Prefill，该卡所有在线 Decode 当场冻结超 300 毫秒（远超 50 ms/token 人类阅读 SLO）；单请求生命周期被拉长又借 Little 定律推高活跃解码并发数，在突增结束后继续拖出漫长排空尾巴。推理排队与 KV 动力学详见《SRE AI 基础设施》[AI-09｜推理服务的排队论与显存动力学](https://zyaochen.github.io/sre-ai-infra/09-inference-queueing-kv-memory/) 与 [AI-10｜Prefill 与 Decode 分离部署](https://zyaochen.github.io/sre-ai-infra/10-prefill-decode-disaggregation/)。
+静态均值评审同样在此失明：在 8 卡、到达率 12.0 req/s、45% 长 Prompt（均 360 ms）+ 55% 短 Prompt（均 26 ms）工况下，全集群每秒 Prefill 算力需求仅 $`12 \times 0.1763 = 2.116\text{ GPU-s/s}`$，平摊到 8 卡仅占 26.5% 算力，均值利用率远低于饱和。可落在毫秒级时间轴上，一旦某张正在流式吐字的卡接进一条 300–420 ms 的不可中断长 Prefill，该卡所有在线 Decode 当场冻结超 300 毫秒（远超 50 ms/token 人类阅读 SLO）；单请求生命周期被拉长又借 Little 定律推高活跃解码并发数，在突增结束后继续拖出漫长排空尾巴。推理排队与 KV 动力学详见《SRE AI 基础设施》AI-09｜推理服务的排队论与显存动力学 与 AI-10｜Prefill 与 Decode 分离部署。
 
 两条战线虽相差六个时间数量级，失效本质完全同构：大粒度同步阻塞与高频随机事件共享同一执行轴。破局范式同样同构——以解耦分池切断阻塞，主动支付可控的显式小税负（2% 热备算力 / 12 ms KV 传输），再用确定性 DES 内核精确核定盈亏边界。
 
@@ -352,7 +352,7 @@ python3 tools/sim.py ai_inference_pd --seed 42 --export-plot figures/15-ai-clust
 1. **两阶段异步分层 Checkpoint 取代同步刷盘**：训练步边界仅做 GPU HBM 到本机 Host DRAM 的秒级高速拷贝，随后立即恢复计算，后台线程再错峰刷入对象存储。成熟工业范式包括 FAST 2021 *CheckFreq*（`snapshot()` 与 `persist()` 流水线解耦加可恢复数据迭代器）[[14]](https://www.usenix.org/conference/fast21/presentation/mohan)、SOSP 2023 *GEMINI*（跨机 CPU 内存冗余与通信交错调度，恢复提速超 13 倍）[[15]](https://www.cs.rice.edu/~eugeneng/papers/SOSP23.pdf)、NSDI 2024 *MegaScale* 两阶段快照[[3]](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)以及 PyTorch 官方 `torch.distributed.checkpoint`（DCP）原生 `async_save`[[18]](https://pytorch.org/docs/stable/distributed.checkpoint.html)。
 2. **定量热备池 + 持续健康预检 + 自动轨道对齐隔离**：按实测 `MTBF` 与 RMA 周期经 DES 核定 1%–3% 热备池（防 ≥5% 过度扣损）；对闲置热备机周期性执行 GEMM、NVLink/RDMA 带宽与 ECC/Xid 预检，杜绝把带病备机拉入作业；配合秒级心跳定界、自动污点隔离与同轨道（Rail-Aligned）节点替换，把端到端重启锁定在 5–8 min[[2]](https://arxiv.org/abs/2407.21783)[[3]](https://www.usenix.org/conference/nsdi24/presentation/jiang-ziheng)。
 3. **内存优先与树状广播恢复，消灭存储风暴**：9,992 张存活卡优先从本机 DRAM 重载一致快照，仅新补热备节点经 RDMA 从数据并行同组副本拉取分片或由少量代理树状广播，避免万卡齐轰远端对象存储。
-4. **慢节点在线检出与多代不可变快照防 SDC**：实时采集步级集合通信尾延迟抓拍 Straggler；存储端保留多代不可变历史快照并配在线 Loss 尖刺监控与确定性 Golden Batch 校验，防静默损坏回滚无门。详见 [AI-05｜大规模分布式训练容错](https://zyaochen.github.io/sre-ai-infra/05-distributed-training-fault-tolerance/)、[AI-06｜掉队节点、降频与静默数据损坏](https://zyaochen.github.io/sre-ai-infra/06-stragglers-silent-corruption/)、[AI-07｜检查点编排与有效训练时间算术](https://zyaochen.github.io/sre-ai-infra/07-checkpoint-orchestration-ettr/) 与 [CTL-19｜训练作业控制与 Young/Daly 公式](https://zyaochen.github.io/sre-control/19-training-job-control/)。
+4. **慢节点在线检出与多代不可变快照防 SDC**：实时采集步级集合通信尾延迟抓拍 Straggler；存储端保留多代不可变历史快照并配在线 Loss 尖刺监控与确定性 Golden Batch 校验，防静默损坏回滚无门。详见 AI-05｜大规模分布式训练容错、AI-06｜掉队节点、降频与静默数据损坏、AI-07｜检查点编排与有效训练时间算术 与 CTL-19｜训练作业控制与 Young/Daly 公式。
 
 ### 4.3 在线推理侧的四道生产保护机制与统一架构选型树
 
@@ -366,12 +366,6 @@ python3 tools/sim.py ai_inference_pd --seed 42 --export-plot figures/15-ai-clust
 ![AI 集群训练容错与在线推理调度架构选型决策树](assets/15-ai-cluster-ettr-inference-des/fig-06.svg)
 
 跨代升级硬件或切换模型架构（如稠密模型转 MLA MoE、RoCEv2 转全机柜 NVLink72）时，切忌照搬旧常数，应将新基准参数回填进离散事件仿真器重跑扫参，上线前用机器画出新相变拐点。
-
-### 4.4 延伸阅读与跨书索引
-
-- **大规模训练容错、检查点存储与控制**：[AI-05｜大规模分布式训练容错](https://zyaochen.github.io/sre-ai-infra/05-distributed-training-fault-tolerance/)、[AI-06｜掉队节点、降频与静默数据损坏](https://zyaochen.github.io/sre-ai-infra/06-stragglers-silent-corruption/)、[AI-07｜检查点编排与有效训练时间算术](https://zyaochen.github.io/sre-ai-infra/07-checkpoint-orchestration-ettr/)、[SYS-19｜AI 存储与 Checkpoint 工程](https://zyaochen.github.io/sre-system/19-ai-storage-checkpoint/)、[CTL-19｜训练作业控制与 Young/Daly 公式](https://zyaochen.github.io/sre-control/19-training-job-control/)。
-- **在线大模型推理排队、PD 分离与 KV 路由**：[AI-09｜推理服务的排队论与显存动力学](https://zyaochen.github.io/sre-ai-infra/09-inference-queueing-kv-memory/)、[AI-10｜Prefill 与 Decode 分离部署](https://zyaochen.github.io/sre-ai-infra/10-prefill-decode-disaggregation/)、[AI-11｜KV Cache 分级复用与 Prefix-Aware 路由](https://zyaochen.github.io/sre-ai-infra/11-kv-cache-prefix-routing/)。
-- **硬件故障、高速互联、算法与白板推演**：[FAC-18｜GPU 机群硬件故障统计](https://zyaochen.github.io/sre-facility/18-gpu-fleet-hardware-failures/)、[NET-20｜万卡集群网络演进与 PD 分离 KV 网络](https://zyaochen.github.io/sre-network/20-gpu-fabric-sre/)、[DIST-24｜万卡 AI 集群的分布式算法](https://zyaochen.github.io/distributed-algorithms/24-ai-cluster-distributed-algorithms/)、[DRILL-10｜万卡训练 ETTR、推理显存与 Ops Agent 熔断五题推演](https://zyaochen.github.io/sre-review-drills/10-ai-training-inference-agents/)。
 
 ---
 

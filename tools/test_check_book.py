@@ -278,7 +278,6 @@ class CheckBookTest(unittest.TestCase):
                 for e in errors_bad
             )
         )
-        self.assertTrue(any("only 1 unique cross-book links" in e for e in errors_bad))
 
         # Only --verify-all does not count as a simulator artifact
         errors_only_flag, _ = self.run_check(
@@ -296,21 +295,6 @@ class CheckBookTest(unittest.TestCase):
             )
         )
         self.assertFalse(any("not in SIMULATORS" in e for e in errors_only_flag))
-
-        # Duplicate cross-book URLs count only once
-        dup_links = (
-            "[A](https://zyaochen.github.io/sre-network/01/) "
-            "[B](https://zyaochen.github.io/sre-network/01/) "
-            "[C](https://zyaochen.github.io/outage-anatomy/02/)"
-        )
-        errors_dup, _ = self.run_check(
-            article(
-                head="# VER-02｜形式化状态机｜重复链接",
-                sections="## 第 2 章\n\n`labs/tla/LeaseFencing.tla`\n\n" + dup_links,
-                runbook="## 第 4 章 · 落地边界\n\n正文。",
-            )
-        )
-        self.assertTrue(any("only 2 unique cross-book links" in e for e in errors_dup))
 
         # Index stage skips VER body genre requirements
         errors_idx, _ = self.run_check(

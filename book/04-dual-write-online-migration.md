@@ -353,10 +353,10 @@ TLC 在 `DualWriteMigrationFixed.cfg` 上跑出的 2350 个生成状态、0 违�
 ### 4.1 诚实拆解 `DualWriteMigration.tla` 的六道抽象边界
 
 1. **物理删除（`DELETE`）与「幽灵数据复活」边界**：模型只包含版本递增，未建模行删除。若业务允许物理 `DELETE`，即便开启版本 CAS 也会遭遇「复活」（Resurrection）竞态：回填在 $`t_1`$ 读到 `k1 (v1)` → 业务在 $`t_2`$ 物理删除双库中的 `k1`（版本号随之抹除）→ 回填在 $`t_3`$ 执行 `INSERT ... ON CONFLICT DO UPDATE` 时因行已不存在而直接把已删记录重新插活。唯一严密的解法是在迁移与回填全周期禁止物理硬删，全部改写为带递增版本号的逻辑删除墓碑（`is_deleted = true, version = old_version + 1`），待切读退服后再异步回收墓碑。
-2. **应用层双写的局部失败（Partial Failure）与崩溃丢数边界**：`LiveWriteOld(k)` 原子更新 `oldVer` 与 `pendingDual`，隐含旧库提交成功后双写任务绝不丢失。但真实应用若写成「先提交 `OldDB`，再同步 RPC 或发消息写 `NewDB`」，进程一旦在中间遭遇 OOM Kill 或断电，就会造成 `OldDB` 推进而 `NewDB` 永久漏写——这正是 Kleppmann 批判裸双写的第二重原罪[[2]](https://www.confluent.io/blog/using-logs-to-build-a-solid-data-infrastructure-or-why-dual-writes-are-a-bad-idea/)。落地必须采用 Transactional Outbox（同本地事务写发件箱表并由中继投递）[[13]](https://microservices.io/patterns/data/transactional-outbox.html)或底层日志 CDC，详见 [DATA-09｜跨服务数据一致性](https://zyaochen.github.io/sre-data/09-2pc-saga-outbox/)。
-3. **物理墙钟 `updated_at` 冒充逻辑版本号的时钟漂移边界**：模型版本号由 `OldDB` 严格单调递增生成；若生产图省事直接拿多台应用服务器的本地 `updated_at` 毫秒时间戳做 CAS 比较，几十毫秒 NTP 偏斜、闰秒回拨或同毫秒两次并发写都会导致新写被误杀或互相覆盖。物理时钟误差与混合逻辑时钟边界详见 [DATA-07｜物理时钟、租约与脑裂防护](https://zyaochen.github.io/sre-data/07-clock-lease-fencing/) 与 [DIST-02｜物理时钟的逆袭：NTP、TrueTime 与混合逻辑时钟](https://zyaochen.github.io/distributed-algorithms/02-physical-clocks-hlc/)；版本列必须在 `OldDB` 行级原子自增（`SET version = version + 1`）。
+2. **应用层双写的局部失败（Partial Failure）与崩溃丢数边界**：`LiveWriteOld(k)` 原子更新 `oldVer` 与 `pendingDual`，隐含旧库提交成功后双写任务绝不丢失。但真实应用若写成「先提交 `OldDB`，再同步 RPC 或发消息写 `NewDB`」，进程一旦在中间遭遇 OOM Kill 或断电，就会造成 `OldDB` 推进而 `NewDB` 永久漏写——这正是 Kleppmann 批判裸双写的第二重原罪[[2]](https://www.confluent.io/blog/using-logs-to-build-a-solid-data-infrastructure-or-why-dual-writes-are-a-bad-idea/)。落地必须采用 Transactional Outbox（同本地事务写发件箱表并由中继投递）[[13]](https://microservices.io/patterns/data/transactional-outbox.html)或底层日志 CDC，详见 DATA-09｜跨服务数据一致性。
+3. **物理墙钟 `updated_at` 冒充逻辑版本号的时钟漂移边界**：模型版本号由 `OldDB` 严格单调递增生成；若生产图省事直接拿多台应用服务器的本地 `updated_at` 毫秒时间戳做 CAS 比较，几十毫秒 NTP 偏斜、闰秒回拨或同毫秒两次并发写都会导致新写被误杀或互相覆盖。物理时钟误差与混合逻辑时钟边界详见 DATA-07｜物理时钟、租约与脑裂防护 与 DIST-02｜物理时钟的逆袭：NTP、TrueTime 与混合逻辑时钟；版本列必须在 `OldDB` 行级原子自增（`SET version = version + 1`）。
 4. **跨行事务、外键与唯一二级索引冲突边界**：规约将状态拆为独立单键，未建模跨行 ACID 事务。一笔转账同时扣减账户 A 并增加账户 B 时，逐行回填与异步双写可能在切读窗口暴露「A 已扣款、B 未增加余额」的撕裂读；存在唯一二级索引（如 `UNIQUE(email)`）时，改绑与重用唯一值在乱序到达下也会触发冲突报错卡死回填。跨行强一致场景应优先采用保序传递事务边界的 CDC 管道。
-5. **切读后的「切写交错」与僵尸老版本客户端边界**：模型只验证了 `CutoverRead`（写主库仍在 `OldDB`），但第四步还需把写主库切向 `NewDB`。灰度期间若部分老容器或定时脚本仍在写 `OldDB` 而新容器已切写 `NewDB`，将直接分裂为双主，详见 [PLT-23｜计划内大规模迁移与退服工程](https://zyaochen.github.io/sre-platform/23-large-scale-migration-decommissioning/) 与 [RT-16｜滚动发布期的协议与 Schema 演进](https://zyaochen.github.io/sre-runtime/16-schema-api-version-compatibility/)。工程上须在切写瞬间对 `OldDB` 施加只读锁（如 `super_read_only = ON`）或路由层排空拒写旧版本。
+5. **切读后的「切写交错」与僵尸老版本客户端边界**：模型只验证了 `CutoverRead`（写主库仍在 `OldDB`），但第四步还需把写主库切向 `NewDB`。灰度期间若部分老容器或定时脚本仍在写 `OldDB` 而新容器已切写 `NewDB`，将直接分裂为双主，详见 PLT-23｜计划内大规模迁移与退服工程 与 RT-16｜滚动发布期的协议与 Schema 演进。工程上须在切写瞬间对 `OldDB` 施加只读锁（如 `super_read_only = ON`）或路由层排空拒写旧版本。
 6. **切主后的可逆回滚对称性边界**：若切到 `NewDB` 后因查询计划退化必须紧急切回 `OldDB`，反向同步本身即是一次对称的反向迁移，`OldDB` 同样必须挂载单调版本 CAS 守卫且新主初始版本基线须严格高于旧库峰值。
 
 ### 4.2 主流数据库与在线迁移引擎的工程落地对照
@@ -410,7 +410,7 @@ ConditionExpression: "attribute_not_exists(pk) OR row_ver < :incoming_ver"
 
 **路线二：基于 CDC 单一有序日志流与水位线窗口的架构根治**
 
-如果源库本身具备稳定、强有序的底层事务日志（如 MySQL ROW 格式 Binlog、PostgreSQL 逻辑解码 WAL），那么最彻底的治本之策甚至不需要在应用代码里写任何一行双写逻辑，而是把整个迁移收敛为「单一有序变更流 + 一致性快照合并」，详见 [DATA-11｜水平分片与无锁变更](https://zyaochen.github.io/sre-data/11-sharding-online-ddl/) 与 [DATA-13｜异地多活数据面](https://zyaochen.github.io/sre-data/13-multi-region-data-reconcile/)：
+如果源库本身具备稳定、强有序的底层事务日志（如 MySQL ROW 格式 Binlog、PostgreSQL 逻辑解码 WAL），那么最彻底的治本之策甚至不需要在应用代码里写任何一行双写逻辑，而是把整个迁移收敛为「单一有序变更流 + 一致性快照合并」，详见 DATA-11｜水平分片与无锁变更 与 DATA-13｜异地多活数据面：
 
 4. **Debezium 增量快照（Incremental Snapshots）的水位线算法**[[5]](https://debezium.io/blog/2021/10/07/incremental-snapshots/)[[17]](https://debezium.io/documentation/reference/stable/architecture.html)：传统全量快照需要给源表加长时间全局读锁或持有超长 MVCC 事务（极易把 InnoDB Undo Log 或 PostgreSQL 膨胀到爆盘）。Debezium 借鉴 Netflix DBLog 论文思想实现了无锁增量快照：每当要扫描一个主键分片（Chunk）时，迁移协调器先向源库一张轻量级信号表（Signal Table）写入一条「开窗低水位线（Open Window）」事件，随后以无锁 `SELECT` 读取该分片的历史行存入内存窗口缓冲，读完后再向信号表写入一条「关窗高水位线（Close Window）」事件。与此同时，CDC 消费者持续按严格 LSN/Binlog 位点消费实时变更流——凡是在开窗与关窗两条水位线之间从日志流里经过的同主键事件，一律优先覆盖（或剔除）内存缓冲里的同名历史行；关窗时刻一到，再把窗口内剩余未被实时事件覆盖的纯净历史行安全发射给下游。通过这种精巧的水位线夹逼算法，历史回填与实时变更被无缝编织进同一条单调递增的日志全序里，不仅天然消除 5 步回填覆写竞态，而且完整保序重放物理 `DELETE` 与事务边界。
 
@@ -434,7 +434,7 @@ ConditionExpression: "attribute_not_exists(pk) OR row_ver < :incoming_ver"
 - **保护机制一：用数据库约定封死「无版本旁路」**：不要指望全组研发都记得在每条 SQL 里手写 `WHERE row_ver < :v`。在目标新库核心表上通过 `BEFORE UPDATE` 触发器（或统一数据访问层中间件）强断言 `NEW.row_ver >= OLD.row_ver`，一旦有绕开框架的脚本或旧版本服务试图逆向覆写，存储引擎直接拒写告警，把 `NoDataRegression` 编译成数据面活体保护机制。
 - **保护机制二：将 5 步 TLC 反例固化为确定性 CI 集成测试**：按第 3.2 节 5 步 Trace 编写零随机性集成测试——用同步屏障把回填暂停在 `BackfillRead("k1")` 之后，放行线上线程完成 `LiveWriteOld("k1")` 与 `LiveDualWriteNew("k1")` 推进到 `v2`，再放行 `BackfillWriteNew("k1")` 并断言 `NewDB` 字段与版本保持 `v2`（同时追加逻辑删除墓碑测试防复活）。将 TLA+ 反例沉淀为确定性仿真与 CI 缺陷排查防线的完整流水线见 [VER-16](./16-from-spec-to-dst-ci.md)。
 - **保护机制三：切读与切写执行四段式自动化校验机制**：在迁移编排器里物化 `CutoverRead` 前置检查，缺一不可：① 回填任务全部终止且无残留重试（`backfillBuf = 0`）；② 双写队列或 CDC 延迟连续归零且无死信（`pendingDual = 0`）；③ 全量流式校验与 100% 影子读比对永久差异为 0（`newVer = oldVer`）；④ `migration_stale_write_skipped_total` 埋点健康，证明版本守卫生效而非误关。
-- **保护机制四：在架构评审中直击「回填滞后 + 硬删 + 局部失败」三连问**：评审迁移方案时必问：① 回填读到 5 秒前慢从库快照后写入新库，目标库哪条原子语句拦住覆写？② 记录被回填扫出后立刻遭遇业务 `DELETE`，如何防复活？③ 应用写完旧库瞬间 OOM 崩溃，新库漏写靠什么补齐？数据库高可用与迁移的 60 分钟白板推演可练习 [DRILL-03｜数据库高可用、在线迁移与冷备 RTO 五题推演](https://zyaochen.github.io/sre-review-drills/03-database-ha-online-migration/)；下一篇 [VER-05](./05-2pc-saga-idempotent-workflow.md) 将视角推进到跨服务分布式事务与持久化工作流，用 TLC 揭示缺乏持久日志与幂等存储的 Saga 编排器如何在崩溃恢复后制造重复扣款与错序补偿。
+- **保护机制四：在架构评审中直击「回填滞后 + 硬删 + 局部失败」三连问**：评审迁移方案时必问：① 回填读到 5 秒前慢从库快照后写入新库，目标库哪条原子语句拦住覆写？② 记录被回填扫出后立刻遭遇业务 `DELETE`，如何防复活？③ 应用写完旧库瞬间 OOM 崩溃，新库漏写靠什么补齐？数据库高可用与迁移的 60 分钟白板推演可练习 DRILL-03｜数据库高可用、在线迁移与冷备 RTO 五题推演；下一篇 [VER-05](./05-2pc-saga-idempotent-workflow.md) 将视角推进到跨服务分布式事务与持久化工作流，用 TLC 揭示缺乏持久日志与幂等存储的 Saga 编排器如何在崩溃恢复后制造重复扣款与错序补偿。
 
 ---
 

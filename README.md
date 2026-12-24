@@ -14,7 +14,7 @@
   - **跨层验证落地与索引（`VER-14`–`VER-18`）**：把状态机与排队仿真合璧验证跨 Cell 切流与洗牌分片，量化万卡训练 ETTR 与推理 PD 分离抢占，用 `CIWorkflow.tla` 与 200 种子确定性故障仿真（DST）堵死规约漂移，用 `AgentArbiter.tla` 与 `agent_arbiter` 仿真证明拜占庭多 Agent 告警仲裁的防欺骗边界，并在 [VER-17](./book/17-verification-atlas-index.md) 收束全部实跑清单、相变阈值速查表、方法选型决策树与互链地图。
 - **不写什么**：
   - 不替代值班 Runbook、监控面板模板或内核参数手册；落地工程细节通过跨书回链直达十二卷 SRE 正传对应章节。
-  - 不逐分钟复原完整事故历史，也不编写架构面试考官话术；这两类主题分别归在编外姊妹卷 [《世界级生产事故解剖录》](https://zyaochen.github.io/outage-anatomy/) 与 [《SRE 架构评审与故障推演》](https://zyaochen.github.io/sre-review-drills/)。
+  - 不逐分钟复原完整事故历史，也不编写架构面试考官话术；这两类主题分别归在编外姊妹卷 《世界级生产事故解剖录》 与 《SRE 架构评审与故障推演》。
 
 ## 全书 18 篇目录总表
 
@@ -69,30 +69,6 @@ python3 -m unittest discover -s docs-site
 pip install -r docs-site/requirements.txt
 mkdocs serve
 ```
-
-## SRE 正传十二书与五卷编外体系
-
-本仓与另外四卷编外专著共同构成十二卷 SRE 正传之外的五卷深度编外体系：
-
-- **SRE 正传十二书**：
-  [SRE-RunBook](https://zyaochen.github.io/sre-runbook/) ·
-  [SRE-Network](https://zyaochen.github.io/sre-network/) ·
-  [SRE-System](https://zyaochen.github.io/sre-system/) ·
-  [SRE-Data](https://zyaochen.github.io/sre-data/) ·
-  [SRE-Security](https://zyaochen.github.io/sre-security/) ·
-  [SRE-Observability](https://zyaochen.github.io/sre-observability/) ·
-  [SRE-Control](https://zyaochen.github.io/sre-control/) ·
-  [SRE-Facility](https://zyaochen.github.io/sre-facility/) ·
-  [SRE-AI Infra](https://zyaochen.github.io/sre-ai-infra/) ·
-  [SRE-Runtime](https://zyaochen.github.io/sre-runtime/) ·
-  [SRE-Platform](https://zyaochen.github.io/sre-platform/) ·
-  [SRE-Edge](https://zyaochen.github.io/sre-edge/)
-- **五卷编外体系**：
-  [分布式算法演进录](https://zyaochen.github.io/distributed-algorithms/)（算法演进与企业源码分叉） ·
-  [世界级生产事故解剖录](https://zyaochen.github.io/outage-anatomy/)（22 起公开事故逐分钟跨层解剖） ·
-  [SRE 架构评审与故障推演](https://zyaochen.github.io/sre-review-drills/)（50 题开放推演、算术复算与考官标尺） ·
-  **可靠性形式化验证与故障仿真**（本仓：10 套 TLA+ × 11 个 DES 机器验证闭环） ·
-  [生产故障现场取证与排障实录](https://zyaochen.github.io/sre-debugging-labs/)（18 起六大故障域现场取证与 `tools/forensics.py`）
 
 ## 限制
 

@@ -36,7 +36,7 @@
 Chris Newcombe 等人在 2015 年 CACM 论文中总结 AWS 自 2011 年起运用 TLA+ 验证 S3、DynamoDB 与 EBS 核心协议的工程实践时，点出了形式化方法的头号局限：TLA+ 验证的是「设计（Design）」，而非「实现（Implementation）」[[1]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。从数学规约到生产二进制之间存在三道典型断层：
 
 1. **首版翻译失真**：规约里 `StorageProcessWrite(c)` 是一步原子动作，而真实代码往往跨越本地存储读、锁外反序列化与带超时网络写。漏写一个 `IF token >= max_token` 判断或把 64 位无符号整数写成 32 位有符号溢出，代码在上线首日便与规约分叉。
-2. **迭代期静默漂移**：系统上线数月后，值班工程师在应急止损压力下加了一条缓存短路分支，评审人在催促下点击 `Approve`，代码跳过未更新的 `.tla` 规约直接发布。在《世界级生产事故解剖录》的 [PM-19｜Knight Capital 2012 45 分钟崩盘](https://zyaochen.github.io/outage-anatomy/19-knight-capital-2012-deploy/) 与 [PM-18｜CrowdStrike 2024 全球蓝屏](https://zyaochen.github.io/outage-anatomy/18-crowdstrike-2024-kernel-bsod/) 中，引爆灾难的均是绕过同等验证链路的增量变更或通道配置下发。
+2. **迭代期静默漂移**：系统上线数月后，值班工程师在应急止损压力下加了一条缓存短路分支，评审人在催促下点击 `Approve`，代码跳过未更新的 `.tla` 规约直接发布。在《世界级生产事故解剖录》的 PM-19｜Knight Capital 2012 45 分钟崩盘 与 PM-18｜CrowdStrike 2024 全球蓝屏 中，引爆灾难的均是绕过同等验证链路的增量变更或通道配置下发。
 3. **环境假设泄漏**：规约常把底层运行时抽象为理想信道，而真实生产中的 `ENOMEM`、撕裂写（Torn Write）、非阻塞 `EAGAIN` 与哈希表随机盐遍历，都会暴露规约之外的非法中间态。
 
 ### 1.2 传统集成测试与概率混沌的三大死穴
@@ -49,7 +49,7 @@ Chris Newcombe 等人在 2015 年 CACM 论文中总结 AWS 自 2011 年起运用
 
 ### 1.3 四层跨层验证金字塔：把数学、代码与交付拧成一根绳
 
-要彻底解决「设计没错、代码写错、测试抓不到、抓到复现不了、热修绕过校验」五连环痛点，业界在过去十余年里走出了一条清晰的分层收敛路线——将形式化规约、属性测试、确定性故障仿真与 CI 必检机制按成本与抽象层级逐级咬合，形成四层跨层验证体系（在《分布式算法演进录》[DIST-18｜分布式算法的验钞机：TLA+、确定性仿真与 Jepsen](https://zyaochen.github.io/distributed-algorithms/18-verification-testing/) 中我们也从算法检验视角讨论过前三层的思想脉络，而本章聚焦 SRE 工程交付与 CI 防漂移校验）：
+要彻底解决「设计没错、代码写错、测试抓不到、抓到复现不了、热修绕过校验」五连环痛点，业界在过去十余年里走出了一条清晰的分层收敛路线——将形式化规约、属性测试、确定性故障仿真与 CI 必检机制按成本与抽象层级逐级咬合，形成四层跨层验证体系（在《分布式算法演进录》DIST-18｜分布式算法的验钞机：TLA+、确定性仿真与 Jepsen 中我们也从算法检验视角讨论过前三层的思想脉络，而本章聚焦 SRE 工程交付与 CI 防漂移校验）：
 
 ![跨越规约与代码鸿沟：从 TLA+ 到属性测试、DST 与 CI 校验的四层演进](assets/16-from-spec-to-dst-ci/fig-01.svg)
 
@@ -384,7 +384,7 @@ $$
 `labs/tla/CIWorkflow.tla` 用 779 个生成状态证明了禁用旁路时 `prodVer \in verifiedReleases` 恒成立，但依赖四项模型外假设：
 
 1. **`codeAligned` 信号的真实性**：模型将 `UpdateFormalSpec` 视为同步对齐，但真实仓库中仅凭文件修改时间无法防止敷衍改注释，必须以自动化 Trace 校验保证语义一致。
-2. **校验机制覆盖界限与流水线自依赖**：TLC 受限于有限模型界，DST 受限于故障模型覆盖度；且若 CI/CD 自身与故障业务共用故障域，事故期无法触发发布或回滚反而会倒逼线下绕过（见 [PLT-05｜CI/CD 流水线可用性与自依赖破局](https://zyaochen.github.io/sre-platform/05-cicd-pipeline-resilience/)）。
+2. **校验机制覆盖界限与流水线自依赖**：TLC 受限于有限模型界，DST 受限于故障模型覆盖度；且若 CI/CD 自身与故障业务共用故障域，事故期无法触发发布或回滚反而会倒逼线下绕过。
 3. **滚动灰度期双版本混跑**：模型以单标量 `prodVer` 表示线上版本，未刻画金丝雀阶段 `v1` 与 `v2` 共存互发 RPC 的协议兼容风险（须叠加 [VER-06](./06-config-rollout-poison-pill.md) 的分批灰度校验机制）。
 4. **多 PR 并发合入语义冲突**：模型假定单主线顺序合入；千人仓库须配 Merge Queue 将协议变更串行化后再跑最终三锁检查。
 
@@ -404,23 +404,8 @@ $$
 3. **三层分级 CI 自动化回归流水线**：
    - **PR 同步必检机制（< 3 分钟，阻塞合入）**：重放全部历史失败种子回归库、跑核心 TLA+ 双配置 TLC、Hypothesis 有状态 PBT 与 50–200 个高强度 Buggify DST 种子，并在分支保护上关闭绕过必检项权限。
    - **夜间大规模种子回归集群（Nightly，数万至百万种子）**：用 Swarm Testing 批量扫参并抽样执行双跑哈希确定性自检；捕获新反例后自动提单并将种子写回 PR 回归库。
-   - **发版前真实集群验收（Pre-Release）**：结合 Jepsen 黑盒分区/时钟测试与受控混沌演练（见 [PLT-17｜混沌工程实验设计与安全保护](https://zyaochen.github.io/sre-platform/17-chaos-engineering-game-days/) 与 [SRE-16｜演练与混沌工程：从 game day 到持续验证](https://zyaochen.github.io/sre-runbook/16-chaos-drills/)），补足真实内核与硬件异常。
-4. **应急 Break-Glass 可追溯流程**：把 `RollbackProd(v)` 做成零审批阻塞延迟的一等止损能力，回滚至 `verifiedReleases` 内历史版本秒级生效（契合 [SRE-09｜变更是头号故障源：发布、灰度、回滚与冻结](https://zyaochen.github.io/sre-runbook/09-change-management/)）；若必须前向热修，仅允许通过带强审计工单的临时分支发布，并自动挂载 24 小时内补齐规约与 DST 验证的强制阻塞任务，杜绝无痕漂移。
-
-### 4.3 与 12 本 SRE 正传及编外体系的双向锚点
-
-本章作为《可靠性形式化验证与故障仿真》全书双验证轴的收官正文，将前 15 章的协议模型与仿真实验正式接入了交付流水线与组织工程体系。下表列出本章核心机制与系列其他专著的精确回链，便于在落地时按图索骥：
-
-| 本章验证主题 | 关联专著与章节 | 协同阅读重点 |
-|---|---|---|
-| TLA+、DST 与 Jepsen 验钞机谱系 | [DIST-18｜分布式算法的验钞机：TLA+、确定性仿真与 Jepsen](https://zyaochen.github.io/distributed-algorithms/18-verification-testing/) | 对照共识算法层的形式化与黑盒线性一致校验历史 |
-| 租约、GC 停顿与单调 Fencing Token | [DATA-07｜物理时钟、租约与脑裂防护](https://zyaochen.github.io/sre-data/07-clock-lease-fencing/) 与 [VER-02](./02-lease-gc-fencing-tokens.md) | 把 `mini_chaos_dst` 仿真验证靶标回链至真实数据库与协调服务存储面校验 |
-| 发布校验与变更止损回滚 | [SRE-09｜变更是头号故障源：发布、灰度、回滚与冻结](https://zyaochen.github.io/sre-runbook/09-change-management/) | 对照 `CIWorkflow.tla` 中 `RollbackProd(v)` 与灰度发布风险控制 |
-| CI/CD 流水线自依赖破局 | [PLT-05｜CI/CD 流水线可用性与自依赖破局](https://zyaochen.github.io/sre-platform/05-cicd-pipeline-resilience/) 与 [DRILL-07｜IaC 爆炸半径、多集群升级与零依赖冷启动五题推演](https://zyaochen.github.io/sre-review-drills/07-platform-iac-cold-start/) | 防止三项必检机制在控制面故障期间演变为自锁瓶颈 |
-| 生产混沌实验与持续验证 | [PLT-17｜混沌工程实验设计与安全保护](https://zyaochen.github.io/sre-platform/17-chaos-engineering-game-days/) 与 [SRE-16｜演练与混沌工程：从 game day 到持续验证](https://zyaochen.github.io/sre-runbook/16-chaos-drills/) | 把进程内 DST 与真实集群稳态假说混沌演练拼成全链路防线 |
-| 变更绕过校验引发的真实灾难 | [PM-19｜Knight Capital 2012 45 分钟崩盘](https://zyaochen.github.io/outage-anatomy/19-knight-capital-2012-deploy/) 与 [PM-18｜CrowdStrike 2024 全球蓝屏](https://zyaochen.github.io/outage-anatomy/18-crowdstrike-2024-kernel-bsod/) | 历史级反面教材：为何任何跳过验证链路的应急发布或通道下发终将反噬 |
-
-到此为止，我们完成了从设计期数学规约（TLA+）、模块级属性测试（PBT）、系统级确定性故障仿真（DST）到交付期不可绕过 CI 三项必检机制的全链路合龙。下一篇 [VER-17｜索引](./17-verification-atlas-index.md) 将把全书 9 套 TLA+ 双配置实跑验证清单、10 个 DES 仿真相变阈值与跨层验证方法选型决策树浓缩为一张可直接随手翻查的工程图谱。
+   - **发版前真实集群验收（Pre-Release）**：结合 Jepsen 黑盒分区/时钟测试与受控混沌演练，补足真实内核与硬件异常。
+4. **应急 Break-Glass 可追溯流程**：把 `RollbackProd(v)` 做成零审批阻塞延迟的一等止损能力，回滚至 `verifiedReleases` 内历史版本秒级生效（契合 SRE-09｜变更是头号故障源：发布、灰度、回滚与冻结）；若必须前向热修，仅允许通过带强审计工单的临时分支发布，并自动挂载 24 小时内补齐规约与 DST 验证的强制阻塞任务，杜绝无痕漂移。
 
 ---
 

@@ -311,15 +311,6 @@ python3 tools/sim.py adaptive_limit --export-plot figures/13-circuit-breaker-ada
    - 监控面板同步打点 `current_limit`、`inflight`、`estimated_min_rtt` 与 `shed_rate_by_priority`，提前捕获基线不回落或上限爬升受阻。
    - 把 50% / 80% 阶跃容量跌落场景写成确定性仿真回归接入 CI（见 [VER-16](./16-from-spec-to-dst-ci.md)），防止调参或升级重演锯齿震荡。
 
-### 4.3 与 SRE 正传及编外体系的延伸对照
-
-本章用确定性离散事件代码跑出了半开熔断震荡与 Little 定律自适应并发控制的硬数据，若需进一步把这套模型与完整控制论推导、真实生产事故以及白板推演串联起来，可对照阅读以下兄弟章节：
-
-- 控制论原理与参数调优手册见《SRE 控制工程》的 [CTL-05｜自适应并发限制：AIMD、Vegas、Gradient 算法、最小 RTT 估计与并发上限漂移](https://zyaochen.github.io/sre-control/05-adaptive-concurrency/)、[CTL-06｜弃载：自适应 LIFO 与 CoDel、优先级与按成本弃载](https://zyaochen.github.io/sre-control/06-load-shedding/) 与 [CTL-08｜熔断与异常摘除的动态行为：半开探测、恢复振荡、摘除上限与负载均衡联动](https://zyaochen.github.io/sre-control/08-circuit-breaker-outlier/)。
-- 端到端依赖治理与过载防线落地见《SRE 实战手册》的 [SRE-15｜依赖治理：超时、重试预算、熔断、降级与亚稳态故障](https://zyaochen.github.io/sre-runbook/15-dependency-governance/)。
-- 算法视角下的背压与亚稳态机理见《分布式算法演进录》的 [DIST-23｜亚稳态故障与背压控制：为什么协议完全正确的系统照样雪崩](https://zyaochen.github.io/distributed-algorithms/23-metastable-overload-control/)。
-- 真实工业界控制环路与过载雪崩复盘见《世界级生产事故解剖录》的 [PM-13｜Slack 2021 复工瘫痪：TGW 丢包、反向缩容与资源供给亚稳态](https://zyaochen.github.io/outage-anatomy/13-slack-2021-tgw-metastable/)；面向 60 分钟架构评审白板实战题组见《SRE 架构评审与故障推演》的 [DRILL-05｜重试亚稳态、HPA 振荡与熔断器五题推演](https://zyaochen.github.io/sre-review-drills/05-metastable-control-loops/)。
-
 ---
 
 ## 参考文献

@@ -40,9 +40,9 @@
 3. **原主遭遇运行时或内核停顿**：JVM Stop-the-World 垃圾回收、Linux 内存直接回收（Direct Reclaim）或宿主机 CPU 饥饿冻结了 `n1` 的心跳线程，进程未退出，苏醒后会继续处理排队写请求[[5]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。
 4. **备节点自身调度抖动**：心跳已抵达 `n2` 网卡缓冲，但 `n2` 的探活协程被阻塞，醒来后本地时钟已越过超时红线。
 
-Fischer、Lynch 与 Paterson 在 1985 年的 FLP 不可能定理中从数学上证明：在完全异步网络下，即便只允许至多一个节点崩溃，也不存在确定性协议能在有限步内同时兼顾永不出错与必然达成一致[[1]](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)，完整故障模型边界可参阅 [DIST-03｜不可能三角与现实边界：FLP、CAP、PACELC 与故障模型](https://zyaochen.github.io/distributed-algorithms/03-flp-cap-pacelc/)。
+Fischer、Lynch 与 Paterson 在 1985 年的 FLP 不可能定理中从数学上证明：在完全异步网络下，即便只允许至多一个节点崩溃，也不存在确定性协议能在有限步内同时兼顾永不出错与必然达成一致[[1]](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)，完整故障模型边界可参阅 DIST-03｜不可能三角与现实边界：FLP、CAP、PACELC 与故障模型。
 
-这一理论边界在生产中屡次兑现。2018 年 10 月 21 日，GitHub 美国东海岸网络枢纽与主数据中心之间的光链路仅发生 43 秒的短暂中断，便触发数据库编排系统自动将美西备库升主，而分区中的美东旧主仍持续接收写入，酿成 MySQL 双主数据分叉与长达 24 小时 11 分钟的恢复攻坚[[6]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)，逐分钟级联解剖见 [PM-11｜GitHub 2018 43 秒闪断：美东光链路中断如何演变为 24 小时 MySQL 脑裂](https://zyaochen.github.io/outage-anatomy/11-github-2018-split-brain/)。心跳超时给出的永远只是「怀疑」（Suspicion），把怀疑直接当成「旧主已停服」来本地升主，脑裂只是时间问题。
+这一理论边界在生产中屡次兑现。2018 年 10 月 21 日，GitHub 美国东海岸网络枢纽与主数据中心之间的光链路仅发生 43 秒的短暂中断，便触发数据库编排系统自动将美西备库升主，而分区中的美东旧主仍持续接收写入，酿成 MySQL 双主数据分叉与长达 24 小时 11 分钟的恢复攻坚[[6]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)，逐分钟级联解剖见 PM-11｜GitHub 2018 43 秒闪断：美东光链路中断如何演变为 24 小时 MySQL 脑裂。心跳超时给出的永远只是「怀疑」（Suspicion），把怀疑直接当成「旧主已停服」来本地升主，脑裂只是时间问题。
 
 ### 1.2 安全性与活性的硬切分：为什么工程师总在「快切」与「防脑裂」间踩空
 
@@ -57,7 +57,7 @@ $$
 P_{\text{false-positive}} = 1 - (1 - p)^{M \cdot K \cdot D}
 $$
 
-即便 $`p = 10^{-7}`$，在每秒探活一次（$`K = 86400`$）、两台备机（$`M = 2`$）的集群上运行 30 天（$`D = 30`$），累计 $`5.184 \times 10^6`$ 次检测中撞上至少一次误判的概率仍高达 $`40.5\%`$。调大超时只能拖慢事故到来的日期，却换不来零脑裂；真正稳固的架构必须将安全与活性解耦——心跳超时只负责触发切换申请，而唯一主写资格必须由多数派仲裁与单调任期硬性锁死[[8]](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)[[9]](https://raft.github.io/raft.pdf)[[10]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)，副本与故障域框架可回链 [SRE-14｜数据面高可用：数据库、缓存、KV 的副本、一致性与故障域](https://zyaochen.github.io/sre-runbook/14-data-plane-ha/)。
+即便 $`p = 10^{-7}`$，在每秒探活一次（$`K = 86400`$）、两台备机（$`M = 2`$）的集群上运行 30 天（$`D = 30`$），累计 $`5.184 \times 10^6`$ 次检测中撞上至少一次误判的概率仍高达 $`40.5\%`$。调大超时只能拖慢事故到来的日期，却换不来零脑裂；真正稳固的架构必须将安全与活性解耦——心跳超时只负责触发切换申请，而唯一主写资格必须由多数派仲裁与单调任期硬性锁死[[8]](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)[[9]](https://raft.github.io/raft.pdf)[[10]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)，副本与故障域框架可回链 SRE-14｜数据面高可用：数据库、缓存、KV 的副本、一致性与故障域。
 
 ### 1.3 单元测试、集成压测与随机混沌为什么拦不住 5 步并发交错
 
@@ -71,7 +71,7 @@ $$
 N_{\text{interleave}} = \frac{(3k)!}{(k!)^3} = \frac{12!}{(4!)^3} = 34650
 $$
 
-加入多轮任期与网络闪断后路径数呈指数膨胀。包括 Jepsen 在内的真实黑盒故障注入[[12]](https://jepsen.io/analyses)必须消耗真实墙钟等待超时，每分钟仅能采样寥寥数条轨迹，即便撞出异常也往往夹杂大量重试噪音，实验假说与效度边界详见 [PLT-17｜混沌工程实验设计与安全保护](https://zyaochen.github.io/sre-platform/17-chaos-engineering-game-days/)。
+加入多轮任期与网络闪断后路径数呈指数膨胀。包括 Jepsen 在内的真实黑盒故障注入[[12]](https://jepsen.io/analyses)必须消耗真实墙钟等待超时，每分钟仅能采样寥寥数条轨迹，即便撞出异常也往往夹杂大量重试噪音，实验假说与效度边界详见 PLT-17｜混沌工程实验设计与安全保护。
 
 ![从单元测试到 TLA+ 双配置模型检验：高可用切换验证的三代演进](assets/01-why-formal-and-tlc-workflow/fig-01.svg)
 
@@ -378,9 +378,9 @@ $$
 把 `SimpleFailover.tla` 与真实生产中的数据库或控制器切换逐行对照，可以清晰识别出五处被刻意简化的物理假设——每一处简化都对应着生产环境里必须单独补齐的工程保护机制：
 
 1. **「租约过期」与「旧主停止服务」的原子合并假设**：仔细回看 `SimpleFailover.tla` 的 `LeaseExpire` 动作（L88–L95），它在同一原子步里既把协调器的 `leaseActive'` 置为 `FALSE`，又瞬间把远端旧主节点的 `serving'[leaseOwner]` 改成了 `FALSE`。在真实异步网络里，协调器只能宣布租约到期，却无法用意念瞬间冻结远端机器上已经通过本地检查、正在发往磁盘或网络的写请求。如果旧主 `n1` 恰巧卡在长达 20 秒的 Full GC 里，租约过期、新主 `n2` 获任期 2 并写入之后，`n1` 突然苏醒把一条滞后的旧写包砸进存储，数据依然会被静默覆盖[[5]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。这正是 `SimpleFailover.tla` 留给下一篇的接力棒：在 [VER-02｜租约、GC 停顿与单调 Fencing Token 防僵尸写证明](./02-lease-gc-fencing-tokens.md) 中，我们把「租约回收」与「旧主在途写入」拆成独立异步动作，用 TLC 证明必须把单调递增的 Fencing Token 校验下沉到存储数据面原子提交点，才能彻底封杀僵尸写。
-2. **协调器自身强一致与高可用假设**：规约把协调器抽象成一组原子读写的全局变量 `coordEpoch / leaseOwner / leaseActive`，隐含假设了协调器本身不会发生脑裂、不会重启回卷 `coordEpoch`，且总能被健康节点可达。生产落地时，协调器必须建立在多数派共识状态机之上——例如 Google Chubby（Paxos）[[15]](https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf)、etcd（Raft）[[9]](https://raft.github.io/raft.pdf) 或 ZooKeeper（ZAB），且副本跨越独立物理故障域。如果是跨地域双中心部署，连协调器与集群之间的连通性本身都会被跨洋光缆切断，必须引入第三地域独立仲裁 Witness，相关状态机验证将在 [VER-03｜跨区域自动切主、分区隔离与仲裁任期防双主脑裂](./03-region-failover-split-brain.md) 展开；共识多数派算术与 Pre-Vote 细节可参阅 [DATA-06｜多数派共识算术](https://zyaochen.github.io/sre-data/06-raft-paxos-quorum/)。
+2. **协调器自身强一致与高可用假设**：规约把协调器抽象成一组原子读写的全局变量 `coordEpoch / leaseOwner / leaseActive`，隐含假设了协调器本身不会发生脑裂、不会重启回卷 `coordEpoch`，且总能被健康节点可达。生产落地时，协调器必须建立在多数派共识状态机之上——例如 Google Chubby（Paxos）[[15]](https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf)、etcd（Raft）[[9]](https://raft.github.io/raft.pdf) 或 ZooKeeper（ZAB），且副本跨越独立物理故障域。如果是跨地域双中心部署，连协调器与集群之间的连通性本身都会被跨洋光缆切断，必须引入第三地域独立仲裁 Witness，相关状态机验证将在 [VER-03｜跨区域自动切主、分区隔离与仲裁任期防双主脑裂](./03-region-failover-split-brain.md) 展开；共识多数派算术与 Pre-Vote 细节可参阅 DATA-06｜多数派共识算术。
 3. **仅校验安全性、未校验活性与防抖动边界**：`SimpleFailoverFixed.cfg` 关闭了死锁检测，也没有声明时序活性公式（如 `[]<>( \E n \in Nodes : serving[n] )`）。如果生产中把租约 TTL 设得过短、或协调器频繁遭遇磁盘 fsync 毛刺导致 `LeaseExpire` 不断触发，集群虽然严格满足 `SingleLeaderSafety`（服务集始终 $`\le 1`$），却可能反复在「退位 → 重选 → 再退位」之间震荡，对外表现为可用性归零。工程上需要配合退避窗口、合理的心跳与租约比例（通常续约周期不超过租约 TTL 的三分之一），以及主机级硬件看门狗（如 Patroni 集成的 Linux `/dev/watchdog` 硬复位机制，在主库续租失败前主动强制降级或重启宿主机，避免假死持锁[[16]](https://patroni.readthedocs.io/en/latest/)）。
-4. **忽略数据复制进度与 RPO 零丢数约束**：`SimpleFailover.tla` 只检验了「同一瞬间至多一个主节点对外写」，并没有对三台节点之间的 WAL / binlog 复制偏移量建模。在真实的 MySQL 或 PostgreSQL 高可用切换中，如果 `n2` 的复制日志落后于 `n1` 几千条事务，就算 `n2` 合法拿到了 `coordEpoch = 2` 的排他租约并成功避开了脑裂，直接升主仍会造成已提交事务丢失（RPO > 0）。生产数据库选主必须叠加复制位点比对（LSN / GTID）与半同步 `AFTER_SYNC` 或 Raft 日志匹配约束，详参 [DATA-10｜主从复制与高可用切换](https://zyaochen.github.io/sre-data/10-mysql-pg-replication-ha/) 与白板演练题 [DRILL-03｜数据库高可用、在线迁移与冷备 RTO 五题推演](https://zyaochen.github.io/sre-review-drills/03-database-ha-online-migration/)。
+4. **忽略数据复制进度与 RPO 零丢数约束**：`SimpleFailover.tla` 只检验了「同一瞬间至多一个主节点对外写」，并没有对三台节点之间的 WAL / binlog 复制偏移量建模。在真实的 MySQL 或 PostgreSQL 高可用切换中，如果 `n2` 的复制日志落后于 `n1` 几千条事务，就算 `n2` 合法拿到了 `coordEpoch = 2` 的排他租约并成功避开了脑裂，直接升主仍会造成已提交事务丢失（RPO > 0）。生产数据库选主必须叠加复制位点比对（LSN / GTID）与半同步 `AFTER_SYNC` 或 Raft 日志匹配约束，详参 DATA-10｜主从复制与高可用切换 与白板演练题 DRILL-03｜数据库高可用、在线迁移与冷备 RTO 五题推演。
 5. **规约与实现代码之间的漂移风险**：TLC 检查的是 `SimpleFailover.tla`，线上跑的是 Go / Java / Python 代码。即便规约 100% 通过，如果业务代码里某条降级分支忘了校验 `epoch[n] == coordEpoch`，或者配置热更新把协调器超时改坏，真实系统依然会违背不变量。弥合规约到实现的最后一公里，需要把 TLC 反例固化为代码级自动化测试，并在高关键度存储系统中引入确定性故障仿真（DST），这一完整链路将在 [VER-16｜从 TLA+ 规约到实现：属性测试、确定性故障仿真与 CI 缺陷排查](./16-from-spec-to-dst-ci.md) 系统展开。
 
 ### 4.2 六类验证手段定位与工业界 TLA+ 实践地图
@@ -394,7 +394,7 @@ $$
 - **Amazon Web Services（设计期 TLA+ 缺陷排查）**：在 S3、DynamoDB 与 EBS 的架构迭代中，AWS 团队把复杂的复制、成员变更与容错切换协议写成精炼的 TLA+ 规约交给 TLC 检验，不仅在编码前截获了十余个深层并发缺陷，更重要的是让工程师敢于大胆实施高收益的性能优化——因为每一次协议简化都能在几分钟内通过 TLC 回归确认没有破坏安全不变量[[2]](https://www.amazon.science/publications/how-amazon-web-services-uses-formal-methods)。同时 AWS Builders' Library 也反复强调，选主租约、时钟偏斜与单调代际号是高可用架构评审必须前置验证的核心约定[[10]](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/)。
 - **Microsoft Azure Cosmos DB（公开一致性规约）**：微软直接把 Cosmos DB 的五级一致性模型（从强一致、有界陈旧到会话一致、最终一致）与多区域切换语义写成 TLA+ 规约并开源在 `Azure/azure-cosmos-tla`[[17]](https://github.com/Azure/azure-cosmos-tla)，让架构文档本身成为可被机器检验的精确约定，而非容易产生歧义的自然语言。社区也沉淀了覆盖 Paxos、Raft、两阶段提交与分布式锁的官方范例库 `tlaplus/Examples`[[18]](https://github.com/tlaplus/Examples)，极大降低了编写首个最小忠实模型的起步门槛。
 - **Apple / FoundationDB（代码级确定性仿真 DST）**：针对「规约正确但实现存在偏差」的鸿沟，FoundationDB 团队在 SIGMOD 2021 论文中系统总结了确定性仿真架构：所有网络 I/O、磁盘读写、随机数与虚拟时钟全部经由可编程仿真层注入，在单进程内高倍速跑完相当于大量节点长期运行的崩溃与网络分区组合，只要触发断言违背即可凭单个确定性种子在开发机上 100% 重放整场分布式故障[[19]](https://www.foundationdb.org/files/fdb-paper.pdf)。
-- **Jepsen 与离散事件仿真（黑盒实证与瞬态动力学）**：对于现成的开源数据库与中间件，Jepsen 长期以真实容器故障注入与线性一致性检验揭露实现层缺陷[[12]](https://jepsen.io/analyses)；而对于协议完全正确、单主安全不变量从未被击穿，却在高负载下因重试放大、队列积压、缓存惊群或自动扩缩相位滞后而雪崩的系统（亚稳态故障），TLA+ 的离散逻辑状态机并不擅长刻画连续排队延迟，必须交由本书下半部（[VER-08](./08-des-engine-tail-latency.md) 至 [VER-15](./15-ai-cluster-ettr-inference-des.md)）的离散事件仿真器（DES）来定量跑出相变拐点。关于 TLA+、DST 与 Jepsen 三条验证路线的完整演进脉络，可延伸阅读 [DIST-18｜分布式算法的验钞机：TLA+、确定性仿真与 Jepsen](https://zyaochen.github.io/distributed-algorithms/18-verification-testing/)。
+- **Jepsen 与离散事件仿真（黑盒实证与瞬态动力学）**：对于现成的开源数据库与中间件，Jepsen 长期以真实容器故障注入与线性一致性检验揭露实现层缺陷[[12]](https://jepsen.io/analyses)；而对于协议完全正确、单主安全不变量从未被击穿，却在高负载下因重试放大、队列积压、缓存惊群或自动扩缩相位滞后而雪崩的系统（亚稳态故障），TLA+ 的离散逻辑状态机并不擅长刻画连续排队延迟，必须交由本书下半部（[VER-08](./08-des-engine-tail-latency.md) 至 [VER-15](./15-ai-cluster-ettr-inference-des.md)）的离散事件仿真器（DES）来定量跑出相变拐点。关于 TLA+、DST 与 Jepsen 三条验证路线的完整演进脉络，可延伸阅读 DIST-18｜分布式算法的验钞机：TLA+、确定性仿真与 Jepsen。
 
 ### 4.3 把 TLC 双配置工作流装进日常研发与 CI 流水线
 
